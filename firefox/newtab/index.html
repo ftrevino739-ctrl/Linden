@@ -20,6 +20,7 @@
       </form>
       <div class="quick-actions">
         <button id="history-button" class="quiet-button" type="button">Historial</button>
+        <button id="bookmarklets-button" class="quiet-button" type="button">Bookmarklets</button>
         <button id="ai-button" class="quiet-button ai-button" type="button">Linden AI</button>
         <button id="home-button" class="quiet-button" type="button" hidden>Inicio</button>
       </div>
@@ -65,6 +66,17 @@
   <dialog id="history-dialog" class="linden-dialog">
     <div class="dialog-head"><h2>Historial de búsqueda</h2><button id="history-close" class="close-button" aria-label="Cerrar">×</button></div>
     <div id="history-list" class="history-list"></div>
+  </dialog>
+  <dialog id="bookmarklets-dialog" class="linden-dialog bookmarklets-dialog">
+    <div class="dialog-head"><h2>Bookmarklets</h2><button id="bookmarklets-close" class="close-button" aria-label="Cerrar">×</button></div>
+    <p class="dialog-muted">Crea accesos que se ejecutan en la pestaña actual. Arrastra cada enlace a la barra de marcadores de Firefox. Solo añade código de fuentes en las que confíes.</p>
+    <form id="bookmarklet-form" class="bookmarklet-form">
+      <label for="bookmarklet-name">Nombre</label><input id="bookmarklet-name" maxlength="40" required placeholder="Mi bookmarklet">
+      <label for="bookmarklet-code">JavaScript</label><textarea id="bookmarklet-code" rows="4" required spellcheck="false" placeholder="alert(document.title);"></textarea>
+      <button class="dialog-action" type="submit">Crear bookmarklet</button>
+    </form>
+    <div id="bookmarklet-list" class="bookmarklet-list"></div>
+    <p id="bookmarklet-status" class="dialog-muted" role="status"></p>
   </dialog>
   <dialog id="ai-dialog" class="linden-dialog ai-dialog">
     <div class="dialog-head"><h2>Linden AI</h2><button id="ai-close" class="close-button" aria-label="Cerrar">×</button></div>
