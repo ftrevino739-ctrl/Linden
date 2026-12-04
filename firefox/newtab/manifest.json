@@ -9,7 +9,8 @@
   "permissions": [
     "https://feeds.bbci.co.uk/*",
     "http://127.0.0.1:8787/*",
-    "history"
+    "history",
+    "storage"
   ],
   "browser_specific_settings": {
     "gecko": {
