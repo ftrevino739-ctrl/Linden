@@ -1,0 +1,10 @@
+[package]
+name = "linden-desktop"
+version = "0.1.0"
+edition = "2024"
+description = "Linden's Rust desktop bootstrap for its Gecko-based Firefox distribution"
+license = "MPL-2.0"
+
+[[bin]]
+name = "linden"
+path = "src/main.rs"
