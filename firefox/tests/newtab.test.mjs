@@ -107,7 +107,7 @@ test("Linden first-party crawler is present and respects crawl boundaries", () =
   assert.match(crawler, /noindex/);
   assert.match(crawler, /INDEX_PATH/);
   assert.match(crawler, /images/);
-  assert.ok(crawler.includes("visited.size < MAX_PAGES"));
+  assert.match(crawler, /visited < MAX_PAGES/);
 });
 
 test("Linden local index is blended into web and image search", () => {
