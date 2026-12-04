@@ -119,3 +119,35 @@ h1{font-family:Georgia,"Times New Roman",serif;font-size:clamp(48px,5vw,66px);fo
 @media(prefers-reduced-motion:reduce) {
   .result-spinner { animation: none; }
 }
+
+
+/* Linden dark glass identity */
+:root{color-scheme:dark;--ink:#eee9df;--muted:#aaa092;--gold:#b99a62;--glass:rgba(24,24,23,.72);--line:rgba(210,190,150,.17)}
+html,body{background:#0b0b0a!important;color:var(--ink)!important}
+body{background:radial-gradient(ellipse at 50% 0%,#29251d 0%,#11110f 42%,#090909 100%)!important;background-attachment:fixed}
+.page{color:var(--ink)}
+.hero{padding-top:82px}
+h1,h2{color:#f0ece4}
+.hero-mark{filter:drop-shadow(0 8px 22px rgba(190,158,94,.16))}
+.search{background:rgba(31,30,27,.76);border:1px solid rgba(205,178,126,.28);border-radius:18px;backdrop-filter:blur(24px) saturate(135%);box-shadow:0 14px 48px rgba(0,0,0,.26),inset 0 1px rgba(255,255,255,.05)}
+.search input{color:#f2eee7}.search input::placeholder{color:#948a79}
+.search>svg{stroke:#bda16f}.search button{background:linear-gradient(145deg,#b99a62,#84683b);color:#111;border-radius:13px}.search button:hover{background:#c8aa72}
+.quiet-button,.filter,.results-tab{color:#b9b0a1}.quiet-button:hover,.filter:hover,.results-tab:hover{color:#f0e5d0}
+.filter.active,.results-tab.active{color:#e5c98f}
+.news-panel{border-color:var(--line)}
+.story,.loading-card,.image-result,.product-result,.result-message,.marketplace-links a{background:rgba(29,29,27,.67);border:1px solid var(--line);border-radius:13px;backdrop-filter:blur(18px)}
+.story h3,.web-result h3 a,.product-info h3 a,.map-result,.history-entry{color:#eee8dc}
+.story p,.web-result p,.dialog-muted{color:#aaa092}
+.story-meta,.result-domain,.results-heading,.result-date{color:#a99879}
+.story-visual{background:#24211b}.fallback-visual{background:linear-gradient(135deg,#27241e,#171715)}
+#updated,#results-source{color:#b59a6a}
+.news-panel{border-color:var(--line)}
+.results-tabs{border-color:var(--line)}
+.results-tab.active::after{background:#c4a46c}
+.web-result h3 a:hover,.story h3 a:hover{color:#d9bd84}
+.linden-dialog{background:rgba(24,24,23,.96);color:#eee9df;border:1px solid rgba(205,178,126,.25);border-radius:18px;backdrop-filter:blur(28px);box-shadow:0 24px 90px #000a}
+.linden-dialog::backdrop{background:rgba(0,0,0,.68);backdrop-filter:blur(5px)}
+.dialog-head{border-color:var(--line)}.dialog-head h2{color:#f0ece4}.close-button{color:#c9b995}
+.history-entry{border-color:var(--line)}
+.bookmarklet-form{display:grid;gap:8px;margin:16px 0}.bookmarklet-form label{color:#c7b58f;font-size:12px}.bookmarklet-form input,.bookmarklet-form textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:#111;color:#eee;font:13px "Segoe UI",sans-serif}.bookmarklet-form textarea{resize:vertical;font-family:Consolas,monospace}.dialog-action,.bookmarklet-item button{justify-self:start;padding:8px 12px;border:1px solid rgba(205,178,126,.3);border-radius:9px;background:rgba(185,154,98,.16);color:#e8d5ae;cursor:pointer}.bookmarklet-list{display:grid;gap:8px}.bookmarklet-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#ffffff08}.bookmarklet-item a{color:#e4c68c;text-decoration:none;cursor:grab}.bookmarklet-item a:hover{text-decoration:underline}.bookmarklet-item button{font-size:11px}
+@media(max-width:700px){.hero{padding-top:54px}.news-grid{grid-template-columns:1fr}.story{min-height:230px}}
