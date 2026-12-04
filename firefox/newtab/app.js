@@ -69,6 +69,7 @@ document.querySelector("#ai-close").addEventListener("click", () => aiDialog.clo
 document.querySelector("#bookmarklets-button").addEventListener("click", openBookmarklets);
 document.querySelector("#bookmarklets-close").addEventListener("click", () => bookmarkletsDialog.close());
 document.querySelector("#bookmarklet-form").addEventListener("submit", saveBookmarklet);
+loadRecentSites();
 
 function runSearch(q, type) {
   searchQuery = q;
@@ -303,6 +304,54 @@ async function saveBookmarklet(event) {
     await renderBookmarklets();
   } catch (error) {
     bookmarkletStatus.textContent = "Firefox no permitió guardar el bookmarklet.";
+  }
+}
+
+
+async function loadRecentSites() {
+  const grid = document.querySelector("#recent-grid");
+  if (!grid) return;
+  try {
+    if (!globalThis.browser?.history?.search) throw new Error("History API unavailable");
+    const entries = await browser.history.search({text:"", startTime:0, maxResults:80});
+    const unique = new Map();
+    for (const entry of entries) {
+      let parsed;
+      try { parsed = new URL(entry.url); } catch { continue; }
+      if (!["http:","https:"].includes(parsed.protocol) || unique.has(parsed.origin)) continue;
+      unique.set(parsed.origin, entry);
+      if (unique.size >= 8) break;
+    }
+    grid.replaceChildren();
+    if (!unique.size) {
+      grid.innerHTML = '<p class="recent-empty">Aún no hay sitios recientes.</p>';
+      return;
+    }
+    for (const entry of unique.values()) {
+      const url = new URL(entry.url);
+      const link = document.createElement("a");
+      link.className = "recent-site";
+      link.href = url.href;
+      link.title = entry.title || url.hostname;
+      const icon = document.createElement("span");
+      icon.className = "recent-favicon";
+      const image = document.createElement("img");
+      image.alt = "";
+      image.loading = "lazy";
+      image.src = browser.favicons?.getFaviconURL
+        ? await browser.favicons.getFaviconURL({url: url.href}).catch(() => "")
+        : "";
+      image.addEventListener("error", () => { image.remove(); icon.textContent = url.hostname.slice(0,1).toUpperCase(); }, {once:true});
+      if (image.src) icon.append(image); else icon.textContent = url.hostname.slice(0,1).toUpperCase();
+      const label = document.createElement("span");
+      label.className = "recent-label";
+      label.textContent = url.hostname.replace(/^www\./,"");
+      link.append(icon,label);
+      grid.append(link);
+    }
+  } catch (error) {
+    console.warn("Linden recent sites:", error);
+    grid.innerHTML = '<p class="recent-empty">Firefox no permitió leer el historial.</p>';
   }
 }
 
