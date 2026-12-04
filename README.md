@@ -16,6 +16,18 @@ The active work is under [firefox/](firefox/README.md). The repository still con
 
 The current Firefox track uses an installed Firefox Desktop as its test shell, plus a WebExtension and optional browser styling. The repository contains a Mozilla source preparation script and a Windows `.mozconfig`, but **does not yet contain a compiled Gecko browser, a finished Linden executable, or an installer**. See [the build status](firefox/build/README.md) before attempting a source build.
 
+## Desktop work (Rust)
+
+The `desktop-rust/` directory now contains the first Rust desktop bootstrap. It creates a separate Linden profile and launches the installed Mozilla Firefox binary, preserving Gecko and leaving the user's normal Firefox profile untouched. It is **not yet a standalone Linden browser executable**: Firefox still supplies the actual browser window, tabs, address bar, settings, downloads and rendering engine.
+
+The Firefox extension now has a neutral dark Liquid Glass start page, recently visited site tiles using Firefox favicons, and a provider sidebar for ChatGPT, Claude, Gemini, Perplexity and Copilot. Provider sign-in is opened in a normal browser tab because those sites can block embedding in extension sidebars. The sidebar can copy the current page title and URL; automatic extraction of full page contents is not implemented yet.
+
+Custom Linden accounts (email, Google, Apple) and cross-device sync are not implemented. On desktop, Firefox Sync remains Firefox's own account system. Apple sign-in is a possible future iOS feature, not part of this Windows build.
+
+### Search service and Docker
+
+The current Linden Search gateway is self-hosted locally and depends on Docker Desktop to run SearXNG and the local API. If Docker is stopped, that search backend is unavailable. It is not intended to run forever on each user's computer: for a public multi-user release, the search gateway and indexes need to be deployed on managed server infrastructure with rate limits, monitoring, privacy controls and abuse protection. That hosting migration has not been done yet.
+
 ## Linden Search status
 
 Linden has started its own index, but it is still a small crawler index, not a full-web search index. Broad discovery also uses independent Brave/Wikimedia sources through SearXNG. See [Linden Search](firefox/search-engine/README.md) for the actual implementation and limitations.
