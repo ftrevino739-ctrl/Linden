@@ -1,0 +1,23 @@
+name: Linden Rust desktop checks
+on:
+  push:
+    branches: [firefox]
+    paths:
+      - "desktop-rust/**"
+      - ".github/workflows/rust-desktop.yml"
+  pull_request:
+    paths:
+      - "desktop-rust/**"
+      - ".github/workflows/rust-desktop.yml"
+jobs:
+  check:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Check Rust launcher
+        working-directory: desktop-rust
+        run: cargo check --locked
