@@ -151,3 +151,40 @@ h1,h2{color:#f0ece4}
 .history-entry{border-color:var(--line)}
 .bookmarklet-form{display:grid;gap:8px;margin:16px 0}.bookmarklet-form label{color:#c7b58f;font-size:12px}.bookmarklet-form input,.bookmarklet-form textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:#111;color:#eee;font:13px "Segoe UI",sans-serif}.bookmarklet-form textarea{resize:vertical;font-family:Consolas,monospace}.dialog-action,.bookmarklet-item button{justify-self:start;padding:8px 12px;border:1px solid rgba(205,178,126,.3);border-radius:9px;background:rgba(185,154,98,.16);color:#e8d5ae;cursor:pointer}.bookmarklet-list{display:grid;gap:8px}.bookmarklet-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#ffffff08}.bookmarklet-item a{color:#e4c68c;text-decoration:none;cursor:grab}.bookmarklet-item a:hover{text-decoration:underline}.bookmarklet-item button{font-size:11px}
 @media(max-width:700px){.hero{padding-top:54px}.news-grid{grid-template-columns:1fr}.story{min-height:230px}}
+
+
+/* Final visual direction: quiet, dark Liquid Glass. */
+:root{color-scheme:dark;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#ededee;background:#151617}
+html,body{background:#151617;color:#ededee}
+body{background:radial-gradient(ellipse at 50% -18%,rgba(255,255,255,.075),transparent 48%),#151617}
+.page{width:min(1320px,calc(100% - 56px))}
+.hero{padding-top:68px}
+h1{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-weight:600;letter-spacing:-2.8px;color:#f0f0f1}
+.search{height:58px;border:1px solid rgba(255,255,255,.12);border-radius:18px;background:rgba(255,255,255,.055);backdrop-filter:blur(28px) saturate(135%);box-shadow:inset 0 1px rgba(255,255,255,.055),0 14px 42px rgba(0,0,0,.18)}
+.search>svg{stroke:#a5a6a8}.search input{color:#f0f0f1}.search input::placeholder{color:#85868a}
+.search button{border-radius:13px;background:rgba(255,255,255,.12);color:#eee}.search button:hover{background:rgba(255,255,255,.18)}
+.quick-actions{gap:18px}.quiet-button,.ai-button{color:#a7a8ab;font-size:12px;font-weight:400}.quiet-button:hover{color:#f0f0f1;border-bottom-color:rgba(255,255,255,.35)}
+.recent-sites{width:min(780px,94%);margin:28px auto 0;text-align:left}
+.recent-heading{display:flex;align-items:center;justify-content:space-between;margin:0 2px 12px}
+.recent-heading h2{font:500 12px Inter,-apple-system,sans-serif;color:#c4c5c7;margin:0}
+.recent-heading>span{font-size:10px;color:#77797d}
+.recent-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.recent-site{min-width:0;display:flex;align-items:center;gap:10px;padding:11px;border:1px solid rgba(255,255,255,.075);border-radius:14px;background:rgba(255,255,255,.035);backdrop-filter:blur(22px);color:#d9d9da;text-decoration:none;transition:background .16s,border-color .16s}
+.recent-site:hover{background:rgba(255,255,255,.075);border-color:rgba(255,255,255,.14)}
+.recent-favicon{width:27px;height:27px;flex:none;display:grid;place-items:center;border-radius:9px;background:rgba(255,255,255,.08);color:#d0d0d2;font-size:12px;overflow:hidden}
+.recent-favicon img{width:18px;height:18px;object-fit:contain}
+.recent-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+.recent-empty{grid-column:1/-1;color:#77797d;font-size:11px;padding:8px 2px}
+.news{margin-top:48px}
+.filters{gap:22px}.filter{color:#999a9d}.filter.active{color:#ededee;border-bottom-color:rgba(255,255,255,.7)}
+.news-panel{border-top-color:rgba(255,255,255,.09)}
+.section-heading h2{font:500 17px Inter,-apple-system,sans-serif;color:#e4e4e5}
+#updated,.story-meta,.story p,.read{color:#929397}
+.story,.loading-card{border:1px solid rgba(255,255,255,.085);border-radius:15px;background:rgba(255,255,255,.04);box-shadow:none;backdrop-filter:blur(22px)}
+.story-visual{background:#28292b}.fallback-visual{background:linear-gradient(135deg,#242527,#343537)}
+.story h3{font:500 15px/1.4 Inter,-apple-system,sans-serif;color:#e7e7e8}.story h3 a:hover{color:#fff}
+.skeleton{background:rgba(255,255,255,.08)}
+.linden-dialog{border:1px solid rgba(255,255,255,.12);border-radius:18px;background:rgba(29,30,32,.96);color:#eee;backdrop-filter:blur(28px);box-shadow:0 24px 80px rgba(0,0,0,.45)}
+.dialog-head{border-bottom-color:rgba(255,255,255,.1)}.dialog-head h2{font:500 18px Inter,-apple-system,sans-serif;color:#eee}.close-button{color:#aaa}
+.dialog-muted{color:#a0a1a4}.history-entry{border-bottom-color:rgba(255,255,255,.08);color:#ddd}.history-entry small{color:#85868a}
+@media(max-width:700px){.recent-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.page{width:calc(100% - 28px)}}
