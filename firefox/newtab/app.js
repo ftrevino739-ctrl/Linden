@@ -18,6 +18,9 @@ const newsSection = document.querySelector(".news");
 const homeButton = document.querySelector("#home-button");
 const historyDialog = document.querySelector("#history-dialog");
 const aiDialog = document.querySelector("#ai-dialog");
+const bookmarkletsDialog = document.querySelector("#bookmarklets-dialog");
+const bookmarkletList = document.querySelector("#bookmarklet-list");
+const bookmarkletStatus = document.querySelector("#bookmarklet-status");
 
 let stories = [];
 let selected = "all";
@@ -63,6 +66,9 @@ document.querySelector("#history-button").addEventListener("click", openHistory)
 document.querySelector("#history-close").addEventListener("click", () => historyDialog.close());
 document.querySelector("#ai-button").addEventListener("click", () => aiDialog.showModal());
 document.querySelector("#ai-close").addEventListener("click", () => aiDialog.close());
+document.querySelector("#bookmarklets-button").addEventListener("click", openBookmarklets);
+document.querySelector("#bookmarklets-close").addEventListener("click", () => bookmarkletsDialog.close());
+document.querySelector("#bookmarklet-form").addEventListener("submit", saveBookmarklet);
 
 function runSearch(q, type) {
   searchQuery = q;
@@ -229,6 +235,74 @@ async function openHistory() {
   } catch (error) {
     console.error("Linden history:", error);
     list.innerHTML = '<p class="dialog-muted">Firefox no permitió consultar el historial. Comprueba el permiso de historial de la extensión.</p>';
+  }
+}
+
+
+const BOOKMARKLET_STORE = "linden.bookmarklets.v1";
+
+async function openBookmarklets() {
+  bookmarkletsDialog.showModal();
+  await renderBookmarklets();
+}
+
+async function getBookmarklets() {
+  if (!browser?.storage?.local) return [];
+  const stored = await browser.storage.local.get(BOOKMARKLET_STORE);
+  return Array.isArray(stored[BOOKMARKLET_STORE]) ? stored[BOOKMARKLET_STORE] : [];
+}
+
+async function renderBookmarklets() {
+  try {
+    const items = await getBookmarklets();
+    bookmarkletList.replaceChildren();
+    if (!items.length) {
+      bookmarkletList.textContent = "Todavía no has creado bookmarklets.";
+      return;
+    }
+    for (const item of items) {
+      const row = document.createElement("div");
+      row.className = "bookmarklet-item";
+      const link = document.createElement("a");
+      link.textContent = item.name;
+      link.href = "javascript:" + item.code;
+      link.draggable = true;
+      link.title = "Arrastra este enlace a la barra de marcadores";
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "Eliminar";
+      remove.addEventListener("click", async () => {
+        const current = await getBookmarklets();
+        await browser.storage.local.set({ [BOOKMARKLET_STORE]: current.filter(entry => entry.id !== item.id) });
+        await renderBookmarklets();
+      });
+      row.append(link, remove);
+      bookmarkletList.append(row);
+    }
+  } catch (error) {
+    bookmarkletStatus.textContent = "No se pudo acceder al almacenamiento local de Firefox.";
+    console.error("Linden bookmarklets:", error);
+  }
+}
+
+async function saveBookmarklet(event) {
+  event.preventDefault();
+  const name = document.querySelector("#bookmarklet-name").value.trim();
+  const code = document.querySelector("#bookmarklet-code").value.trim();
+  if (!name || !code) return;
+  if (/^javascript:/i.test(code) || /<\/?script/i.test(code)) {
+    bookmarkletStatus.textContent = "Pega solo el código JavaScript, sin la palabra javascript: ni etiquetas script.";
+    return;
+  }
+  try {
+    const items = await getBookmarklets();
+    items.push({ id: crypto.randomUUID(), name, code });
+    await browser.storage.local.set({ [BOOKMARKLET_STORE]: items.slice(-40) });
+    document.querySelector("#bookmarklet-form").reset();
+    bookmarkletStatus.textContent = "Creado. Arrastra el enlace a la barra de marcadores.";
+    await renderBookmarklets();
+  } catch (error) {
+    bookmarkletStatus.textContent = "Firefox no permitió guardar el bookmarklet.";
   }
 }
 
