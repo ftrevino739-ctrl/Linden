@@ -135,3 +135,30 @@ test("Linden visual system uses a dark glass base with restrained gold accents",
   assert.match(css, /--gold:#b99a62/);
   assert.match(css, /#0b0b0a/);
 });
+
+
+test("recent visits render with Firefox-provided favicons", () => {
+  assert.match(html, /id="recent-grid"/);
+  assert.match(js, /browser\.history\.search/);
+  assert.match(js, /browser\.favicons\?\.getFaviconURL/);
+  assert.match(js, /recent-site/);
+});
+
+test("Firefox sidebar exposes provider selection and safe page-context sharing", () => {
+  const sidebarHtml = fs.readFileSync(path.join(base, "sidebar.html"), "utf8");
+  const sidebarJs = fs.readFileSync(path.join(base, "sidebar.js"), "utf8");
+  assert.ok(manifest.permissions.includes("tabs"));
+  assert.ok(manifest.permissions.includes("clipboardWrite"));
+  assert.equal(manifest.sidebar_action.default_panel, "sidebar.html");
+  for (const provider of ["chatgpt.com", "claude.ai", "gemini.google.com", "perplexity.ai"]) assert.ok(sidebarHtml.includes(provider));
+  assert.doesNotThrow(() => new vm.Script(sidebarJs, { filename: "sidebar.js" }));
+  assert.match(sidebarJs, /browser\.tabs\.create/);
+  assert.match(sidebarJs, /navigator\.clipboard\.writeText/);
+});
+
+test("Linden Start has neutral dark glass surfaces without gold or neon styling", () => {
+  assert.match(css, /backdrop-filter:blur\(28px\)/);
+  assert.match(css, /rgba\(255,255,255,\.055\)/);
+  assert.match(css, /#151617/);
+  assert.doesNotMatch(css, /#[0-9a-f]*(?:ff00ff|00ffff|39ff14)/i);
+});
