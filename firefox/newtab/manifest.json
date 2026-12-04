@@ -10,11 +10,18 @@
     "https://feeds.bbci.co.uk/*",
     "http://127.0.0.1:8787/*",
     "history",
-    "storage"
+    "storage",
+    "tabs",
+    "clipboardWrite"
   ],
   "browser_specific_settings": {
     "gecko": {
       "id": "linden-start@linden.browser"
     }
+  },
+  "sidebar_action": {
+    "default_title": "Linden Assistant",
+    "default_panel": "sidebar.html",
+    "open_at_install": false
   }
 }
