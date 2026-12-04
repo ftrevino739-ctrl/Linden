@@ -19,6 +19,7 @@ test("Firefox WebExtension manifest is valid and overrides new tabs", () => {
   assert.ok(manifest.permissions.includes("https://feeds.bbci.co.uk/*"));
   assert.ok(manifest.permissions.includes("http://127.0.0.1:8787/*"));
   assert.ok(manifest.permissions.includes("history"));
+  assert.ok(manifest.permissions.includes("storage"));
   assert.equal(manifest.browser_specific_settings.gecko.id, "linden-start@linden.browser");
 });
 
@@ -115,4 +116,22 @@ test("Linden local index is blended into web and image search", () => {
   assert.match(gateway, /searchLocalIndex/);
   assert.ok(gateway.includes("mergeResults(local.results, remoteResults"));
   assert.ok(gateway.includes("/api/index/stats"));
+});
+
+
+test("bookmarklet manager stores user scripts without executing them in the extension", () => {
+  assert.match(html, /id="bookmarklets-dialog"/);
+  assert.match(html, /id="bookmarklet-form"/);
+  assert.match(js, /browser\.storage\.local/);
+  assert.match(js, /href = "javascript:" \+ item\.code/);
+  assert.match(js, /Arrastra el enlace a la barra de marcadores/);
+  assert.match(js, /items\.slice\(-40\)/);
+  assert.match(css, /\.bookmarklet-item/);
+});
+
+test("Linden visual system uses a dark glass base with restrained gold accents", () => {
+  assert.match(css, /color-scheme:dark/);
+  assert.match(css, /backdrop-filter:blur\(24px\)/);
+  assert.match(css, /--gold:#b99a62/);
+  assert.match(css, /#0b0b0a/);
 });
