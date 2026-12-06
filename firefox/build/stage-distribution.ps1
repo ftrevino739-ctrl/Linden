@@ -85,4 +85,4 @@ Copy-Item -LiteralPath (Join-Path $repositoryRoot "firefox\theme\userChrome.css"
 
 Write-Host "Linden defaults staged in $resourceDirectory"
 Write-Host "Firefox installs the signed extension on first profile startup."
-Write-Host "Existing user profiles are not modified by this script."
+Write-Host "Staging writes only to the application directory. Use a dedicated Linden profile for first startup."
