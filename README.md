@@ -16,7 +16,8 @@ Linden is a Gecko-based browser project. The repository currently contains a Rus
 - `firefox/newtab/`: current Firefox WebExtension compatibility layer for Linden Start, recent sites/favicons, search categories, bookmarklets and provider sidebar.
 - `firefox/theme/` and `firefox/distribution/`: Firefox chrome styling and distribution defaults.
 - `firefox/search-engine/`: current search implementation and its crawler. **This service is still Node.js/SearXNG and is a migration target; it is not yet Rust.** Its Docker-based local setup is temporary, not the intended forever-user installation.
-- `firefox/build/`: Mozilla source-build preparation. It does not yet produce a Linden installer.
+- `firefox/build/`: Mozilla source-build preparation. It does not yet produce a bundled Gecko browser.
+- `packaging/`: development install/uninstall scripts and package instructions for the current Rust launcher. These packages still require a separately installed Firefox.
 
 The old Electron/React prototype is not part of the current architecture.
 
@@ -74,4 +75,4 @@ Linden is an independent project and is not an official Mozilla product.
 
 ## Code and interface review
 
-The project includes the [Unslop skill](.agents/skills/unslop/SKILL.md) and its upstream rules for code, documentation, naming, UI copy and frontend design. Use those rules when changing the repository; they are review guidance, not proof that a screen has passed visual QA.
+The project includes the [Unslop skill](.agents/skills/unslop/SKILL.md) and its upstream rules for code, documentation, naming, UI copy and frontend design. The [cross-platform review guide](docs/unslop-workflow.md) explains how to apply them on Windows, macOS and Linux. These rules are review guidance, not an automatic scanner or proof that a screen has passed visual QA.
