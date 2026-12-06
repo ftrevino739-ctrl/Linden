@@ -1,7 +1,5 @@
 import { isIP } from 'node:net';
 
-import { isIP } from 'node:net';
-
 function ipv4Number(address) {
   return address.split('.').reduce((value, part) => (value * 256) + Number(part), 0);
 }
