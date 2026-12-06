@@ -37,11 +37,15 @@ function normalizeOrigin(value) {
   }
 }
 
-export function parseSitemapLocations(xml, baseUrl, limit = 5000) {
+export function parseSitemapBatch(xml, baseUrl, { limit = 5000, offset = 0 } = {}) {
   const base = new URL(baseUrl);
-  const output = [];
+  const maxResults = Math.max(1, Math.min(5000, Math.floor(Number(limit) || 5000)));
+  const startOffset = Math.max(0, Math.min(50000, Math.floor(Number(offset) || 0)));
+  const locations = [];
   const seen = new Set();
   const pattern = /<loc\b[^>]*>([\s\S]*?)<\/loc\s*>/gi;
+  let validIndex = 0;
+
   for (const match of String(xml || '').matchAll(pattern)) {
     const raw = decodeXml(match[1]).trim();
     if (!raw) continue;
@@ -53,10 +57,32 @@ export function parseSitemapLocations(xml, baseUrl, limit = 5000) {
     }
     if (!resolved || seen.has(resolved)) continue;
     seen.add(resolved);
-    output.push(resolved);
-    if (output.length >= limit) break;
+
+    if (validIndex < startOffset) {
+      validIndex++;
+      continue;
+    }
+    if (locations.length >= maxResults) {
+      return {
+        locations,
+        nextOffset: validIndex,
+        exhausted: false
+      };
+    }
+
+    locations.push(resolved);
+    validIndex++;
   }
-  return output;
+
+  return {
+    locations,
+    nextOffset: validIndex,
+    exhausted: true
+  };
+}
+
+export function parseSitemapLocations(xml, baseUrl, limit = 5000) {
+  return parseSitemapBatch(xml, baseUrl, { limit }).locations;
 }
 
 function sitemapKey(rootOrigin, url) {
@@ -108,6 +134,7 @@ export function enqueueSitemapUrl(state, item, { maxQueue = MAX_SITEMAP_QUEUE } 
     url,
     rootOrigin,
     allowedOrigins,
+    offset: Math.max(0, Math.min(50000, Math.floor(Number(item?.offset) || 0))),
     attempts: Math.max(0, Math.floor(Number(item?.attempts) || 0))
   });
   state._sitemapQueued.add(key);
