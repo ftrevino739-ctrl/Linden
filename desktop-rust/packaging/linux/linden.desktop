@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Linden
+Comment=Browse with the Linden Gecko profile
+Exec=/usr/bin/linden %U
+Icon=linden
+Terminal=false
+Categories=Network;WebBrowser;
+StartupNotify=true
