@@ -8,7 +8,7 @@ This document distinguishes implemented behavior from intended architecture. A p
 ## Verified in the repository
 
 - The default branch now contains the Rust-first Gecko foundation, Firefox compatibility layer, search gateway, build preparation files and regression tests.
-- Revision `1fc139e08f9b88816042ba7dbe443bd678325fcd` passed Windows Rust, Linux Rust, Firefox/search and the separate Firefox foundation workflow. On the current revision `942a84582a020f79789fa1031073e5360ddf1c60`, Firefox foundation passed; Firefox/search in the project workflow passed, while Windows and Linux Rust jobs were still running at audit time.
+- Revision `1fc139e08f9b88816042ba7dbe443bd678325fcd` passed Windows Rust, Linux Rust, Firefox/search and the separate Firefox foundation workflow. On revision `942a84582a020f79789fa1031073e5360ddf1c60`, Windows Rust, Linux Rust, Firefox/search and the separate Firefox foundation workflow all passed.
 - The Firefox foundation workflow validates JavaScript syntax and runs the repository's Node tests.
 - The Rust executable creates a separate Linden data directory/profile and launches an installed Firefox binary.
 - The search gateway has a results page at `/search` and JSON endpoints for web, images, news, videos, shopping and maps.
