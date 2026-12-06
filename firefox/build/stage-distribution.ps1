@@ -57,7 +57,7 @@ try:
     with zipfile.ZipFile(xpi_path) as archive:
         missing = sorted(required - set(archive.namelist()))
         if missing:
-            raise SystemExit("XPI is not Mozilla-signed or is incomplete: " + ", ".join(missing))
+            raise SystemExit("XPI lacks Mozilla signature metadata or is incomplete: " + ", ".join(missing))
         manifest = json.loads(archive.read("manifest.json"))
 except (OSError, zipfile.BadZipFile, json.JSONDecodeError) as error:
     raise SystemExit("Could not read the signed XPI: " + str(error))
