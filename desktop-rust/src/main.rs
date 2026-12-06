@@ -1,4 +1,4 @@
-mod address;mod settings;mod storage;
+pub mod address;pub mod settings;pub mod storage;
 use std::{env,fs,path::{Path,PathBuf},process::{Command,ExitCode}};
 use address::{resolve_input,AddressAction};use settings::BrowserSettings;
 fn firefox_candidates()->Vec<PathBuf>{let mut p=Vec::new();if cfg!(target_os="windows"){for root in [env::var_os("PROGRAMFILES"),env::var_os("PROGRAMFILES(X86)"),env::var_os("LOCALAPPDATA")]{if let Some(root)=root{let b=PathBuf::from(root);p.push(b.join("Mozilla Firefox/firefox.exe"));p.push(b.join("Programs/Firefox/firefox.exe"));}}}else if cfg!(target_os="macos"){p.push("/Applications/Firefox.app/Contents/MacOS/firefox".into())}else{p.extend(["/usr/bin/firefox","/usr/bin/firefox-esr","/snap/bin/firefox"].map(PathBuf::from));}p}
