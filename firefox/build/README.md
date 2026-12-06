@@ -26,14 +26,15 @@ Official guides:
 
 1. Install MozillaBuild using the [Mozilla Windows guide](https://firefox-source-docs.mozilla.org/setup/windows_build.html).
 2. Start the MozillaBuild shell with `C:\\mozilla-build\\start-shell.bat`.
-3. From a PowerShell session started inside that shell, run:
+3. In the MozillaBuild shell, run the following command, replacing the repository path:
 
-   ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File "C:\\path\\to\\Linden\\firefox\\build\\prepare-source.ps1"
+   ```sh
+   powershell -NoProfile -ExecutionPolicy Bypass -File "C:/path/to/Linden/firefox/build/prepare-source.ps1"
    ```
 
-   The script downloads Mozilla's current `bootstrap.py`, starts the interactive bootstrap, and copies `mozconfig.win` after the Firefox source checkout exists. Keep the default destination unless you have a reason to change it.
-4. Return to the MozillaBuild shell and build:
+   The script opens PowerShell, downloads Mozilla's current `bootstrap.py`, and starts the interactive bootstrap. When it asks for the source destination, use the path printed by the script, normally `C:\\Users\\<user>\\mozilla-source\\firefox`. It then copies `mozconfig.win` into that checkout.
+4. When bootstrap asks for a build type, choose Artifact Mode while working on Linden's extension, browser chrome and defaults. Choose a full source build only when you need to change Gecko or Firefox's native C++ code.
+5. Return to the MozillaBuild shell and build:
 
    ```sh
    cd ~/mozilla-source/firefox
@@ -42,7 +43,7 @@ Official guides:
    ./mach package
    ```
 
-The bootstrap may ask Windows to add build directories to Microsoft Defender exclusions. Review the prompt and Mozilla's instructions; do not disable antivirus globally.
+The bootstrap may ask Windows to add Mozilla's build directories to Microsoft Defender exclusions. Review that prompt and the [official Mozilla instructions](https://firefox-source-docs.mozilla.org/setup/windows_build.html). Do not disable antivirus globally. Keep the source path free of spaces and special characters.
 
 ## Fedora and other Linux distributions
 
@@ -56,7 +57,7 @@ curl -LO https://raw.githubusercontent.com/mozilla-firefox/firefox/refs/heads/ma
 python3 bootstrap.py
 ```
 
-Follow the bootstrap prompts and select a Firefox Desktop source checkout. Then copy Linden's configuration and build:
+Follow the bootstrap prompts and select a Firefox Desktop source checkout. Choose Artifact Mode for browser-chrome and extension work; a full source build is only needed when changing native Gecko/Firefox code. Then copy Linden's configuration and build:
 
 ```sh
 LINDEN_REPO="$HOME/Linden"
@@ -77,11 +78,14 @@ Install Homebrew and the Xcode command-line tools, then install Python 3.13 with
 xcode-select --install
 curl -LsSf https://astral.sh/uv/install.sh | sh
 uv python install 3.13 --default
+# Open a new terminal so ~/.local/bin is added to PATH.
 mkdir -p "$HOME/mozilla-source"
 cd "$HOME/mozilla-source"
 curl -LO https://raw.githubusercontent.com/mozilla-firefox/firefox/refs/heads/main/python/mozboot/bin/bootstrap.py
 python3.13 bootstrap.py
 ```
+
+Follow the bootstrap prompts and choose Artifact Mode for browser-chrome and extension work. Use a full source build only when changing native Gecko/Firefox code.
 
 After the bootstrap completes:
 
@@ -102,7 +106,7 @@ The platform mozconfig files use two explicit options:
 - `--enable-project=browser` selects Firefox Desktop.
 - `--enable-release` selects Mozilla's release build settings.
 
-The configuration is intentionally short. Mozilla recommends using the default build options unless a build needs something specific. For an 8 GB development machine, you can add `mk_add_options MOZ_PARALLEL_BUILD=2` to the local `mozconfig` to limit concurrent compilation. This trades build time for lower memory use.
+The configuration is intentionally short. Mozilla recommends using the default build options unless a build needs something specific. For a machine with 8 GB RAM, start with Artifact Mode. If a full local build is necessary, add `mk_add_options MOZ_PARALLEL_BUILD=2` to the local `mozconfig` to limit concurrent compilation. This trades build time for lower memory use. Mozilla notes that its build system normally guesses the number of parallel jobs automatically, so set this only if memory pressure makes the default unusable.
 
 ## What this does not install yet
 
