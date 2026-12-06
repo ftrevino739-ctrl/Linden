@@ -18,6 +18,7 @@ The first-party index is real but deliberately small. It does not represent the 
 - **No Google or Bing:** SearXNG's `keep_only` list includes Brave and Wikimedia engines only.
 - **Local search UI:** the gateway serves a minimal results page at `http://127.0.0.1:8787/search`, backed by the JSON search API.
 - **No public search server:** the gateway binds to `127.0.0.1:8787` on the user's machine.
+- **Safe result rendering:** the results page rejects non-HTTP(S) links and image sources, rejects URLs containing embedded credentials, and only permits the exact OpenStreetMap export iframe host and path for map embeds.
 
 ## First-party crawler
 
