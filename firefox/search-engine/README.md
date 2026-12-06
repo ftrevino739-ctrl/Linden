@@ -39,7 +39,9 @@ The crawler is `gateway/crawler.mjs`. It currently:
 
 The last user-observed run increased the pending queue from roughly 10,183 to 20,290 URLs after sitemap discovery. The crawler now keeps a separate sitemap queue capped at 5,000 files, records successfully checked sitemap URLs for 24 hours, and stores a location offset when a sitemap needs more than one batch of 5,000 URLs. The page queue remains capped at 50,000 entries. Regression tests cover batch continuation, persisted offsets, deduplication, origin checks and malformed queue recovery.
 
-Those tests exercise the parsing and queue modules; they do not replay the previous queue-growth case against a copy of the existing index or prove behavior on every large live sitemap. **Do not run `node crawler.mjs` against the existing `linden-index` volume yet.** First run a fixture containing more than 5,000 locations across multiple restarts with temporary index and queue files. Keep the existing index and Docker volume intact.
+The fixture in `firefox/tests/crawl-discovery.test.mjs` calls the production `discoverSitemaps` function with a fake sitemap response and a test robots policy. It uses temporary index and queue files, processes 5,207 unique same-origin URLs plus a duplicate fragment entry in two batches, restores state after each batch, and checks that every URL reaches the index once. The Firefox/search regression job passed this test in GitHub Actions run `47699766493`.
+
+This verifies the sitemap discovery, batch offset and queue persistence code without contacting public hosts. It does not test live DNS, HTTPS, remote robots.txt responses, or the existing `linden-index` volume. **Keep the crawler paused for that volume.** Before a real crawl, test against disposable copies of the current index and queue and compare the queue size and URL uniqueness. Preserve the originals.
 
 The first seed set covers selected Mozilla and MDN pages. Edit `gateway/seeds.txt` only after reviewing the target site's robots policy and crawl load. Robots.txt is a crawler instruction, not a grant of copyright or reuse rights; indexed results link to the original publisher.
 
@@ -69,7 +71,7 @@ Invoke-RestMethod http://127.0.0.1:8787/api/index/stats
 
 ### Build Linden's own index
 
-**Temporarily paused** until the large-sitemap fixture test described above passes. Do not run the crawler against the existing index.
+**Still paused for the existing `linden-index` volume.** The isolated fixture test passes; validate against disposable copies of the current index and queue before running a real crawl.
 
 ## Automated regression tests
 
@@ -110,7 +112,7 @@ Stop the local service with `docker compose down` from `firefox/search-engine`. 
 
 ## Roadmap for a genuinely independent search engine
 
-1. Validate the persisted sitemap batches with a fixture over 5,000 locations, then add compressed sitemap support and crawl freshness policies.
+1. Test the crawler against disposable copies of the existing index and queue, then add compressed sitemap support and crawl freshness policies.
 2. Expand the index format with language, structured data, canonicalization, stronger duplicate detection and freshness.
 3. Calibrate ranking with link authority, freshness, language detection and quality signals.
 4. Add separate first-party product and media indexes, including permission-aware image indexing.
