@@ -1,16 +1,16 @@
-name: Linden desktop builds
+name: Linden desktop packages
 
 on:
   push:
     branches: [main, firefox]
     paths:
       - "desktop-rust/**"
-      - "packaging/**"
+      - "firefox/branding/**"
       - ".github/workflows/desktop-build.yml"
   pull_request:
     paths:
       - "desktop-rust/**"
-      - "packaging/**"
+      - "firefox/branding/**"
       - ".github/workflows/desktop-build.yml"
   workflow_dispatch:
 
@@ -19,81 +19,83 @@ permissions:
 
 jobs:
   build:
-    name: Build on ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-latest
-            archive: linden-windows-x64.zip
+            platform: windows-x64
           - os: macos-latest
-            archive: linden-macos.zip
+            platform: macos-universal
           - os: ubuntu-latest
-            archive: linden-linux-x64.tar.gz
+            platform: linux-x64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
+
       - name: Run Rust tests
         working-directory: desktop-rust
         run: cargo test --all-targets
+
       - name: Run Clippy
         working-directory: desktop-rust
         run: cargo clippy --all-targets
-      - name: Build optimized executable
-        working-directory: desktop-rust
-        run: cargo build --release
-      - name: Package Windows launcher
+
+      - name: Build Windows executable
         if: runner.os == 'Windows'
         working-directory: desktop-rust
+        run: cargo build --release
+
+      - name: Build Windows installer
+        if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path package | Out-Null
-          Copy-Item target/release/linden.exe package/
-          Copy-Item ../packaging/windows/install.ps1 package/
-          Copy-Item ../packaging/windows/uninstall.ps1 package/
-          Copy-Item ../README.md package/README.txt
-          Compress-Archive -Path package/* -DestinationPath ${{ matrix.archive }}
-      - name: Package macOS application bundle
+          choco install innosetup --yes --no-progress
+          New-Item -ItemType Directory -Force -Path desktop-rust/dist | Out-Null
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $compiler)) { throw "Inno Setup compiler not found: $compiler" }
+          $binary = (Resolve-Path desktop-rust/target/release/linden.exe).Path
+          & $compiler "/DMyAppVersion=0.2.0" "/DBinaryPath=$binary" "/O$((Resolve-Path desktop-rust/dist).Path)" desktop-rust/packaging/windows/linden.iss
+
+      - name: Install macOS Rust targets
+        if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      - name: Build universal macOS binaries
         if: runner.os == 'macOS'
         working-directory: desktop-rust
         run: |
-          app='package/Linden.app'
-          mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-          cp target/release/linden "$app/Contents/MacOS/linden"
-          chmod 755 "$app/Contents/MacOS/linden"
-          cp ../firefox/branding/linden-drop.svg "$app/Contents/Resources/linden-drop.svg"
-          cat > "$app/Contents/Info.plist" <<'PLIST'
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict>
-          <key>CFBundleName</key><string>Linden</string>
-          <key>CFBundleDisplayName</key><string>Linden</string>
-          <key>CFBundleIdentifier</key><string>browser.linden.desktop</string>
-          <key>CFBundleVersion</key><string>0.2.0</string>
-          <key>CFBundlePackageType</key><string>APPL</string>
-          <key>CFBundleExecutable</key><string>linden</string>
-          </dict></plist>
-          PLIST
-          cp ../README.md package/README.txt
-          ditto -c -k --sequesterRsrc --keepParent package/Linden.app "${{ matrix.archive }}"
-      - name: Package Linux launcher
+          cargo build --release --target aarch64-apple-darwin
+          cargo build --release --target x86_64-apple-darwin
+          mkdir -p dist
+          lipo -create target/aarch64-apple-darwin/release/linden target/x86_64-apple-darwin/release/linden -output dist/linden
+
+      - name: Create macOS application and disk image
+        if: runner.os == 'macOS'
+        working-directory: desktop-rust
+        run: |
+          bash packaging/macos/build-app.sh dist/linden dist/Linden.app 0.2.0
+          ditto -c -k --sequesterRsrc --keepParent dist/Linden.app dist/Linden-macos-universal.zip
+          hdiutil create -volname Linden -srcfolder dist/Linden.app -ov -format UDZO dist/Linden-macos-universal.dmg
+
+      - name: Install Linux package tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y rpm
+
+      - name: Build Linux packages
         if: runner.os == 'Linux'
         working-directory: desktop-rust
         run: |
-          mkdir -p package
-          cp target/release/linden package/
-          cp ../packaging/linux/install.sh ../packaging/linux/uninstall.sh ../packaging/linux/linden.desktop package/
-          cp ../firefox/branding/linden-drop.svg package/linden.svg
-          cp ../README.md package/README.txt
-          chmod 755 package/linden package/install.sh package/uninstall.sh
-          tar -czf "${{ matrix.archive }}" -C package .
-      - name: Upload platform package
+          cargo build --release
+          bash packaging/linux/build-packages.sh target/release/linden dist 0.2.0
+
+      - name: Upload platform packages
         uses: actions/upload-artifact@v4
         with:
-          name: linden-${{ matrix.os }}
-          path: desktop-rust/${{ matrix.archive }}
+          name: linden-${{ matrix.platform }}
+          path: desktop-rust/dist/*
           if-no-files-found: error
           retention-days: 14
