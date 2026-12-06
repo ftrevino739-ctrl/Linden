@@ -284,6 +284,7 @@ test("Gecko packaging builds an unsigned XPI and requires Mozilla signature meta
     assert.match(stageScript, /META-INF\/mozilla\.rsa/);
     assert.match(stageScript, /distribution/);
     assert.match(stageScript, /userChrome\.css/);
+    assert.match(stageScript, /dedicated Linden profile/);
     assert.doesNotMatch(stageScript, /xpinstall\.signatures\.required\s*=\s*false/);
   }
 
