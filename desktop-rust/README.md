@@ -1,39 +1,37 @@
 # Linden Desktop — Rust foundation
 
-This crate is Linden's cross-platform Rust application foundation. It manages an isolated Gecko profile, Linden settings, URL/search input resolution and Firefox startup.
+This crate is the cross-platform Rust foundation for Linden. It manages an isolated Gecko profile, Linden settings, URL/search input resolution and Firefox startup.
 
 ## Build locally
 
-Install the current stable Rust toolchain, then run from `desktop-rust`:
+Install stable Rust, then run from `desktop-rust`:
 
-**Windows (PowerShell):**
-```powershell
-cargo test --all-targets
-cargo clippy --all-targets -- -D warnings
-cargo build --release
-.\target\release\linden.exe
-```
-
-**macOS and Linux:**
 ```sh
 cargo test --all-targets
-cargo clippy --all-targets -- -D warnings
+cargo clippy --all-targets
 cargo build --release
-./target/release/linden
 ```
 
-Pass a URL to open a page or use `--search` to search. Set `LINDEN_FIREFOX_BIN` when Firefox is installed outside the paths detected by Linden.
+Run `target/release/linden` on macOS/Linux or `target/release/linden.exe` on Windows. Pass a URL to open a page or use `--search`. Set `LINDEN_FIREFOX_BIN` if Firefox is installed outside the default paths.
 
-## Automated platform builds
+## Platform packages
 
-The GitHub Actions workflow `.github/workflows/desktop-build.yml` builds and tests on Windows, macOS and Linux. Each successful run uploads a platform-specific archive. CI artifacts are temporary (14-day retention), not signed public releases.
+GitHub Actions creates:
 
-## Current limitations
+- Windows: `Linden-Setup-x64.exe` (Inno Setup; per-user install).
+- macOS: `Linden-macos-universal.dmg` and `.zip` (Apple Silicon + Intel; unsigned and not notarized).
+- Debian/Ubuntu: `.deb`.
+- Fedora/RHEL: `.rpm`.
+- Other Linux distributions: portable `.tar.gz`.
 
-This executable is not yet the finished standalone browser UI. Firefox supplies Gecko, the actual window, tabs, address bar, web rendering, downloads and extension host. Linden creates a separate profile and does not alter the user's normal Firefox profile.
+To download them, open the successful `Linden desktop packages` workflow run and use its Artifacts section. CI artifacts expire after 14 days.
 
-The current CI packages the Rust executable only. It does not bundle Firefox/Gecko, create a macOS `.app`/DMG, a Windows installer/MSIX, or Linux DEB/RPM/AppImage/Flatpak. Those require a reproducible branded Gecko build, platform-specific packaging, signing/notarization and update infrastructure.
+## Runtime prerequisite and limitations
+
+Install Mozilla Firefox before launching Linden. Firefox supplies Gecko, the actual window, tabs, address bar, web rendering, downloads and extension host. Linden creates a separate Firefox profile and does not alter the normal Firefox profile. The packages above install the Rust launcher and OS shortcuts; they do not bundle Gecko or create a standalone browser UI.
+
+Public releases still need Windows code signing, Apple Developer ID signing/notarization, and signed Linux repository metadata. Browser QA and a branded Gecko runtime are still release blockers.
 
 ## Architecture boundary
 
-Linden-owned desktop logic and services are intended to be Rust. Gecko itself remains Mozilla's C++/JavaScript codebase; it is not being falsely described as Rust. Firefox WebExtensions use JavaScript because that is Firefox's extension API. No Electron, Chromium, CEF or WebView2 fallback is part of this project.
+Linden-owned desktop logic and services are intended to be Rust. Gecko remains Mozilla's C++/JavaScript codebase; Firefox WebExtensions use JavaScript because that is Firefox's extension API. No Electron, Chromium, CEF or WebView2 fallback is part of this project.
