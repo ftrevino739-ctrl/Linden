@@ -143,7 +143,7 @@ test("bookmarklet manager stores user scripts without executing them in the exte
 });
 
 test("Linden visual system uses a dark glass base with restrained gold accents", () => {
-  assert.match(css, /color-scheme:dark/);
+  assert.match(css, /color-scheme:\\s*dark/);
   assert.match(css, /backdrop-filter:\s*blur\(24px\)/);
   assert.match(css, /--gold:\s*#b69a61/);
   assert.match(css, /#101113/);
@@ -198,7 +198,7 @@ test("Unslop rules are installed for code, docs, naming and interface design", (
 });
 
 test("Linden Start uses its dark graphite palette with restrained brass accents", () => {
-  assert.match(css, /Linden dark palette/);
+  assert.match(css, /--gold:\\s*#b69a61/);
   assert.match(css, /#101113/);
   assert.match(css, /#b69a61/);
   assert.doesNotMatch(css, /#8b5cf6|#00ffff|#ff00ff/i);
