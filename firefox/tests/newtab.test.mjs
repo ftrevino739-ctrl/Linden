@@ -251,6 +251,10 @@ test("Gecko source preparation scripts use Mozilla bootstrap and preserve existi
     path.join(buildDirectory, "prepare-source.sh"),
     "utf8"
   );
+  const buildReadme = fs.readFileSync(
+    path.join(buildDirectory, "README.md"),
+    "utf8"
+  );
 
   assert.match(windowsScript, /mozilla-firefox\/firefox\/refs\/heads\/main\/python\/mozboot\/bin\/bootstrap\.py/);
   assert.match(windowsScript, /python3/);
@@ -266,6 +270,9 @@ test("Gecko source preparation scripts use Mozilla bootstrap and preserve existi
   assert.match(unixScript, /Darwin\).*macos/);
   assert.match(unixScript, /cp -- "\$\{config_source\}"/);
   assert.match(unixScript, /prepare-branding\.py/);
+  assert.match(buildReadme, /python3 bootstrap\.py --no-interactive --application-choice browser_artifact_mode/);
+  assert.match(buildReadme, /python3\.13 bootstrap\.py --no-interactive --application-choice browser_artifact_mode/);
+
 });
 
 test("Gecko packaging builds an unsigned XPI and requires Mozilla signature metadata for staging", () => {
