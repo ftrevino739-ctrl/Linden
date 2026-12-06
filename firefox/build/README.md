@@ -1,39 +1,121 @@
-# Linden Windows Gecko build
+# Building Linden's Gecko base
 
-This folder starts the reproducible Firefox-source build track.
+Linden uses Mozilla Firefox as its browser application and Gecko as its page engine. The files in this directory prepare a Mozilla source checkout; they do not contain a forked Gecko engine or a compiled Linden browser.
 
-## Important branding/licensing choice
+Use Mozilla's official bootstrap process to obtain the source and host-specific dependencies. The scripts here then copy Linden's small release configuration into that checkout.
 
-The initial build configuration intentionally uses Mozilla's **unbranded** Firefox browser build. Do not enable official Firefox branding or redistribute Mozilla trademarks as if Linden were an official Mozilla product. Linden's own gold-drop identity and distribution defaults will be layered on top.
+## Build requirements
 
-## Prepare
+Mozilla currently documents these minimum host requirements:
 
-1. Read Mozilla's current Windows build prerequisites: https://firefox-source-docs.mozilla.org/setup/windows_build.html
-2. Install MozillaBuild and the required Windows build tools exactly as Mozilla documents.
-3. Open the MozillaBuild shell (not a regular PowerShell window for the actual build).
-4. Run the preparation script from PowerShell after Mercurial is available:
+| Host | Free disk space | Memory |
+|---|---:|---:|
+| Windows 10 or later | 40 GB | 8 GB recommended |
+| 64-bit Linux | 30 GB | 8 GB recommended |
+| Recent macOS | 30 GB | 8 GB recommended |
 
-   powershell -ExecutionPolicy Bypass -File firefox/build/prepare-source.ps1
+A full source build downloads and compiles a large codebase. The first build can take hours. Keep the source checkout and build output on a local disk with enough free space.
 
-   Or clone mozilla-central manually and copy mozconfig.win to the source root as .mozconfig.
-5. In the MozillaBuild shell, enter the source checkout and run:
+Official guides:
+- [Windows build guide](https://firefox-source-docs.mozilla.org/setup/windows_build.html)
+- [Linux build guide](https://firefox-source-docs.mozilla.org/setup/linux_build.html)
+- [macOS build guide](https://firefox-source-docs.mozilla.org/setup/macos_build.html)
+- [Mozilla build options](https://firefox-source-docs.mozilla.org/setup/configuring_build_options.html)
 
+## Windows
+
+1. Install MozillaBuild using the [Mozilla Windows guide](https://firefox-source-docs.mozilla.org/setup/windows_build.html).
+2. Start the MozillaBuild shell with `C:\\mozilla-build\\start-shell.bat`.
+3. From a PowerShell session started inside that shell, run:
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File "C:\\path\\to\\Linden\\firefox\\build\\prepare-source.ps1"
+   ```
+
+   The script downloads Mozilla's current `bootstrap.py`, starts the interactive bootstrap, and copies `mozconfig.win` after the Firefox source checkout exists. Keep the default destination unless you have a reason to change it.
+4. Return to the MozillaBuild shell and build:
+
+   ```sh
+   cd ~/mozilla-source/firefox
    ./mach build
+   ./mach run
+   ./mach package
+   ```
 
-The first build downloads and compiles a large toolchain and source tree. Do not expect a quick npm-style build.
+The bootstrap may ask Windows to add build directories to Microsoft Defender exclusions. Review the prompt and Mozilla's instructions; do not disable antivirus globally.
 
-## Next packaging milestone
+## Fedora and other Linux distributions
 
-The Gecko-source build track has not yet produced a standalone, branded Linden Gecko executable or browser installer. Separate Rust launcher installers already exist (see `packaging/README.md`), but they rely on an independently installed Firefox and are not a browser distribution. Before calling this Gecko build a browser distribution, we must:
-- package the signed Linden Start extension into Firefox's distribution/extensions directory;
-- install the distribution preferences and test the profile defaults;
-- apply and verify browser chrome styling on the exact Firefox revision;
-- build and test a Windows installer, upgrade path and clean uninstall;
-- validate news source availability, extension permissions and startup performance.
+On Fedora, install the base tools:
 
-No existing Firefox installation or user profile is modified by the preparation script.
+```sh
+sudo dnf install python3 git curl
+mkdir -p "$HOME/mozilla-source"
+cd "$HOME/mozilla-source"
+curl -LO https://raw.githubusercontent.com/mozilla-firefox/firefox/refs/heads/main/python/mozboot/bin/bootstrap.py
+python3 bootstrap.py
+```
 
+Follow the bootstrap prompts and select a Firefox Desktop source checkout. Then copy Linden's configuration and build:
+
+```sh
+LINDEN_REPO="$HOME/Linden"
+bash "$LINDEN_REPO/firefox/build/prepare-source.sh" "$HOME/mozilla-source/firefox"
+cd "$HOME/mozilla-source/firefox"
+./mach build
+./mach run
+./mach package
+```
+
+Replace `$HOME/Linden` with the location where you cloned this repository. Mozilla maintains the most complete Linux bootstrap support for Ubuntu; other distributions can need additional system packages.
+
+## macOS
+
+Install Homebrew and the Xcode command-line tools, then install Python 3.13 with uv as shown in Mozilla's [macOS guide](https://firefox-source-docs.mozilla.org/setup/macos_build.html):
+
+```sh
+xcode-select --install
+curl -LsSf https://astral.sh/uv/install.sh | sh
+uv python install 3.13 --default
+mkdir -p "$HOME/mozilla-source"
+cd "$HOME/mozilla-source"
+curl -LO https://raw.githubusercontent.com/mozilla-firefox/firefox/refs/heads/main/python/mozboot/bin/bootstrap.py
+python3.13 bootstrap.py
+```
+
+After the bootstrap completes:
+
+```sh
+LINDEN_REPO="$HOME/Linden"
+bash "$LINDEN_REPO/firefox/build/prepare-source.sh" "$HOME/mozilla-source/firefox"
+cd "$HOME/mozilla-source/firefox"
+./mach build
+./mach run
+./mach package
+```
+
+Replace `$HOME/Linden` with the repository location. Mozilla's release build configuration produces a DMG, but a downloaded macOS app still needs appropriate signing and notarization. Apple Silicon builds may also need signing to run outside the development environment.
+
+## Build configuration
+
+The platform mozconfig files use two explicit options:
+- `--enable-project=browser` selects Firefox Desktop.
+- `--enable-release` selects Mozilla's release build settings.
+
+The configuration is intentionally short. Mozilla recommends using the default build options unless a build needs something specific. For an 8 GB development machine, you can add `mk_add_options MOZ_PARALLEL_BUILD=2` to the local `mozconfig` to limit concurrent compilation. This trades build time for lower memory use.
+
+## What this does not install yet
+
+A successful `./mach build` produces a Mozilla Firefox build with the Linden build configuration. It does not yet create a complete Linden browser distribution. The remaining integration work includes:
+
+- installing the Linden Start extension under Firefox's distribution extensions directory;
+- applying `distribution.ini` and Linden's browser-chrome stylesheet to the exact source revision;
+- adding Linden's application icon, product identity and first-run defaults;
+- verifying upgrades, profile isolation and clean uninstall;
+- producing signed platform packages and completing interactive browser QA.
+
+The existing Rust desktop packages are launcher packages and still require a separately installed Firefox. Do not describe them as the completed Gecko-based Linden browser.
 
 ## Gecko integration
 
-Linden does not use a current, supported desktop Gecko embedding SDK. Mozilla's old embedding examples depend on legacy XPCOM interfaces; they are not a safe foundation for a new browser. The maintained Firefox desktop application already hosts Gecko and renders its browser chrome through Gecko. The viable near-term route is to build Firefox from Mozilla source and customize its chrome, while Rust owns Linden services and system integration. This keeps Gecko as the page engine without introducing Chromium, WebView2 or an unsupported window-reparenting bridge. A separate native Rust window embedding Gecko remains blocked until Mozilla provides a supported desktop embedder API or Linden maintains a substantial C++/XPCOM integration layer.
+Linden does not use a current, supported desktop Gecko embedding SDK. Mozilla's old embedding examples depend on legacy XPCOM interfaces. The near-term route is to build Firefox from Mozilla source and customize its browser chrome, while Rust owns Linden's desktop services and system integration. Gecko remains Mozilla's C++/JavaScript codebase, and Firefox WebExtensions use JavaScript because that is Firefox's extension API.
