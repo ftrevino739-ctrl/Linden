@@ -452,8 +452,8 @@ test("Gecko branding preparation copies Mozilla assets and applies Linden identi
       path.join(targetBranding, "pref", "firefox-branding.js"),
       "utf8"
     );
-    assert.doesNotMatch(brandingPreferences, /nightly\\.mozilla\\.org/);
-    assert.match(brandingPreferences, /github\\.com\\/ftrevino739-ctrl\\/Linden\\/releases/);
+    assert.equal(brandingPreferences.includes("nightly.mozilla.org"), false);
+    assert.equal(brandingPreferences.includes("https://github.com/ftrevino739-ctrl/Linden/releases"), true);
     const aboutStylesheet = fs.readFileSync(
       path.join(targetBranding, "content", "aboutDialog.css"),
       "utf8"
