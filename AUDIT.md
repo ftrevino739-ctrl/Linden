@@ -8,7 +8,7 @@ This document distinguishes implemented behavior from intended architecture. A p
 ## Verified in the repository
 
 - The default branch now contains the Rust-first Gecko foundation, Firefox compatibility layer, search gateway, build preparation files and regression tests.
-- Revision `3b71580daebad5f3a823c485d2db89e4c8fcfe8a` passed all three CI jobs (Windows Rust, Linux Rust, Firefox/search). On the latest revision `00894aec67fb45d610f3e92113a63efee2f68e83`, Firefox/search and Linux Rust have passed; Windows Rust was still running at the time of this audit.
+- Revision `3b71580daebad5f3a823c485d2db89e4c8fcfe8a` passed all three CI jobs (Windows Rust, Linux Rust, Firefox/search). On revision `00894aec67fb45d610f3e92113a63efee2f68e83`, Firefox/search and Linux Rust passed; Windows Rust was still running. Later gateway host-binding corrections are awaiting CI.
 - The Firefox foundation workflow validates JavaScript syntax and runs the repository's Node tests.
 - The Rust executable creates a separate Linden data directory/profile and launches an installed Firefox binary.
 - The search gateway has a results page at `/search` and JSON endpoints for web, images, news, videos, shopping and maps.
@@ -51,7 +51,7 @@ The gateway exposes shopping and maps APIs, but `search.html` currently exposes 
 
 ### High — local search gateway network exposure
 
-The gateway previously listened on `0.0.0.0`, exposing a development search service on every network interface. It now binds only to `127.0.0.1`. CORS no longer accepts every `moz-extension://` origin; an extension origin must be explicitly configured with `LINDEN_EXTENSION_ORIGIN`. Same-origin access from the local search page remains available. Regression tests now assert loopback binding and exact extension-origin allow-listing. This reduces LAN exposure but is not authentication against other local processes.
+The gateway previously listened on `0.0.0.0`, exposing a development search service on every network interface. It now defaults to `127.0.0.1` when run directly. In Docker, the container binds to `0.0.0.0` internally while Compose publishes only `127.0.0.1:8787` on the host. CORS no longer accepts every `moz-extension://` origin; an extension origin must be explicitly configured with `LINDEN_EXTENSION_ORIGIN`. Same-origin access from the local search page remains available. Regression tests assert the loopback-only published host port, the container's internal bind address, and exact extension-origin allow-listing. This reduces LAN exposure but is not authentication against other local processes.
 
 **Next:** add an authenticated local IPC/token boundary before enabling privileged endpoints or a hosted multi-user service.
 
@@ -71,7 +71,7 @@ Linden-owned desktop logic and backend services should move to Rust. Gecko itsel
 
 ## CI follow-up
 
-Workflow triggers cover `main` and `firefox`. The persistence-hardening commit `3b71580daebad5f3a823c485d2db89e4c8fcfe8a` passed all three jobs. The gateway hardening regression suite passed on `00894aec67fb45d610f3e92113a63efee2f68e83`; Windows Rust was still running. Earlier intermediate commits failed due to a malformed Cargo dependency line and an outdated CORS assertion; both were corrected and the later checks passed.
+Workflow triggers cover `main` and `firefox`. The persistence-hardening commit `3b71580daebad5f3a823c485d2db89e4c8fcfe8a` passed all three jobs. The gateway hardening regression suite passed on `00894aec67fb45d610f3e92113a63efee2f68e83`; the subsequent container-bind adjustment has its own regression assertions and is awaiting CI. Earlier intermediate commits failed due to a malformed Cargo dependency line and an outdated CORS assertion; both were corrected and the later checks passed.
 
 ## Release gate
 
