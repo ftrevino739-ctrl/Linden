@@ -24,7 +24,7 @@ GitHub Actions creates:
 - Fedora/RHEL: `.rpm`.
 - Other Linux distributions: portable `.tar.gz`.
 
-To download them, open the successful `Linden desktop packages` workflow run and use its Artifacts section. CI artifacts expire after 14 days.
+To download them, open the [latest verified package workflow run](https://github.com/ftrevino739-ctrl/Linden/actions/runs/47681183868) and use its Artifacts section. CI artifacts expire after 14 days. The Linux job also inspects DEB/RPM payloads and performs an isolated portable install/launch/uninstall smoke test.
 
 ## Runtime prerequisite and limitations
 
