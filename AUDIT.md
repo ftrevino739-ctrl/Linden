@@ -68,7 +68,7 @@ Linden-owned desktop logic and backend services should move to Rust. Gecko itsel
 
 ## CI follow-up
 
-Workflow triggers cover `main` and `firefox`. Latest package workflow run `47685015353` passed all three OS jobs at revision `37be5b4900fae041b6ba1abed7893c6e5b655062`. The Linux package smoke test reported: `Linux package smoke tests passed: DEB, RPM, portable install/launch/uninstall.` The Windows installer/uninstaller smoke test and macOS universal bundle/DMG checks also passed. Manual visual testing on physical devices remains outstanding. Clippy is run without `-D warnings`; style warnings do not block packaging, so this is not a claim of warning-free code. Earlier initial package workflow attempts failed because `-D warnings` promoted existing Clippy suggestions to errors; that strict flag was removed.
+Workflow triggers cover `main` and `firefox`. Latest package workflow run `47685015353` passed all three OS jobs at revision `37be5b4900fae041b6ba1abed7893c6e5b655062`. The Linux package smoke test reported: `Linux package smoke tests passed: DEB, RPM, portable install/launch/uninstall.` The Windows installer/uninstaller smoke test and macOS universal bundle/DMG checks also passed. The Rust/Node project-check run `47684870688` and Firefox foundation run `47684870601` also passed their jobs. Manual visual testing on physical devices remains outstanding. Clippy is run without `-D warnings`; style warnings do not block packaging, so this is not a claim of warning-free code. Earlier initial package workflow attempts failed because `-D warnings` promoted existing Clippy suggestions to errors; that strict flag was removed.
 
 ## Release gate
 
