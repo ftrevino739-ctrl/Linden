@@ -545,3 +545,36 @@ test("Gecko package instructions stage dist bin before creating platform install
   assert.match(buildReadme, /export LINDEN_REPO=/);
   assert.match(buildReadme, /\$LINDEN_REPO = "C:/);
 });
+test("RSS news cards escape feed content and ignore invalid publication dates", () => {
+  const helperStart = js.indexOf("function safeDate(");
+  const helperEnd = js.indexOf("\\nasync function loadFeed", helperStart);
+  assert.ok(helperStart >= 0);
+  assert.ok(helperEnd > helperStart);
+
+  const renderSource = js.slice(helperStart, helperEnd) + "\\nrenderNews();";
+  const grid = { innerHTML: "" };
+  const context = {
+    Date,
+    Intl,
+    stories: [{
+      category: "world",
+      label: '<img src=x onerror="alert(1)">',
+      title: '<script>alert("title")</script>',
+      description: '<svg onload="alert(2)">headline</svg>',
+      date: "not-a-valid-date",
+      image: "",
+      link: "https://news.example/story"
+    }],
+    selected: "all",
+    grid,
+    safeUrl: value => /^https:\\/\\//.test(value) ? value : ""
+  };
+
+  vm.runInNewContext(renderSource, context);
+
+  assert.match(grid.innerHTML, /&lt;img src=x onerror=/);
+  assert.match(grid.innerHTML, /&lt;script&gt;/);
+  assert.match(grid.innerHTML, /&lt;svg onload=/);
+  assert.doesNotMatch(grid.innerHTML, /<script|<img src=x onerror|Invalid Date/);
+  assert.match(grid.innerHTML, /<time><\\/time>/);
+});
