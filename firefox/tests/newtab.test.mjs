@@ -258,7 +258,7 @@ test("Gecko source preparation scripts use Mozilla bootstrap and preserve existi
 
   assert.match(windowsScript, /mozilla-firefox\/firefox\/refs\/heads\/main\/python\/mozboot\/bin\/bootstrap\.py/);
   assert.match(windowsScript, /python3/);
-  assert.match(windowsScript, /--no-interactive --application-choice browser_artifact_mode/);
+  assert.match(windowsScript, /--no-interactive --no-system-changes --application-choice browser_artifact_mode/);
   assert.match(windowsScript, /Test-Path \(Join-Path \$SourceDirectory "mach"\)/);
   assert.match(windowsScript, /Copy-Item -LiteralPath \$mozconfigSource/);
   assert.match(windowsScript, /prepare-branding\.py/);
