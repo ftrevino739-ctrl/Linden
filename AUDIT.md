@@ -14,7 +14,7 @@ This document distinguishes implemented behavior from intended architecture. A p
 - The `Linden desktop packages` run `47686611001` for revision `fcd926a04b10278ce72de21cfacb51ed4a365dd4` passed on Windows, macOS and Linux. It produced a Windows x64 installer, a universal macOS application/disk image/archive, and Linux DEB, RPM and portable archives. CI installed and uninstalled the Windows package while confirming the settings file remained; it validated the macOS universal bundle and disk image, plus Linux package contents and portable install/launch/uninstall. The artifacts expire on 2026-12-20 at about 18:40 UTC. These are launcher packaging tests, not desktop browser GUI QA.
 - The Windows installer is per-user Inno Setup. The macOS app bundle is unsigned and not notarized. Linux packages provide a desktop entry and app icon. All packages install only the Rust launcher; Firefox/Gecko remains a separate runtime prerequisite.
 - The search gateway has a results page at `/search` and JSON endpoints for web, images, news, videos, shopping and maps.
-- Crawler discovery has URL normalization, same-origin queue rules, queue/seen bounds, redirect allow-list checks and conservative IPv4/IPv6 address classification tests. HTTPS requests now use `https.request` with a custom lookup that pins the socket to the previously validated public IP. Regression tests check the pinned lookup callback for IPv4 and reject private/invalid values.
+- Crawler discovery has URL normalization, same-origin queue rules, bounded page and sitemap queues, a 24-hour sitemap-check ledger, redirect allow-list checks and conservative IPv4/IPv6 address classification. Sitemap files are read in batches of up to 5,000 locations, with the offset stored in the persistent queue so work can resume after a restart. HTTPS requests use `https.request` with a custom lookup pinned to the previously validated public IP. Tests cover queue persistence, batch offsets, sitemap refresh timing, IPv4/IPv6 restrictions and the pinned lookup callback.
 
 ## Findings — ordered by priority
 
@@ -26,15 +26,15 @@ This document distinguishes implemented behavior from intended architecture. A p
 
 ### High — crawler must remain paused pending network-safety hardening
 
-The prior user-observed sitemap crawl expanded the pending queue from roughly 10,183 to 20,290 entries. The README correctly tells operators not to run another crawl yet.
+The prior user-observed sitemap crawl expanded the pending queue from roughly 10,183 to 20,290 entries. Keep the crawler disabled while the new queue logic is checked against a controlled fixture.
 
-The crawler now validates all DNS answers as public and pins the HTTPS socket to one of those addresses, so the request does not perform a second hostname resolution. Tests cover representative private/reserved IPv4 and IPv6 addresses and the pinned lookup callback. These are unit/regression tests, not a live adversarial DNS-rebinding test. The earlier sitemap queue growth issue and bounded incremental sitemap processing are still unresolved.
+The crawler now stores pending sitemap files in a separate queue capped at 5,000 entries and records completed files for a 24-hour refresh interval. It reads each sitemap in batches of up to 5,000 unique URLs and persists the next offset. The page queue is capped at 50,000 entries. Unit tests cover batch continuation, offset persistence, deduplication, origin checks and malformed queue recovery. DNS answers are checked as public and pinned to the HTTPS socket, with unit tests for IPv4/IPv6 restrictions and the pinned lookup callback.
 
-**Next:** keep crawler execution disabled until sitemap progress persistence, global queue caps and realistic sitemap-index tests are complete. Preserve the existing `linden-index` volume.
+These tests do not replay the previous 10,000-plus URL workload against a copy of the real index, and they are not a live adversarial DNS-rebinding test. **Next:** keep the crawler disabled until a fixture with more than 5,000 sitemap entries has been processed across restarts using temporary index and queue files. Preserve the existing `linden-index` volume.
 
 ### High — provider sidebar is only a launcher, not an embedded workspace
 
-The sidebar displays the active page, lets the user choose a provider, copies the page title and URL on request, and opens that provider in a normal tab. It does not embed provider pages or start a first-party Linden conversation.
+The sidebar displays the active page, lets the user choose a provider, and opens that provider in a new tab. The page title and URL are copied only after the user activates the copy action. It does not embed provider pages or start a first-party Linden conversation.
 
 **Next:** investigate a provider-approved integration or build a Linden-owned assistant with user-supplied credentials. Provider pages commonly restrict framing; do not bypass those protections or collect passwords.
 
@@ -62,13 +62,17 @@ The search gateway is Node.js and depends on local Docker/SearXNG. This is a dev
 
 The first cross-platform launcher packages now exist: Windows Inno Setup, macOS universal app disk image, Linux DEB/RPM and a portable Linux archive. They are CI test artifacts, not signed public releases. Email/Google accounts, supported Apple sign-in, opt-in sync, update channel, signed extension packaging, a bundled branded Gecko runtime and a standalone Linden browser UI remain unimplemented.
 
+### Resolved in the start page — stylesheet and sidebar consistency
+
+The new-tab stylesheet has been consolidated into one responsive dark graphite theme with restrained brass accents. The search field now has a screen-reader label and a dark color-scheme declaration. Search-service errors no longer show Windows-only startup instructions. The sidebar note now matches its behavior: providers open in a new tab, and page context is copied only on request. Automated tests pass; visual review in Firefox on each desktop platform is still outstanding.
+
 ## Scope and language boundary
 
 Linden-owned desktop logic and backend services should move to Rust. Gecko itself is Mozilla's C++/JavaScript browser engine; Firefox WebExtensions also use JavaScript APIs. Those upstream/compatibility boundaries must not be misrepresented as Rust. No Electron, Chromium, CEF or WebView2 fallback is part of the intended design.
 
 ## CI follow-up
 
-Workflow triggers cover `main` and `firefox`. The latest project-check run `47686611075` passed Rust tests and Clippy on Windows and Linux, plus the Firefox/search regression suite. The latest package run `47686611001` passed Windows installer/uninstaller checks, macOS universal bundle checks and Linux package checks. Manual visual testing on physical Windows, macOS and Linux desktops remains outstanding. Clippy runs without `-D warnings`; style warnings do not block packaging.
+Workflow triggers cover `main` and `firefox`. Firefox foundation run `47688276042` passed the start-page validation. In project-check run `47688276067`, Firefox/search regressions and Linux Rust tests passed; the Windows Rust job was still running at the last check. The previous full project-check run `47688178651` passed on Windows, Linux and Firefox/search. Package run `47686611001` passed Windows installer/uninstaller checks, macOS universal bundle checks and Linux package checks. Manual visual testing on physical Windows, macOS and Linux desktops remains outstanding. Clippy runs without `-D warnings`; style warnings do not block packaging.
 
 ## Release gate
 
