@@ -174,15 +174,19 @@ The stager checks the add-on ID and the presence of Mozilla signature metadata. 
 
 ## What this does not install yet
 
-A successful `./mach build` produces a Mozilla Firefox build with the Linden build configuration. It does not yet create a complete Linden browser distribution. The remaining integration work includes:
+The repository now contains scripts for source bootstrap, Linden branding, XPI creation and distribution staging. Those scripts have passed fixture and packaging checks, but no complete Linden Gecko browser has been built and tested yet.
 
-- installing the Linden Start extension under Firefox's distribution extensions directory;
-- applying `distribution.ini` and Linden's browser-chrome stylesheet to the exact source revision;
-- verifying the generated app icons, wordmark, display name and macOS bundle identity in real desktop builds;
-- verifying upgrades, profile isolation and clean uninstall;
-- producing signed platform packages and completing interactive browser QA.
+Before a browser release, the remaining work is to:
 
-The existing Rust desktop packages are launcher packages and still require a separately installed Firefox. Do not describe them as the completed Gecko-based Linden browser.
+- create the unsigned Linden Start XPI, submit it to Mozilla Add-ons for signing, then stage the returned signed XPI into the built Firefox `dist/bin` tree;
+- run `./mach build`, stage the signed extension and defaults, then run `./mach package` on each supported operating system;
+- inspect the real Firefox window, startup page, browser chrome, app icon, About screen, update identity and profile separation on Windows, macOS and Linux;
+- verify install, upgrade and uninstall behavior, preserving Linden data and never touching the user's regular Firefox profile;
+- sign the Windows installer, sign and notarize the macOS app, and publish Linux packages through a maintained repository or signed release process;
+- add a supported update path and complete interactive browser QA.
+
+The existing Rust desktop packages remain launcher packages. They require a separately installed Firefox and are not the completed Gecko-based Linden browser.
+
 
 ## Gecko integration
 
