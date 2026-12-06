@@ -363,6 +363,7 @@ test("Gecko branding preparation copies Mozilla assets and applies Linden identi
 
   try {
     fs.mkdirSync(path.join(upstreamBranding, "content"), { recursive: true });
+    fs.mkdirSync(path.join(upstreamBranding, "pref"), { recursive: true });
     fs.mkdirSync(path.join(upstreamBranding, "locales", "en-US"), { recursive: true });
     fs.writeFileSync(path.join(sourceDirectory, "mach"), "", "utf8");
     fs.writeFileSync(
@@ -388,6 +389,26 @@ test("Gecko branding preparation copies Mozilla assets and applies Linden identi
     fs.writeFileSync(
       path.join(upstreamBranding, "content", "about-logo.svg"),
       "<svg>old artwork</svg>\n",
+      "utf8"
+    );
+    fs.writeFileSync(
+      path.join(upstreamBranding, "content", "aboutDialog.css"),
+      "#aboutDialogContainer { background-color: #130829; }\\n#bottomBox { background-color: hsla(235, 43%, 10%, 0.5); }\\n",
+      "utf8"
+    );
+    fs.writeFileSync(
+      path.join(upstreamBranding, "pref", "firefox-branding.js"),
+      'pref("app.update.url.manual", "https://nightly.mozilla.org");\\npref("app.update.url.details", "https://nightly.mozilla.org");\\n',
+      "utf8"
+    );
+    fs.writeFileSync(
+      path.join(upstreamBranding, "firefox.VisualElementsManifest.xml"),
+      "<Application><VisualElements BackgroundColor='#14171a'/></Application>\\n",
+      "utf8"
+    );
+    fs.writeFileSync(
+      path.join(upstreamBranding, "private_browsing.VisualElementsManifest.xml"),
+      "<Application><VisualElements BackgroundColor='#14171a'/></Application>\\n",
       "utf8"
     );
 
@@ -427,6 +448,27 @@ test("Gecko branding preparation copies Mozilla assets and applies Linden identi
       fs.readFileSync(path.join(targetBranding, "content", "about-wordmark.svg"), "utf8"),
       /Linden/
     );
+    const brandingPreferences = fs.readFileSync(
+      path.join(targetBranding, "pref", "firefox-branding.js"),
+      "utf8"
+    );
+    assert.doesNotMatch(brandingPreferences, /nightly\\.mozilla\\.org/);
+    assert.match(brandingPreferences, /github\\.com\\/ftrevino739-ctrl\\/Linden\\/releases/);
+    const aboutStylesheet = fs.readFileSync(
+      path.join(targetBranding, "content", "aboutDialog.css"),
+      "utf8"
+    );
+    assert.match(aboutStylesheet, /#101113/);
+    assert.doesNotMatch(aboutStylesheet, /#130829|235, 43%, 10%/);
+    for (const manifestName of [
+      "firefox.VisualElementsManifest.xml",
+      "private_browsing.VisualElementsManifest.xml"
+    ]) {
+      assert.match(
+        fs.readFileSync(path.join(targetBranding, manifestName), "utf8"),
+        /BackgroundColor='#101113'/
+      );
+    }
     assert.match(
       fs.readFileSync(path.join(targetBranding, ".linden-branding.json"), "utf8"),
       /"icon_rendering": "skipped"/
