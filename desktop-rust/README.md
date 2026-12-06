@@ -12,7 +12,7 @@ cargo clippy --all-targets
 cargo build --release
 ```
 
-Run `target/release/linden` on macOS/Linux or `target/release/linden.exe` on Windows. Pass a URL to open a page or use `--search`. Set `LINDEN_FIREFOX_BIN` if Firefox is installed outside the default paths.
+Run `target/release/linden` on macOS/Linux or `target/release/linden.exe` on Windows. Pass a URL to open a page, use `--search` to force a search, or run `--help`, `--version` and `--print-config`. The first `--print-config` call creates the default settings file. Set `LINDEN_FIREFOX_BIN` if Firefox is installed outside the default paths.
 
 ## Platform packages
 
@@ -24,7 +24,7 @@ GitHub Actions creates:
 - Fedora/RHEL: `.rpm`.
 - Other Linux distributions: portable `.tar.gz`.
 
-To download them, open the [latest verified package workflow run](https://github.com/ftrevino739-ctrl/Linden/actions/runs/47685015353) and use its Artifacts section. CI artifacts expire after 14 days. CI checks Linux package metadata and portable install/launch/uninstall, installs and uninstalls the Windows package while confirming user settings survive, and validates the macOS universal app and disk image. These tests do not replace manual GUI QA.
+To download them, open the [latest verified package workflow run](https://github.com/ftrevino739-ctrl/Linden/actions/runs/47686611001) and use its Artifacts section. CI artifacts expire after 14 days. CI checks Linux package metadata and portable install/launch/uninstall, installs and uninstalls the Windows package while confirming user settings survive, and validates the macOS universal app and disk image. These tests do not replace manual GUI QA.
 
 ## Runtime prerequisite and limitations
 
