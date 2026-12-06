@@ -1,0 +1,4 @@
+artifacts/
+*.xpi
+__pycache__/
+*.py[cod]
