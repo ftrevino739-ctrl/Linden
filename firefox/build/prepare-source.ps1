@@ -46,11 +46,17 @@ if (-not (Test-Path (Join-Path $SourceDirectory "mach"))) {
   throw "The bootstrap finished without a Firefox source checkout at $SourceDirectory. Check the destination selected in the bootstrap prompts."
 }
 
+$brandingScript = Join-Path $RepositoryRoot "firefox\build\prepare-branding.py"
+& python3 $brandingScript --source $SourceDirectory
+if ($LASTEXITCODE -ne 0) {
+  throw "Linden Firefox branding preparation failed with exit code $LASTEXITCODE."
+}
+
 $mozconfigSource = Join-Path $RepositoryRoot "firefox\build\mozconfig.win"
 Copy-Item -LiteralPath $mozconfigSource -Destination (Join-Path $SourceDirectory "mozconfig") -Force
 
 Write-Host "Firefox source: $SourceDirectory"
-Write-Host "Linden mozconfig copied to: $(Join-Path $SourceDirectory 'mozconfig')"
+Write-Host "Linden branding and mozconfig are prepared."
 Write-Host "Next, in the MozillaBuild shell:"
 Write-Host "  cd $($SourceDirectory -replace '\\','/')"
 Write-Host "  ./mach build"
