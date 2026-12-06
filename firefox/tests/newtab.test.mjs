@@ -39,7 +39,7 @@ test("all local assets referenced by the start page exist", () => {
 });
 
 test("new tab exposes all requested Linden Search categories", () => {
-  for (const label of ["Todos", "Imágenes", "Noticias", "Vídeos", "Shopping", "Maps"]) {
+  for (const label of ["Todos", "Imágenes", "Noticias", "Vídeos", "Compras", "Mapas"]) {
     assert.ok(html.includes(label), "Missing search category: " + label);
   }
   assert.match(html, /id="query"/);
