@@ -75,7 +75,7 @@ Linden-owned desktop logic and backend services should move to Rust. Gecko itsel
 
 ## CI follow-up
 
-Workflow triggers cover `main` and `firefox`. Firefox foundation run `47688276042` passed the start-page validation. Project-check run `47688276067` passed Firefox/search regression tests, Rust tests and Clippy on both Windows and Linux. Package run `47686611001` passed Windows installer/uninstaller checks, macOS universal bundle checks and Linux package checks. Manual visual testing on physical Windows, macOS and Linux desktops remains outstanding. Clippy runs without `-D warnings`; style warnings do not block packaging.
+Workflow triggers cover `main` and `firefox`. Project-check run `47701584404` passed the Firefox/search regression suite, including execution of the XPI packer and the isolated Linden branding fixture, plus Rust tests and Clippy on Windows and Linux. Firefox foundation run `47701584423` passed the start-page validation. The latest desktop package run `47686611001` passed Windows installer/uninstaller checks, macOS universal bundle checks and Linux package checks. These package artifacts still contain the Rust launcher, not the branded Gecko browser. Manual visual testing and a real Firefox source build on physical Windows, macOS and Linux desktops remain outstanding. Clippy runs without `-D warnings`; style warnings do not block packaging.
 
 ## Release gate
 
