@@ -362,6 +362,14 @@ mod tests {
     }
 
     #[test]
+    fn explicit_search_treats_domain_like_text_as_a_query() {
+        assert_eq!(
+            parse_arguments(&["--search".into(), "example.com".into()], &test_settings()),
+            Ok(CliAction::Open("https://search.example/?q=example.com".into()))
+        );
+    }
+
+    #[test]
     fn open_requires_one_nonempty_target() {
         assert!(parse_arguments(&["--open".into()], &test_settings()).is_err());
         assert!(parse_arguments(
@@ -380,13 +388,13 @@ mod tests {
     fn profile_settings_are_written_as_escaped_javascript_strings() {
         let directory = tempdir().unwrap();
         let mut settings = test_settings();
-        settings.homepage = "https://example.test/\"); user_pref(\"browser.startup.homepage\", \"about:config\";//".into();
+        settings.homepage = r#"https://example.test/"); user_pref("browser.startup.homepage", "about:config");//"#.into();
 
         write_profile(directory.path(), &settings).unwrap();
 
         let preferences = fs::read_to_string(directory.path().join("user.js")).unwrap();
         assert!(preferences.contains(
-            r#"user_pref("browser.startup.homepage", "https://example.test/\\"); user_pref(\"browser.startup.homepage\", \"about:config\");//");"#
+            r#""https://example.test/\"); user_pref(\"browser.startup.homepage\", \"about:config\");//""#
         ));
         assert!(!preferences.contains(
             r#"user_pref("browser.startup.homepage", "about:config")"#
