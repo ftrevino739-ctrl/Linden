@@ -210,10 +210,68 @@ test("Linden Start uses its dark graphite palette with restrained brass accents"
 test("sidebar copies page context only after an explicit user action", () => {
   const sidebar = fs.readFileSync(path.join(base, "sidebar.js"), "utf8");
   const sidebarHtml = fs.readFileSync(path.join(base, "sidebar.html"), "utf8");
-  assert.match(sidebar, /navigator\.clipboard\.writeText/);
-  assert.match(sidebar, /browser\.tabs\.create/);
-  assert.match(sidebar, /addEventListener\("click"/);
-  assert.match(sidebarHtml, /El proveedor se abre en una pestaña nueva/);
+  assert.match(sidebar, /navigator\\.clipboard\\.writeText/);
+  assert.match(sidebar, /browser\\.tabs\\.create/);
+  assert.match(sidebar, /addEventListener\\("click"/);
+  assert.match(sidebarHtml, /El proveedor se abre en una pestaña normal/);
+  assert.match(sidebarHtml, /id="status" class="status" role="status" aria-live="polite"/);
+});
+
+test("sidebar opens a provider even when clipboard access is rejected", async () => {
+  const sidebar = fs.readFileSync(path.join(base, "sidebar.js"), "utf8");
+  const elements = new Map();
+  for (const selector of ["#provider", "#provider-name", "#page-title", "#page-url", "#status", "#open", "#copy", "#close"]) {
+    elements.set(selector, {
+      value: selector === "#provider" ? "https://chatgpt.com/" : "",
+      selectedOptions: [{ textContent: "ChatGPT" }],
+      textContent: "",
+      handlers: new Map(),
+      addEventListener(name, handler) {
+        this.handlers.set(name, handler);
+      }
+    });
+  }
+
+  const openedTabs = [];
+  let clipboardWrites = 0;
+  const context = {
+    document: {
+      querySelector(selector) {
+        return elements.get(selector);
+      }
+    },
+    browser: {
+      tabs: {
+        async query() {
+          return [{ id: 12, title: "Página actual", url: "https://example.org/article" }];
+        },
+        async create(tab) {
+          openedTabs.push(tab);
+        },
+        onActivated: { addListener() {} },
+        onUpdated: { addListener() {} }
+      },
+      sidebarAction: { close() {} }
+    },
+    navigator: {
+      clipboard: {
+        async writeText() {
+          clipboardWrites++;
+          throw new Error("Clipboard blocked");
+        }
+      }
+    },
+    console: { error() {} }
+  };
+
+  vm.runInNewContext(sidebar, context);
+  assert.equal(clipboardWrites, 0);
+  await elements.get("#open").handlers.get("click")();
+
+  assert.equal(clipboardWrites, 1);
+  assert.equal(openedTabs.length, 1);
+  assert.equal(openedTabs[0].url, "https://chatgpt.com/");
+  assert.match(elements.get("#status").textContent, /se abrió en una pestaña nueva, sin el contexto/);
 });
 
 test("Gecko build configs select Linden Firefox Desktop and enable artifact builds", () => {
