@@ -9,15 +9,13 @@ async function refresh(){
 select.addEventListener("change",()=>document.querySelector("#provider-name").textContent=select.selectedOptions[0].textContent);
 document.querySelector("#open").addEventListener("click",async()=>{
  await refresh();
- if(activeTab?.url) await navigator.clipboard.writeText((activeTab.title||"Página")+"
-"+activeTab.url);
+ if(activeTab?.url) await navigator.clipboard.writeText((activeTab.title||"Página")+"\n"+activeTab.url);
  await browser.tabs.create({url:select.value});
 });
 document.querySelector("#copy").addEventListener("click",async()=>{
  await refresh();
  if(!activeTab?.url)return;
- await navigator.clipboard.writeText((activeTab.title||"Página")+"
-"+activeTab.url);
+ await navigator.clipboard.writeText((activeTab.title||"Página")+"\n"+activeTab.url);
  document.querySelector("#copy").textContent="Copiado";
  setTimeout(()=>document.querySelector("#copy").textContent="Copiar título y enlace",1600);
 });
