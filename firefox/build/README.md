@@ -24,7 +24,7 @@ The first build downloads and compiles a large toolchain and source tree. Do not
 
 ## Next packaging milestone
 
-The current branch has not yet produced a Linden executable or installer. Before calling it a browser distribution, we must:
+The Gecko-source build track has not yet produced a standalone, branded Linden Gecko executable or browser installer. Separate Rust launcher installers already exist (see `packaging/README.md`), but they rely on an independently installed Firefox and are not a browser distribution. Before calling this Gecko build a browser distribution, we must:
 - package the signed Linden Start extension into Firefox's distribution/extensions directory;
 - install the distribution preferences and test the profile defaults;
 - apply and verify browser chrome styling on the exact Firefox revision;
