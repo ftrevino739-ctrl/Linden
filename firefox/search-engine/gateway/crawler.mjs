@@ -4,7 +4,7 @@ import https from 'node:https';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { createPinnedLookup, isPrivateAddress, parseRedirectRules, resolveSafeRedirect } from './crawl-safety.mjs';
-import { createCrawlState, enqueueCrawlUrl, enqueueSitemapUrl, isSitemapDue, markCrawlVisited, markSitemapChecked, normalizeCrawlUrl, parseSitemapBatch, takeNextCrawlItem, takeNextSitemapUrl } from './crawl-discovery.mjs';
+import { createCrawlState, enqueueCrawlUrl, enqueueSitemapUrl, isSitemapDue, markCrawlVisited, markSitemapChecked, MAX_SITEMAP_QUEUE, normalizeCrawlUrl, parseSitemapBatch, takeNextCrawlItem, takeNextSitemapUrl } from './crawl-discovery.mjs';
 
 const INDEX_PATH = process.env.LINDEN_INDEX_PATH || '/data/index.json';
 const SEEDS_PATH = process.env.LINDEN_SEEDS_PATH || '/app/seeds.txt';
@@ -386,7 +386,7 @@ async function discoverSitemaps(origin, policy, redirectRules, queueState, scope
         }
 
         if (isIndex) {
-          if (queueState.sitemapQueue.length >= 4999) {
+          if (queueState.sitemapQueue.length >= MAX_SITEMAP_QUEUE - 1) {
             fullyProcessed = false;
             break;
           }
