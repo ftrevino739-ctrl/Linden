@@ -225,10 +225,11 @@ test("Gecko build configs select Firefox Desktop and keep the release options mi
     );
     assert.match(config, /^ac_add_options --enable-project=browser$/m);
     assert.match(config, /^ac_add_options --enable-release$/m);
+    assert.match(config, /^ac_add_options --with-branding=browser\/branding\/linden$/m);
     assert.doesNotMatch(config, /--enable-application=browser/);
     assert.equal(
       config.split(/\r?\n/).filter(line => /^ac_add_options\b/.test(line)).length,
-      2
+      3
     );
   }
 });
@@ -248,6 +249,7 @@ test("Gecko source preparation scripts use Mozilla bootstrap and preserve existi
   assert.match(windowsScript, /python3/);
   assert.match(windowsScript, /Test-Path \(Join-Path \$SourceDirectory "mach"\)/);
   assert.match(windowsScript, /Copy-Item -LiteralPath \$mozconfigSource/);
+  assert.match(windowsScript, /prepare-branding\.py/);
   assert.doesNotMatch(windowsScript, /hg clone|git clone/i);
 
   assert.match(unixScript, /BASH_SOURCE\[0\]/);
@@ -255,6 +257,7 @@ test("Gecko source preparation scripts use Mozilla bootstrap and preserve existi
   assert.match(unixScript, /Linux\).*linux/);
   assert.match(unixScript, /Darwin\).*macos/);
   assert.match(unixScript, /cp -- "\$\{config_source\}"/);
+  assert.match(unixScript, /prepare-branding\.py/);
 });
 
 test("Gecko packaging builds an unsigned XPI and requires Mozilla signature metadata for staging", () => {
@@ -323,6 +326,105 @@ test("Linden Start packer creates a valid unsigned XPI from the current extensio
       [0x50, 0x4b, 0x03, 0x04]
     );
     assert.match(execution.stdout, /Created unsigned XPI/);
+  } finally {
+    fs.rmSync(temporaryDirectory, { recursive: true, force: true });
+  }
+});
+
+test("Gecko branding preparation copies Mozilla assets and applies Linden identity", () => {
+  const buildDirectory = path.join(root, "firefox", "build");
+  const temporaryDirectory = fs.mkdtempSync(
+    path.join(os.tmpdir(), "linden-branding-fixture-")
+  );
+  const sourceDirectory = path.join(temporaryDirectory, "firefox");
+  const upstreamBranding = path.join(
+    sourceDirectory,
+    "browser",
+    "branding",
+    "unofficial"
+  );
+  const targetBranding = path.join(
+    sourceDirectory,
+    "browser",
+    "branding",
+    "linden"
+  );
+  const pythonCommand = process.platform === "win32" ? "py" : "python3";
+  const scriptPath = path.join(buildDirectory, "prepare-branding.py");
+  const pythonArguments = process.platform === "win32"
+    ? ["-3", scriptPath, "--source", sourceDirectory, "--skip-icon-rendering"]
+    : [scriptPath, "--source", sourceDirectory, "--skip-icon-rendering"];
+
+  try {
+    fs.mkdirSync(path.join(upstreamBranding, "content"), { recursive: true });
+    fs.mkdirSync(path.join(upstreamBranding, "locales", "en-US"), { recursive: true });
+    fs.writeFileSync(path.join(sourceDirectory, "mach"), "", "utf8");
+    fs.writeFileSync(
+      path.join(upstreamBranding, "moz.build"),
+      "DIRS += [\"content\", \"locales\"]\n",
+      "utf8"
+    );
+    fs.writeFileSync(
+      path.join(upstreamBranding, "configure.sh"),
+      "MOZ_APP_DISPLAYNAME=Nightly\nMOZ_MACBUNDLE_ID=nightlyunofficial\n",
+      "utf8"
+    );
+    fs.writeFileSync(
+      path.join(upstreamBranding, "locales", "en-US", "brand.properties"),
+      "brandShorterName=Nightly\nbrandShortName=Nightly\nbrandFullName=Nightly\n",
+      "utf8"
+    );
+    fs.writeFileSync(
+      path.join(upstreamBranding, "locales", "en-US", "brand.dtd"),
+      '<!ENTITY brandShortName "Nightly">\n<!ENTITY brandFullName "Firefox Nightly">\n',
+      "utf8"
+    );
+    fs.writeFileSync(
+      path.join(upstreamBranding, "content", "about-logo.svg"),
+      "<svg>old artwork</svg>\n",
+      "utf8"
+    );
+
+    const execution = spawnSync(pythonCommand, pythonArguments, {
+      encoding: "utf8",
+      timeout: 30000
+    });
+
+    assert.equal(execution.error, undefined, execution.error?.message);
+    assert.equal(
+      execution.status,
+      0,
+      execution.stderr || execution.stdout || "Linden branding preparation failed."
+    );
+    assert.ok(fs.existsSync(path.join(targetBranding, "moz.build")));
+    assert.match(
+      fs.readFileSync(path.join(targetBranding, "configure.sh"), "utf8"),
+      /MOZ_APP_DISPLAYNAME=Linden/
+    );
+    assert.match(
+      fs.readFileSync(path.join(targetBranding, "configure.sh"), "utf8"),
+      /MOZ_MACBUNDLE_ID=com\.linden\.browser/
+    );
+    assert.doesNotMatch(
+      fs.readFileSync(path.join(targetBranding, "locales", "en-US", "brand.properties"), "utf8"),
+      /Nightly/
+    );
+    assert.match(
+      fs.readFileSync(path.join(targetBranding, "locales", "en-US", "brand.dtd"), "utf8"),
+      /brandFullName "Linden"/
+    );
+    assert.equal(
+      fs.readFileSync(path.join(targetBranding, "content", "about-logo.svg"), "utf8"),
+      fs.readFileSync(path.join(root, "firefox", "branding", "linden-drop.svg"), "utf8")
+    );
+    assert.match(
+      fs.readFileSync(path.join(targetBranding, "content", "about-wordmark.svg"), "utf8"),
+      /Linden/
+    );
+    assert.match(
+      fs.readFileSync(path.join(targetBranding, ".linden-branding.json"), "utf8"),
+      /"icon_rendering": "skipped"/
+    );
   } finally {
     fs.rmSync(temporaryDirectory, { recursive: true, force: true });
   }
