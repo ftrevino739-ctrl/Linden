@@ -16,7 +16,8 @@ The first-party index is real but deliberately small. It does not represent the 
 - **Shopping:** Mercado Libre México listings; Open Food Facts is a fallback limited to food and related products.
 - **Maps:** OpenStreetMap/Nominatim search, cache and attribution.
 - **No Google or Bing:** SearXNG's `keep_only` list includes Brave and Wikimedia engines only.
-- **No public search server:** the gateway binds to `127.0.0.1:8787) on the user's machine.
+- **Local search UI:** the gateway serves a minimal results page at `http://127.0.0.1:8787/search`, backed by the JSON search API.
+- **No public search server:** the gateway binds to `127.0.0.1:8787` on the user's machine.
 
 ## First-party crawler
 
