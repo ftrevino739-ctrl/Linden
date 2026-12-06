@@ -387,12 +387,15 @@ function renderNews() {
   grid.innerHTML = visible.map(item => {
     const title = escapeHTML(item.title);
     const summary = escapeHTML(item.description.slice(0, 150));
-    const date = item.date ? new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short" }).format(new Date(item.date)) : "";
+    const timestamp = safeDate(item.date);
+    const date = timestamp
+      ? new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short" }).format(new Date(timestamp))
+      : "";
     const visual = item.image
       ? '<div class="story-visual"><img src="' + escapeHTML(item.image) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></div>'
       : '<div class="story-visual fallback-visual" aria-hidden="true"></div>';
     return '<article class="story">' + visual +
-      '<div class="story-meta"><span>' + item.label + '</span><time>' + date + '</time></div>' +
+      '<div class="story-meta"><span>' + escapeHTML(item.label) + '</span><time>' + date + '</time></div>' +
       '<h3><a href="' + safeUrl(item.link) + '" target="_blank" rel="noopener noreferrer">' + title + '</a></h3>' +
       '<p>' + summary + '</p><a class="read" href="' + safeUrl(item.link) + '" target="_blank" rel="noopener noreferrer">Leer noticia <span aria-hidden="true">↗</span></a></article>';
   }).join("");
