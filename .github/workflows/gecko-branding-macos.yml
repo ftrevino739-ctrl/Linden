@@ -1,0 +1,43 @@
+name: Linden macOS branding assets
+
+on:
+  push:
+    branches: [main, firefox]
+    paths:
+      - "firefox/build/**"
+      - "firefox/branding/**"
+      - "firefox/tests/newtab.test.mjs"
+      - ".github/workflows/gecko-branding-macos.yml"
+  pull_request:
+    paths:
+      - "firefox/build/**"
+      - "firefox/branding/**"
+      - "firefox/tests/newtab.test.mjs"
+      - ".github/workflows/gecko-branding-macos.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos-branding:
+    name: Generate and inspect Linden app icons
+    runs-on: macos-latest
+    steps:
+      - name: Check out Linden
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install ImageMagick
+        run: |
+          if ! command -v magick >/dev/null 2>&1; then
+            brew install imagemagick
+          fi
+
+      - name: Build Linden branding assets with ImageMagick and actool
+        run: |
+          node --test --test-name-pattern="Gecko branding preparation copies Mozilla assets and applies Linden identity" firefox/tests/newtab.test.mjs
