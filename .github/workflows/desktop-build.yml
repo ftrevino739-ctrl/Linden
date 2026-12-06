@@ -93,6 +93,7 @@ jobs:
         run: |
           cargo build --release
           bash packaging/linux/build-packages.sh target/release/linden dist 0.2.0
+          bash packaging/linux/test-packages.sh dist
 
       - name: Upload platform packages
         uses: actions/upload-artifact@v4
