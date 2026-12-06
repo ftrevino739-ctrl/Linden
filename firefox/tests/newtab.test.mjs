@@ -683,3 +683,42 @@ test("Linden Search rejects unsafe external URLs, image sources and map embeds",
     "https://www.openstreetmap.org/export/embed.html?bbox=1"
   );
 });
+
+test("Linden Start restricts map frames to OpenStreetMap embed URLs", () => {
+  const helperStart = js.indexOf("function safeMapEmbed(");
+  const helperEnd = js.indexOf("\nfunction hostOf", helperStart);
+  assert.ok(helperStart >= 0);
+  assert.ok(helperEnd > helperStart);
+
+  const helperSource = js.slice(helperStart, helperEnd);
+  const safeMapEmbed = new Function(
+    helperSource + "\nreturn safeMapEmbed;"
+  )();
+
+  assert.equal(
+    safeMapEmbed("https://www.openstreetmap.org/export/embed.html?bbox=1"),
+    "https://www.openstreetmap.org/export/embed.html?bbox=1"
+  );
+  assert.equal(
+    safeMapEmbed("https://www.openstreetmap.org.evil.example/export/embed.html?bbox=1"),
+    ""
+  );
+  assert.equal(
+    safeMapEmbed("https://maps.example.org/export/embed.html?bbox=1"),
+    ""
+  );
+  assert.equal(
+    safeMapEmbed("http://www.openstreetmap.org/export/embed.html?bbox=1"),
+    ""
+  );
+  assert.equal(
+    safeMapEmbed("https://www.openstreetmap.org/"),
+    ""
+  );
+  assert.equal(
+    safeMapEmbed("javascript:alert(1)"),
+    ""
+  );
+  assert.match(js, /items\\.find\\(item => safeMapEmbed\\(item\\.embed\\)\\)/);
+  assert.match(js, /escapeHTML\\(safeMapEmbed\\(firstMap\\.embed\\)\\)/);
+});
