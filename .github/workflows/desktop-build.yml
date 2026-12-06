@@ -124,7 +124,7 @@ jobs:
         run: |
           plutil -lint dist/Linden.app/Contents/Info.plist
           architectures="$(lipo -archs dist/Linden.app/Contents/MacOS/linden)"
-          printf 'Universal architectures: %s\\n' "$architectures"
+          printf 'Universal architectures: %s\n' "$architectures"
           grep -q arm64 <<<"$architectures"
           grep -q x86_64 <<<"$architectures"
           test -s dist/Linden-macos-universal.zip
