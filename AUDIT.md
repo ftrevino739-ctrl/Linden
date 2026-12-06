@@ -1,7 +1,7 @@
 # Linden — technical audit
 
 Audit date: 2026-12-06  
-Code/package revision verified: `f1027d732329eceadd477a9b20a02ad559120f7d`. The Unslop `messages.md` reference was added afterward as documentation-only commit `4c3af83d89d3d9b240b85d5157a921d9cef16c00`.
+Code/package revision verified: `ce9829da784b227296ee9a48d55b5769077186f4`. Subsequent commits updated the Linux desktop shortcut, package instructions, Unslop reference coverage and this audit.
 
 This document distinguishes implemented behavior from intended architecture. A passing unit test is not evidence that a feature has passed interactive browser QA.
 
@@ -11,7 +11,7 @@ This document distinguishes implemented behavior from intended architecture. A p
 - Revision `1fc139e08f9b88816042ba7dbe443bd678325fcd` passed Windows Rust, Linux Rust, Firefox/search and the separate Firefox foundation workflow. On revision `942a84582a020f79789fa1031073e5360ddf1c60`, Windows Rust, Linux Rust, Firefox/search and the separate Firefox foundation workflow all passed.
 - The Firefox foundation workflow validates JavaScript syntax and runs the repository's Node tests.
 - The Rust executable creates a separate Linden data directory/profile and launches an installed Firefox binary.
-- The `Linden desktop packages` GitHub Actions run for revision `f1027d732329eceadd477a9b20a02ad559120f7d` passed on Windows, macOS and Linux. It produced `Linden-Setup-x64.exe` (Windows), a macOS universal `.app`/`.dmg`/`.zip` containing both Apple Silicon and Intel slices, and Linux `.deb`, `.rpm` and `.tar.gz` outputs. CI artifacts are temporary and expire on 2026-12-20.
+- The `Linden desktop packages` GitHub Actions run `47680567443` for revision `ce9829da784b227296ee9a48d55b5769077186f4` passed on Windows, macOS and Linux. It produced `Linden-Setup-x64.exe` (Windows), a macOS universal `.app`/`.dmg`/`.zip` containing both Apple Silicon and Intel slices, and Linux `.deb`, `.rpm` and `.tar.gz` outputs. CI artifacts are temporary and expire on 2026-12-20. The updated Linux portable archive includes per-user install and uninstall scripts.
 - The Windows installer is per-user Inno Setup. The macOS app bundle is unsigned and not notarized. Linux packages provide a desktop entry and app icon. All packages install only the Rust launcher; Firefox/Gecko remains a separate runtime prerequisite.
 - The search gateway has a results page at `/search` and JSON endpoints for web, images, news, videos, shopping and maps.
 - Crawler discovery has URL normalization, same-origin queue rules, queue/seen bounds, redirect allow-list checks and conservative IPv4/IPv6 address classification tests. HTTPS requests now use `https.request` with a custom lookup that pins the socket to the previously validated public IP. Regression tests check the pinned lookup callback for IPv4 and reject private/invalid values.
@@ -68,7 +68,7 @@ Linden-owned desktop logic and backend services should move to Rust. Gecko itsel
 
 ## CI follow-up
 
-Workflow triggers cover `main` and `firefox`. Latest package workflow run `47680138263` passed all three OS jobs at revision `f1027d732329eceadd477a9b20a02ad559120f7d`. The separate project checks run `47680138277` also passed. Clippy is run without `-D warnings`; style warnings do not block packaging, so this is not a claim of warning-free code. Earlier initial package workflow attempts failed because `-D warnings` promoted existing Clippy suggestions to errors; that strict flag was removed.
+Workflow triggers cover `main` and `firefox`. Latest package workflow run `47680567443` passed all three OS jobs at revision `ce9829da784b227296ee9a48d55b5769077186f4`. The separate project checks run `47680567434` also passed. Clippy is run without `-D warnings`; style warnings do not block packaging, so this is not a claim of warning-free code. Earlier initial package workflow attempts failed because `-D warnings` promoted existing Clippy suggestions to errors; that strict flag was removed.
 
 ## Release gate
 
