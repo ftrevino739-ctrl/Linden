@@ -225,7 +225,8 @@ def generate_icons(branding_directory: Path, drop_svg: Path) -> Path:
 
         create_icns(icons_directory / "firefox.icns", image_directory)
         shutil.copy2(icons_directory / "firefox.icns", icons_directory / "document.icns")
-        return image_directory
+        if sys.platform == "darwin":
+            generate_macos_asset_catalog(branding_directory, image_directory)
 
 
 def generate_macos_asset_catalog(branding_directory: Path, image_directory: Path) -> None:
@@ -367,13 +368,8 @@ def prepare_branding(source_directory: Path, skip_icon_rendering: bool) -> Path:
     )
 
     if not skip_icon_rendering:
-        image_directory = generate_icons(target_branding, drop_svg)
-        if sys.platform == "darwin":
-            generate_macos_asset_catalog(target_branding, image_directory)
-        else:
-            (target_branding / "Assets.car").unlink(missing_ok=True)
-    else:
-        (target_branding / "Assets.car").unlink(missing_ok=True)
+        generate_icons(target_branding, drop_svg)
+    (target_branding / "Assets.car").unlink(missing_ok=True) if sys.platform != "darwin" or skip_icon_rendering else None
 
     return target_branding
 
