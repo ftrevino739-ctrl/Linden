@@ -3,6 +3,10 @@ import fs from 'node:fs/promises';
 import { rankLocalDocuments } from './search-ranking.mjs';
 
 const PORT = Number(process.env.PORT || 8787);
+const HOST = '127.0.0.1';
+// Firefox assigns an origin to each installed extension. Only opt in the exact
+// origin configured by the local launcher; never trust every moz-extension origin.
+const LINDEN_EXTENSION_ORIGIN = process.env.LINDEN_EXTENSION_ORIGIN || '';
 const SEARXNG_URL = (process.env.SEARXNG_URL || 'http://127.0.0.1:8080/').replace(/\/?$/, '/');
 const MELI_SITE_ID = process.env.MELI_SITE_ID || 'MLM';
 const MELI_ACCESS_TOKEN = process.env.MELI_ACCESS_TOKEN || '';
@@ -13,7 +17,7 @@ let nominatimQueue = Promise.resolve();
 
 function corsHeadersFor(req) {
   const origin = String(req.headers.origin || '');
-  const allowed = origin.startsWith('moz-extension://') ||
+  const allowed = (LINDEN_EXTENSION_ORIGIN && origin === LINDEN_EXTENSION_ORIGIN) ||
     origin === 'http://127.0.0.1:' + PORT ||
     origin === 'http://localhost:' + PORT;
   return {
@@ -355,6 +359,6 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log('Linden Search Gateway escuchando en el puerto ' + PORT);
+server.listen(PORT, HOST, () => {
+  console.log('Linden Search Gateway escuchando en http://' + HOST + ':' + PORT);
 });
