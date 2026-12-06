@@ -162,8 +162,8 @@ function renderResults(payload) {
 
   if (searchType === "maps") {
     resultsGrid.className = "results-grid map-results";
-    const firstMap = items.find(item => safeUrl(item.embed));
-    const map = firstMap ? '<div class="map-frame"><iframe title="Mapa de OpenStreetMap" loading="lazy" src="' + safeUrl(firstMap.embed) + '" referrerpolicy="no-referrer"></iframe><small>© OpenStreetMap contributors</small></div>' : "";
+    const firstMap = items.find(item => safeMapEmbed(item.embed));
+    const map = firstMap ? '<div class="map-frame"><iframe title="Mapa de OpenStreetMap" loading="lazy" src="' + escapeHTML(safeMapEmbed(firstMap.embed)) + '" referrerpolicy="no-referrer"></iframe><small>© OpenStreetMap contributors</small></div>' : "";
     resultsGrid.innerHTML = map + '<div class="map-list">' + items.map(item => {
       const link = safeUrl(item.url);
       return '<a class="map-result" href="' + link + '" target="_blank" rel="noopener noreferrer"><span class="map-pin">⌖</span><span><b>' + escapeHTML(item.title) + '</b><small>' + escapeHTML(item.address || "") + '</small><em>' + escapeHTML(item.type || "Lugar") + '</em></span><strong>↗</strong></a>';
@@ -198,6 +198,24 @@ function safeUrl(value) {
   try {
     const url = new URL(String(value || ""));
     return url.protocol === "https:" || url.protocol === "http:" ? escapeHTML(url.href) : "";
+  } catch {
+    return "";
+  }
+}
+
+function safeMapEmbed(value) {
+  try {
+    const url = new URL(String(value || ""));
+    if (
+      url.protocol !== "https:" ||
+      url.hostname !== "www.openstreetmap.org" ||
+      url.pathname !== "/export/embed.html" ||
+      url.username ||
+      url.password
+    ) {
+      return "";
+    }
+    return url.href;
   } catch {
     return "";
   }
