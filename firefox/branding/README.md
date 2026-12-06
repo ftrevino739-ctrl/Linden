@@ -1,5 +1,9 @@
 # Linden brand assets
 
-linden-drop.svg is the original Linden mark: a simple droplet silhouette in restrained champagne/antique gold. It is intentionally understated, with no neon glow or wordmark dependency.
+`linden-drop.svg` is the original Linden mark: a restrained champagne/antique-gold droplet with no neon glow.
 
-Use this asset for the browser icon, installer icon and start-page identity. For a production Windows application icon, export platform-specific ICO/PNG sizes from this SVG and include them in the Firefox branding build.
+`prepare-branding.py` copies Mozilla's unbranded Firefox branding directory into `browser/branding/linden`, sets the application display name and macOS bundle identifier to Linden, updates the localized brand-name fields, and replaces the About artwork and wordmark. It renders the SVG into the application PNG/ICO/ICNS assets using ImageMagick 7.
+
+The generated assets are created in the external Mozilla source checkout, not copied into this repository. Install ImageMagick 7 and make sure `magick` is available on `PATH` before running the source-preparation script. The output can be rebuilt from the SVG at any time.
+
+The source preparation scripts select `--with-branding=browser/branding/linden` on Windows, Linux and macOS. This is a source-build milestone; the resulting Gecko application still needs build verification, signature/notarization, and visual QA.
