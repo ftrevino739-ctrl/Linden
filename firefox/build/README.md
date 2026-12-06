@@ -123,38 +123,45 @@ From the Firefox source root, run:
 ./mach run
 ```
 
-The `mach build` command creates an application staging tree under `$OBJDIR/dist/bin`. Use that directory for Linden's extension and browser defaults. Do not run `./mach package` until after the staging step.
+The build creates an application staging tree under `$OBJDIR/dist/bin`. Use that directory for Linden's extension and browser defaults. Do not run `./mach package` until after the staging step.
 
-Create an unsigned XPI from the extension source:
-
-```sh
-python3 "$LINDEN_REPO/firefox/build/package-extension.py"
-```
-
-The script writes `firefox/build/artifacts/linden-start-unsigned.xpi`. It checks the Gecko add-on ID and the archive contents. Firefox Release and Beta will not install this unsigned file.
-
-Upload the XPI through the [AMO Developer Hub](https://addons.mozilla.org/developers/) and choose **On your own** for self-distribution. Download Mozilla's signed XPI as `firefox/build/artifacts/linden-start-signed.xpi`. Do not edit or repackage the signed file.
-
-Set `LINDEN_REPO` to the location of the cloned Linden repository. Replace `obj-<target>` with the actual object-directory name created by your Firefox build. Stage only into that build's `dist/bin` directory, never into your normal Firefox installation.
+Set `LINDEN_REPO` to the cloned repository path in the shell you will use for packaging.
 
 Windows, from PowerShell:
 
 ```powershell
 $LINDEN_REPO = "C:\path\to\Linden"
+py -3 "$LINDEN_REPO\firefox\build\package-extension.py"
+```
+
+Fedora, Linux and macOS:
+
+```sh
+export LINDEN_REPO="$HOME/Linden"
+python3 "$LINDEN_REPO/firefox/build/package-extension.py"
+```
+
+The packer writes `firefox/build/artifacts/linden-start-unsigned.xpi`. It checks the Gecko add-on ID and archive integrity. Firefox Release and Beta will not install this unsigned file.
+
+Upload the XPI through the [AMO Developer Hub](https://addons.mozilla.org/developers/) and choose **On your own** for self-distribution. Download Mozilla's signed XPI as `firefox/build/artifacts/linden-start-signed.xpi`. Do not edit or repackage the signed file.
+
+Replace `obj-<target>` with the object-directory name created by your Firefox build. Stage only into that build's `dist/bin` directory, never into your normal Firefox installation.
+
+Windows, from the same PowerShell session:
+
+```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File "$LINDEN_REPO\firefox\build\stage-distribution.ps1" -FirefoxInstallPath "$HOME\mozilla-source\firefox\obj-<target>\dist\bin" -SignedXpiPath "$LINDEN_REPO\firefox\build\artifacts\linden-start-signed.xpi"
 ```
 
-Fedora and other Linux distributions:
+Fedora and other Linux distributions, from the same shell:
 
 ```sh
-LINDEN_REPO="$HOME/Linden"
 bash "$LINDEN_REPO/firefox/build/stage-distribution.sh" "$HOME/mozilla-source/firefox/obj-<target>/dist/bin" "$LINDEN_REPO/firefox/build/artifacts/linden-start-signed.xpi"
 ```
 
-macOS:
+macOS, from the same shell:
 
 ```sh
-LINDEN_REPO="$HOME/Linden"
 bash "$LINDEN_REPO/firefox/build/stage-distribution.sh" "$HOME/mozilla-source/firefox/obj-<target>/dist/bin" "$LINDEN_REPO/firefox/build/artifacts/linden-start-signed.xpi"
 ```
 
