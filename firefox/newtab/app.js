@@ -197,7 +197,15 @@ function renderAlternatives(alternatives) {
 function safeUrl(value) {
   try {
     const url = new URL(String(value || ""));
-    return url.protocol === "https:" || url.protocol === "http:" ? escapeHTML(url.href) : "";
+    if (
+      (url.protocol !== "https:" && url.protocol !== "http:") ||
+      !url.hostname ||
+      url.username ||
+      url.password
+    ) {
+      return "";
+    }
+    return escapeHTML(url.href);
   } catch {
     return "";
   }
