@@ -1,6 +1,6 @@
 # Linden platform packages
 
-The latest CI packages are available in the [successful cross-platform run](https://github.com/ftrevino739-ctrl/Linden/actions/runs/47684614859). Download the artifact for your operating system and extract it first.
+The latest CI packages are available in the [successful cross-platform run](https://github.com/ftrevino739-ctrl/Linden/actions/runs/47685015353). Download the artifact for your operating system and extract it first.
 
 All formats below install the Rust launcher, not a bundled Gecko engine. Install Mozilla Firefox separately before starting Linden. The launcher creates and uses a separate Linden profile.
 
