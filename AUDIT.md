@@ -30,7 +30,7 @@ The crawler now validates all DNS answers as public and pins the HTTPS socket to
 
 **Next:** keep crawler execution disabled until sitemap progress persistence, global queue caps and realistic sitemap-index tests are complete. Preserve the existing `linden-index` volume.
 
-### High — AI sidebar is only a provider launcher, not an embedded AI workspace
+### High — provider sidebar is only a launcher, not an embedded workspace
 
 The sidebar displays the active page, lets the user choose a provider, copies the page title and URL on request, and opens that provider in a normal tab. It does not embed provider pages or start a first-party Linden conversation.
 
