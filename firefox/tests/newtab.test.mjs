@@ -722,3 +722,23 @@ test("Linden Start restricts map frames to OpenStreetMap embed URLs", () => {
   assert.ok(js.includes("const firstMap = items.find(item => safeMapEmbed(item.embed));"));
   assert.ok(js.includes("escapeHTML(safeMapEmbed(firstMap.embed))"));
 });
+
+test("Linden Start rejects unsafe and credential-bearing external links", () => {
+  const helperStart = js.indexOf("function safeUrl(");
+  const helperEnd = js.indexOf("function safeMapEmbed", helperStart);
+  assert.ok(helperStart >= 0);
+  assert.ok(helperEnd > helperStart);
+
+  const safeUrlSource = js.slice(helperStart, helperEnd);
+  const safeUrl = new Function(
+    "escapeHTML",
+    safeUrlSource + "\nreturn safeUrl;"
+  )(value => value);
+
+  assert.equal(safeUrl("javascript:alert(1)"), "");
+  assert.equal(safeUrl("data:text/html,content"), "");
+  assert.equal(safeUrl("file:///etc/passwd"), "");
+  assert.equal(safeUrl("https://user:secret@example.org/"), "");
+  assert.equal(safeUrl("https://example.org/"), "https://example.org/");
+  assert.equal(safeUrl("http://example.org/"), "http://example.org/");
+});
