@@ -63,6 +63,9 @@ cat > "$rpm_top/SPECS/linden.spec" <<SPEC
 Name: linden
 Version: $version
 Release: 1%{?dist}
+Source0: linden
+Source1: linden.desktop
+Source2: linden.svg
 Summary: Linden Gecko browser launcher
 License: MPL-2.0
 BuildArch: x86_64
