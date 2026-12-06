@@ -32,7 +32,7 @@ if (-not (Test-Path (Join-Path $SourceDirectory "mach"))) {
   Write-Host $SourceDirectory
   Push-Location $bootstrapDirectory
   try {
-    & python3 $bootstrapPath --no-interactive --application-choice browser_artifact_mode
+    & python3 $bootstrapPath --no-interactive --no-system-changes --application-choice browser_artifact_mode
     if ($LASTEXITCODE -ne 0) {
       throw "Mozilla bootstrap failed with exit code $LASTEXITCODE."
     }
