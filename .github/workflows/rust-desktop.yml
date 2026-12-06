@@ -1,7 +1,7 @@
 name: Linden project checks
 on:
   push:
-    branches: [firefox]
+    branches: [main, firefox]
     paths:
       - "desktop-rust/**"
       - "firefox/**"
