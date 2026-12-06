@@ -1,0 +1,4 @@
+# Linden Firefox build configuration for Linux.
+# Keep the configuration small and use Mozilla's release build defaults.
+ac_add_options --enable-project=browser
+ac_add_options --enable-release
