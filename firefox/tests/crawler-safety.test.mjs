@@ -84,3 +84,21 @@ test('crawler rejects non-global, mapped, link-local and reserved IPv6 ranges', 
 test('invalid address strings are rejected conservatively', () => {
   assert.equal(isPrivateAddress('not-an-ip'), true);
 });
+
+test('pinned lookup always returns the validated IP, never performs a second DNS lookup', async () => {
+  const { createPinnedLookup } = await import('../search-engine/gateway/crawl-safety.mjs');
+  const lookup = createPinnedLookup('93.184.216.34');
+  const standard = await new Promise((resolve, reject) => lookup('rebound.example', {}, (error, address, family) => error ? reject(error) : resolve({address,family})));
+  assert.deepEqual(standard, { address: '93.184.216.34', family: 4 });
+  const all = await new Promise((resolve, reject) => lookup('rebound.example', {all:true}, (error, addresses) => error ? reject(error) : resolve(addresses)));
+  assert.deepEqual(all, [{ address: '93.184.216.34', family: 4 }]);
+  assert.throws(() => createPinnedLookup('127.0.0.1'), /no pública/);
+  assert.throws(() => createPinnedLookup('not-an-ip'), /no pública/);
+});
+
+test('crawler HTTPS requests pin DNS results into the socket lookup option', async () => {
+  const crawler = await (await import('node:fs/promises')).readFile(new URL('../search-engine/gateway/crawler.mjs', import.meta.url), 'utf8');
+  assert.match(crawler, /lookup: createPinnedLookup\(address\)/);
+  assert.match(crawler, /resolvePublicAddress\(current\)/);
+  assert.doesNotMatch(crawler, /await assertPublicHttps\(current\)[\s\S]{0,300}fetch\(current/);
+});
