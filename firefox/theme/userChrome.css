@@ -1,0 +1,28 @@
+/* Linden browser chrome: neutral Liquid Glass, no accent glow. */
+:root{
+  color-scheme:dark;
+  --linden-glass:rgba(25,26,28,.72);
+  --linden-glass-strong:rgba(31,32,34,.88);
+  --linden-line:rgba(255,255,255,.09);
+  --linden-text:rgba(245,245,246,.91);
+}
+#navigator-toolbox{
+  background:var(--linden-glass)!important;
+  color:var(--linden-text)!important;
+  border-bottom:1px solid var(--linden-line)!important;
+  backdrop-filter:blur(30px) saturate(135%)!important;
+}
+#TabsToolbar,#nav-bar,#PersonalToolbar{background:transparent!important;border:0!important;box-shadow:none!important}
+#urlbar-background,#searchbar{
+  border-radius:14px!important;
+  border:1px solid var(--linden-line)!important;
+  background:rgba(255,255,255,.055)!important;
+  box-shadow:inset 0 1px rgba(255,255,255,.035)!important;
+}
+.tabbrowser-tab .tab-background{border-radius:11px!important}
+.tabbrowser-tab[selected="true"] .tab-background{
+  background:rgba(255,255,255,.09)!important;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.055)!important;
+}
+#back-button,#forward-button,#reload-button,#stop-button{border-radius:10px!important}
+#star-button[starred="true"]{fill:currentColor!important}

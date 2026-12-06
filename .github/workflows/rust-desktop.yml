@@ -1,0 +1,37 @@
+name: Linden project checks
+on:
+  push:
+    branches: [firefox]
+    paths:
+      - "desktop-rust/**"
+      - "firefox/**"
+      - ".github/workflows/rust-desktop.yml"
+  pull_request:
+    paths:
+      - "desktop-rust/**"
+      - "firefox/**"
+      - ".github/workflows/rust-desktop.yml"
+jobs:
+  rust:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test Rust application
+        working-directory: desktop-rust
+        run: cargo test --all-targets
+      - name: Lint Rust
+        working-directory: desktop-rust
+        run: cargo clippy --all-targets
+  firefox-and-search:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Run browser and search regression tests
+        run: node --test firefox/tests/*.test.mjs
