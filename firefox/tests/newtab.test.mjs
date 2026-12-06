@@ -198,7 +198,7 @@ test("Unslop rules are installed for code, docs, naming and interface design", (
 });
 
 test("Linden Start uses its dark graphite palette with restrained brass accents", () => {
-  assert.match(css, /--gold:\\s*#b69a61/);
+  assert.match(css, /--gold:\s*#b69a61/);
   assert.match(css, /#101113/);
   assert.match(css, /#b69a61/);
   assert.doesNotMatch(css, /#8b5cf6|#00ffff|#ff00ff/i);
