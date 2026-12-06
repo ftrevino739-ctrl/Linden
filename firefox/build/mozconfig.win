@@ -1,7 +1,5 @@
-# Linden Windows build configuration.
-# Copy this file to the root of a Mozilla source checkout as .mozconfig.
-# This intentionally builds the unbranded Firefox browser application.
-ac_add_options --enable-application=browser
-ac_add_options --disable-debug
-ac_add_options --enable-optimize
+# Linden Firefox build configuration for Windows.
+# Mozilla's default project is Firefox; this makes that choice explicit.
+# This produces an unbranded Mozilla browser build for Linden integration.
+ac_add_options --enable-project=browser
 ac_add_options --enable-release
