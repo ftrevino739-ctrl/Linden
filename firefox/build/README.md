@@ -14,7 +14,7 @@ Mozilla currently documents these minimum host requirements:
 | 64-bit Linux | 30 GB | 8 GB recommended |
 | Recent macOS | 30 GB | 8 GB recommended |
 
-A full source build downloads and compiles a large codebase. The first build can take hours. Keep the source checkout and build output on a local disk with enough free space. Install ImageMagick 7 and ensure its `magick` command is on `PATH`; the branding step uses it to generate PNG and ICO assets, and Python writes the multi-size ICNS container.
+A full source build downloads and compiles a large codebase. The first build can take hours. Keep the source checkout and build output on a local disk with enough free space. Install ImageMagick 7 and ensure its `magick` command is on `PATH`; the branding step uses it to generate PNG, ICO and ICNS assets. On macOS, the script also uses Xcode's `actool` to compile a Linden `Assets.car` from the same drop artwork instead of retaining Mozilla's upstream app-icon catalog.
 
 Official guides:
 - [Windows build guide](https://firefox-source-docs.mozilla.org/setup/windows_build.html)
@@ -104,12 +104,16 @@ Replace `$HOME/Linden` with the repository location. Mozilla's release build con
 
 ## Build configuration
 
-The platform mozconfig files use three explicit options:
-- `--enable-project=browser` selects Firefox Desktop.
-- `--enable-release` selects Mozilla's release build settings.
-- `--with-branding=browser/branding/linden` selects the generated Linden brand assets.
+The platform mozconfig files set:
+- `--enable-project=browser` to select Firefox Desktop.
+- `--enable-release` to use Mozilla's release build defaults.
+- `--with-branding=browser/branding/linden` to select the generated Linden branding directory.
+- `--with-app-name=linden` for the executable name.
+- `--with-app-basename=Linden` for the application name used by system integration.
 
-The configuration is intentionally short. Mozilla recommends using the default build options unless a build needs something specific. For a machine with 8 GB RAM, start with Artifact Mode. If a full local build is necessary, add `mk_add_options MOZ_PARALLEL_BUILD=2` to the local `mozconfig` to limit concurrent compilation. This trades build time for lower memory use. Mozilla notes that its build system normally guesses the number of parallel jobs automatically, so set this only if memory pressure makes the default unusable.
+They also export a Linden-specific `MOZ_APP_ID`, `MOZ_APP_VENDOR=Linden` and `MOZ_APP_PROFILE=linden`. These settings separate the Gecko distribution's identity and default profile root from Mozilla Firefox. The Rust launcher continues to use its own explicit profile directory. Do not point either profile at your everyday Firefox data.
+
+On macOS, the branding script uses the installed Xcode command-line tools to compile the icon asset catalog; the Windows and Linux branding files do not depend on Xcode. The configuration otherwise follows Mozilla's defaults. For a machine with 8 GB RAM, start with Artifact Mode. If a full local build is necessary, add `mk_add_options MOZ_PARALLEL_BUILD=2` to the local `mozconfig` to limit concurrent compilation. This trades build time for lower memory use. Mozilla normally estimates the parallel job count automatically, so set this only if memory pressure makes the default unusable.
 
 ## Building and staging Linden Start
 
