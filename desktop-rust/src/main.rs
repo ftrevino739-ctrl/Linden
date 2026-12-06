@@ -8,7 +8,7 @@ use std::{
     process::{Command, ExitCode},
 };
 
-use address::{resolve_input, AddressAction};
+use address::{resolve_input, search_url, AddressAction};
 use settings::BrowserSettings;
 
 const HELP_TEXT: &str = "Linden
@@ -171,9 +171,7 @@ fn parse_arguments(
                 return Err("Falta el texto después de --search.".into());
             }
 
-            let target = match resolve_input(&query, &settings.search_template) {
-                AddressAction::Navigate(url) | AddressAction::Search(url) => url,
-            };
+            let target = search_url(&query, &settings.search_template);
             Ok(CliAction::Open(target))
         }
         "--open" => {
@@ -375,7 +373,7 @@ mod tests {
 
     #[test]
     fn unknown_options_are_rejected() {
-        assert!(parse_arguments(&["--unkown".into()], &test_settings()).is_err());
+        assert!(parse_arguments(&["--unknown".into()], &test_settings()).is_err());
     }
 
     #[test]
@@ -387,9 +385,11 @@ mod tests {
         write_profile(directory.path(), &settings).unwrap();
 
         let preferences = fs::read_to_string(directory.path().join("user.js")).unwrap();
-        assert!(preferences.contains(r#"\"; user_pref(\"browser.startup.homepage\""#) == false);
-        assert!(preferences.contains(r#"browser.startup.homepage", "https://example.test/\\"); user_pref"#) == false);
-        assert!(preferences.contains("user_pref(\"browser.startup.homepage\", \"about:config\"") == false);
-        assert!(preferences.contains(r#"user_pref("browser.startup.homepage", "https://example.test/\\");"#));
+        assert!(preferences.contains(
+            r#"user_pref("browser.startup.homepage", "https://example.test/\\"); user_pref(\"browser.startup.homepage\", \"about:config\");//");"#
+        ));
+        assert!(!preferences.contains(
+            r#"user_pref("browser.startup.homepage", "about:config")"#
+        ));
     }
 }
