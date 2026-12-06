@@ -46,7 +46,7 @@ This installs Linden under `~/.local` for the current user. The installer quotes
 ./uninstall.sh
 ```
 
-Both Linux removal options leave the user's Linden profile and browsing data in place. The Linux CI job validates DEB/RPM metadata and contents, then exercises portable install, launch against a fake Firefox executable, profile creation and uninstall inside an isolated temporary home. This is a package smoke test, not a graphical browser test.
+Both Linux removal options leave the user's Linden profile and browsing data in place. CI validates DEB/RPM metadata and contents, exercises portable install/launch/uninstall in an isolated temporary home, installs and uninstalls the Windows installer while checking that settings survive, and validates the macOS app bundle, universal architectures and disk image. These are package smoke tests, not graphical browser tests.
 
 ## What these packages do not contain
 
