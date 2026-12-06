@@ -211,7 +211,7 @@ test("sidebar copies page context only after an explicit user action", () => {
   assert.match(sidebar, /browser\.tabs\.create/);
   assert.match(sidebar, /addEventListener\("click"/);
   assert.match(sidebarHtml, /El proveedor se abre en una pestaña nueva/);
-});;
+});
 
 test("Gecko build configs select Firefox Desktop and keep the release options minimal", () => {
   const buildDirectory = path.join(root, "firefox", "build");
