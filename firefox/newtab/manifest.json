@@ -23,5 +23,8 @@
     "default_title": "Linden Assistant",
     "default_panel": "sidebar.html",
     "open_at_install": false
+  },
+  "chrome_settings_overrides": {
+    "homepage": "index.html"
   }
 }
