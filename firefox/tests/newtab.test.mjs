@@ -23,6 +23,14 @@ test("Firefox WebExtension manifest is valid and overrides new tabs", () => {
   assert.equal(manifest.browser_specific_settings.gecko.id, "linden-start@linden.browser");
 });
 
+test("search label and page color scheme match the dark interface", () => {
+  assert.match(html, /<meta name="color-scheme" content="dark">/);
+  assert.match(html, /<label class="visually-hidden" for="query">/);
+  assert.match(css, /\.visually-hidden\s*\{/);
+  assert.doesNotMatch(css, /Final visual direction|Linden dark palette/);
+  assert.doesNotMatch(js, /start\.ps1/);
+});
+
 test("all local assets referenced by the start page exist", () => {
   for (const [, asset] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
     if (/^(https?:|data:|#)/i.test(asset)) continue;
