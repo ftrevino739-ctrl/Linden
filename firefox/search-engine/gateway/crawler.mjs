@@ -1,8 +1,9 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import https from 'node:https';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
-import { isPrivateAddress, parseRedirectRules, resolveSafeRedirect } from './crawl-safety.mjs';
+import { createPinnedLookup, isPrivateAddress, parseRedirectRules, resolveSafeRedirect } from './crawl-safety.mjs';
 import { createCrawlState, enqueueCrawlUrl, markCrawlVisited, normalizeCrawlUrl, parseSitemapLocations, takeNextCrawlItem } from './crawl-discovery.mjs';
 
 const INDEX_PATH = process.env.LINDEN_INDEX_PATH || '/data/index.json';
@@ -41,18 +42,61 @@ function attr(tag, name) {
   return match ? (match[1] ?? match[2] ?? match[3] ?? '') : '';
 }
 
-async function assertPublicHttps(url) {
+async function resolvePublicAddress(url) {
   if (url.protocol !== 'https:' || url.username || url.password ||
       !url.hostname || (url.port && url.port !== '443')) {
     throw new Error('El crawler solo admite URL HTTPS públicas.');
   }
-  const literal = isIP(url.hostname);
+  const hostname = url.hostname.replace(/^\\[|\\]$/g, '');
+  const literal = isIP(hostname);
   const addresses = literal
-    ? [{ address: url.hostname }]
-    : await lookup(url.hostname, { all: true, verbatim: true });
+    ? [{ address: hostname }]
+    : await lookup(hostname, { all: true, verbatim: true });
   if (!addresses.length || addresses.some(item => isPrivateAddress(item.address))) {
     throw new Error('El destino no es una dirección pública permitida.');
   }
+  return addresses[0].address;
+}
+
+function requestPinned(url, address, { maxBytes, timeout }) {
+  return new Promise((resolve, reject) => {
+    const request = https.request(url, {
+      method: 'GET',
+      headers: {
+        'User-Agent': USER_AGENT,
+        'Accept': 'text/html,application/xhtml+xml,text/plain;q=0.7,*/*;q=0.2'
+      },
+      lookup: createPinnedLookup(address),
+      servername: isIP(url.hostname.replace(/^\\[|\\]$/g, '')) ? undefined : url.hostname,
+      rejectUnauthorized: true,
+      signal: AbortSignal.timeout(timeout)
+    }, response => {
+      const chunks = [];
+      let size = 0;
+      const length = Number(response.headers['content-length'] || 0);
+      if (length > maxBytes) {
+        response.destroy();
+        reject(new Error('La página supera el límite de tamaño.'));
+        return;
+      }
+      response.on('data', chunk => {
+        size += chunk.length;
+        if (size > maxBytes) {
+          response.destroy(new Error('La página supera el límite de tamaño.'));
+          return;
+        }
+        chunks.push(chunk);
+      });
+      response.on('end', () => resolve({
+        status: response.statusCode || 0,
+        headers: response.headers,
+        text: Buffer.concat(chunks).toString('utf8')
+      }));
+      response.on('error', reject);
+    });
+    request.on('error', reject);
+    request.end();
+  });
 }
 
 async function fetchLimited(input, {
@@ -63,46 +107,24 @@ async function fetchLimited(input, {
 } = {}) {
   let current = new URL(input);
   for (let redirects = 0; redirects <= 4; redirects++) {
-    await assertPublicHttps(current);
-    const response = await fetch(current, {
-      redirect: 'manual',
-      signal: AbortSignal.timeout(timeout),
-      headers: {
-        'User-Agent': USER_AGENT,
-        'Accept': 'text/html,application/xhtml+xml,text/plain;q=0.7,*/*;q=0.2'
-      }
-    });
+    const pinnedAddress = await resolvePublicAddress(current);
+    const response = await requestPinned(current, pinnedAddress, { maxBytes, timeout });
     if ([301, 302, 303, 307, 308].includes(response.status)) {
-      const location = response.headers.get('location');
+      const location = response.headers.location;
       if (!location) throw new Error('Redirección sin destino.');
       const target = resolveSafeRedirect(current, location, redirectRules);
-      await assertPublicHttps(target);
       if (onRedirect) await onRedirect(target);
       current = target;
       continue;
     }
-    if (!response.ok) throw new Error('HTTP ' + response.status);
-    const length = Number(response.headers.get('content-length') || 0);
-    if (length > maxBytes) throw new Error('La página supera el límite de tamaño.');
-    const chunks = [];
-    let size = 0;
-    const reader = response.body?.getReader();
-    if (!reader) throw new Error('Respuesta sin contenido.');
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > maxBytes) {
-        await reader.cancel();
-        throw new Error('La página supera el límite de tamaño.');
-      }
-      chunks.push(Buffer.from(value));
+    if (response.status < 200 || response.status >= 300) {
+      throw new Error('HTTP ' + response.status);
     }
     return {
       url: current.href,
       status: response.status,
-      contentType: response.headers.get('content-type') || '',
-      text: Buffer.concat(chunks).toString('utf8')
+      contentType: String(response.headers['content-type'] || ''),
+      text: response.text
     };
   }
   throw new Error('Demasiadas redirecciones.');
