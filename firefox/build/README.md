@@ -108,6 +108,42 @@ The platform mozconfig files use two explicit options:
 
 The configuration is intentionally short. Mozilla recommends using the default build options unless a build needs something specific. For a machine with 8 GB RAM, start with Artifact Mode. If a full local build is necessary, add `mk_add_options MOZ_PARALLEL_BUILD=2` to the local `mozconfig` to limit concurrent compilation. This trades build time for lower memory use. Mozilla notes that its build system normally guesses the number of parallel jobs automatically, so set this only if memory pressure makes the default unusable.
 
+## Building and staging Linden Start
+
+After building Firefox, package the extension source as an unsigned XPI:
+
+```sh
+python3 "$LINDEN_REPO/firefox/build/package-extension.py"
+```
+
+The script writes `firefox/build/artifacts/linden-start-unsigned.xpi`. It checks the Gecko add-on ID and the contents of the archive. This file is not installable in a standard Firefox release yet.
+
+Upload that XPI through the [AMO Developer Hub](https://addons.mozilla.org/developers/) and select **On your own** for self-distribution. Download the signed XPI that Mozilla returns and save it as `firefox/build/artifacts/linden-start-signed.xpi`. Mozilla requires signed extensions in Firefox Release and Beta; self-distribution still goes through Mozilla signing. Do not edit or repackage the signed XPI after signing.
+
+Stage the signed extension and Linden defaults into the unpacked Firefox build directory.
+
+Windows, from PowerShell:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "$LINDEN_REPO\firefox\build\stage-distribution.ps1" -FirefoxInstallPath "C:\path\to\firefox" -SignedXpiPath "$LINDEN_REPO\firefox\build\artifacts\linden-start-signed.xpi"
+```
+
+Linux:
+
+```sh
+bash "$LINDEN_REPO/firefox/build/stage-distribution.sh" "$HOME/mozilla-source/firefox/obj-*/dist/firefox" "$LINDEN_REPO/firefox/build/artifacts/linden-start-signed.xpi"
+```
+
+macOS, passing the built `.app` bundle:
+
+```sh
+bash "$LINDEN_REPO/firefox/build/stage-distribution.sh" "/path/to/Firefox.app" "$LINDEN_REPO/firefox/build/artifacts/linden-start-signed.xpi"
+```
+
+Use the actual directory created by `./mach package` instead of the example path. Run the staging script only against Linden's own build output, not your normal installed Firefox. It copies `distribution.ini`, places the signed XPI in `distribution/extensions/linden-start@linden.browser.xpi`, and adds the optional stylesheet under `browser/defaults/profile/chrome/`. New profiles inherit that stylesheet; existing Firefox profiles are not changed.
+
+The stager checks the add-on ID and that the three Mozilla signature metadata files are present. It does not perform cryptographic signature verification. Firefox performs the final signature checks when it installs the extension. The `userChrome.css` customization is not an officially supported Firefox interface and can need changes after a Firefox update.
+
 ## What this does not install yet
 
 A successful `./mach build` produces a Mozilla Firefox build with the Linden build configuration. It does not yet create a complete Linden browser distribution. The remaining integration work includes:
