@@ -1,41 +1,73 @@
 # Linden
 
-Linden is an independent browser project being developed as a **Mozilla Firefox / Gecko-based distribution**. It has its own start page, search experience, visual identity and planned browser-level features.
+Linden is an independent browser project built around **Mozilla Gecko / Firefox**, with a restrained dark Liquid Glass interface, its own search experience, recent-site shortcuts, bookmarklets, and an AI side panel.
 
-## Active direction
+## Non-negotiable direction
 
-- Mozilla Firefox's Gecko rendering engine and SpiderMonkey JavaScript engine.
-- Linden-branded new-tab experience and Firefox customization.
-- **Linden Search:** its own interface, local gateway, first-party crawler and persistent starter index.
-- Search categories: web, images, news, videos, shopping and maps.
-- No Google or Bing integration in the active Linden Search configuration.
+- **No Electron, Chromium, CEF, or WebView2.**
+- Linden-owned desktop application logic and services are being implemented in Rust.
+- Gecko remains the page-rendering engine. Mozilla's Gecko/Firefox source is primarily C++ and JavaScript; rewriting Gecko itself in Rust is not realistic or required to keep Linden's application code Rust.
+- Firefox WebExtensions currently require JavaScript for extension APIs. That compatibility layer is not the native desktop application.
+- Minimal dark Liquid Glass: neutral translucent surfaces, soft blur, subtle borders, no neon, no fluorescent gold, no decorative AI slogans.
 
-## Important architecture note
+## Current repository layout
 
-The active work is under [firefox/](firefox/README.md). The repository still contains an **old Electron/Chromium prototype** at the root (`electron/`, `src/`, root `package.json` and the old `build.yml` workflow). Those files are retained as historical prototype material; they are not the Gecko browser and must not be used to claim that a Linden Gecko browser has been built.
+- `desktop-rust/`: Rust application foundation, Gecko profile manager, address/search input resolver, settings model, provider definitions and serializable history/bookmark records.
+- `firefox/newtab/`: current Firefox WebExtension compatibility layer for Linden Start, recent sites/favicons, search categories, bookmarklets and AI sidebar.
+- `firefox/theme/` and `firefox/distribution/`: Firefox chrome styling and distribution defaults.
+- `firefox/search-engine/`: current search implementation and its crawler. **This service is still Node.js/SearXNG and is a migration target; it is not yet Rust.** Its Docker-based local setup is temporary, not the intended forever-user installation.
+- `firefox/build/`: Mozilla source-build preparation. It does not yet produce a Linden installer.
 
-The current Firefox track uses an installed Firefox Desktop as its test shell, plus a WebExtension and optional browser styling. The repository contains a Mozilla source preparation script and a Windows `.mozconfig`, but **does not yet contain a compiled Gecko browser, a finished Linden executable, or an installer**. See [the build status](firefox/build/README.md) before attempting a source build.
+The old Electron/React prototype and its Node build configuration have been removed from the active `firefox` branch. They remain recoverable from Git history, but are not part of Linden's current architecture.
 
-## Desktop work (Rust)
+## What the Rust milestone currently does
 
-The `desktop-rust/` directory now contains the first Rust desktop bootstrap. It creates a separate Linden profile and launches the installed Mozilla Firefox binary, preserving Gecko and leaving the user's normal Firefox profile untouched. It is **not yet a standalone Linden browser executable**: Firefox still supplies the actual browser window, tabs, address bar, settings, downloads and rendering engine.
+The Rust executable:
+- creates a separate Linden data directory and Gecko profile;
+- stores a typed settings file;
+- resolves address-bar input into a URL or Linden search URL;
+- writes quiet Liquid Glass Firefox chrome preferences;
+- starts an installed Firefox/Gecko binary without touching the user's normal Firefox profile.
 
-The Firefox extension now has a neutral dark Liquid Glass start page, recently visited site tiles using Firefox favicons, and a provider sidebar for ChatGPT, Claude, Gemini, Perplexity and Copilot. Provider sign-in is opened in a normal browser tab because those sites can block embedding in extension sidebars. The sidebar can copy the current page title and URL; automatic extraction of full page contents is not implemented yet.
+It is a **Rust Gecko controller/bootstrap**, not yet a self-contained browser window. Firefox currently supplies the actual browser chrome, tabs, address bar, web rendering, downloads and extension host. A standalone Linden-branded Gecko distribution still needs a reproducible Mozilla source build, extension packaging/signing, installer, update/uninstall flow and browser-level QA.
 
-Custom Linden accounts (email, Google, Apple) and cross-device sync are not implemented. On desktop, Firefox Sync remains Firefox's own account system. Apple sign-in is a possible future iOS feature, not part of this Windows build.
+## Build the Rust foundation
 
-### Search service and Docker
+Install Rust stable, then from the repository root:
 
-The current Linden Search gateway is self-hosted locally and depends on Docker Desktop to run SearXNG and the local API. If Docker is stopped, that search backend is unavailable. It is not intended to run forever on each user's computer: for a public multi-user release, the search gateway and indexes need to be deployed on managed server infrastructure with rate limits, monitoring, privacy controls and abuse protection. That hosting migration has not been done yet.
+```powershell
+cd desktop-rust
+cargo test
+cargo build --release
+`  ```
 
-## Linden Search status
+Windows executable: `desktop-rust/target/release/linden.exe`.
 
-Linden has started its own index, but it is still a small crawler index, not a full-web search index. Broad discovery also uses independent Brave/Wikimedia sources through SearXNG. See [Linden Search](firefox/search-engine/README.md) for the actual implementation and limitations.
+Optional Firefox path override:
 
-## Start here
+```powershell
+$env:LINDEN_FIREFOX_BIN = "C:\Program Files\Mozilla Firefox\firefox.exe"
+`  ```
 
-1. Read the [Firefox foundation and current limitations](firefox/README.md).
-2. Start the [Linden Search service](firefox/search-engine/README.md).
-3. Load Linden Start in Mozilla Firefox for temporary testing.
+Run Linden, open a URL, or search:
+
+```powershell
+.\target\release\linden.exe
+.\target\release\linden.exe https://example.com
+.\target\release\linden.exe --search "privacy browser"
+.\target\release\linden.exe --print-config
+`  ```
+
+The Rust CI checks Windows and Linux builds, unit tests and Clippy.
+
+## Accounts and AI providers
+
+The intended account system is Linden-owned (email and Google on desktop; Apple sign-in where supported on iOS), with opt-in sync. This is not implemented yet. Provider choices include ChatGPT, Claude, Gemini, Perplexity and Copilot. Provider login must happen on the provider's real origin; sites that block embedded sign-in will open in a normal Gecko tab or supported side panel. Linden must never collect provider passwords.
+
+## Search and Docker
+
+Today the search gateway uses Docker Desktop locally. This is a development arrangement only. A public release should use Linden-operated server infrastructure with abuse prevention, rate limits, privacy controls, monitoring and a maintained index, so end users do not install Docker. The search gateway migration from Node.js to Rust and the server deployment are still pending.
+
+The crawler has a known persistent sitemap queue growth issue. Do not run another full crawl until that is fixed and regression-tested. Never delete the `linden-index` Docker volume during troubleshooting.
 
 Linden is an independent project and is not an official Mozilla product.
