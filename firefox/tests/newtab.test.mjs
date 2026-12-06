@@ -206,7 +206,9 @@ test("Linden Start uses its dark graphite palette with restrained brass accents"
 
 test("sidebar copies page context only after an explicit user action", () => {
   const sidebar = fs.readFileSync(path.join(base, "sidebar.js"), "utf8");
+  const sidebarHtml = fs.readFileSync(path.join(base, "sidebar.html"), "utf8");
   assert.match(sidebar, /navigator\.clipboard\.writeText/);
   assert.match(sidebar, /browser\.tabs\.create/);
   assert.match(sidebar, /addEventListener\("click"/);
-});
+  assert.match(sidebarHtml, /El proveedor se abre en una pestaña nueva/);
+});;
