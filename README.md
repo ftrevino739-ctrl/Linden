@@ -17,7 +17,9 @@ Linden is a Gecko-based browser project. The repository currently contains a Rus
 - `firefox/theme/` and `firefox/distribution/`: Firefox chrome styling and distribution defaults.
 - `firefox/search-engine/`: current search implementation and its crawler. **This service is still Node.js/SearXNG and is a migration target; it is not yet Rust.** Its Docker-based local setup is temporary, not the intended forever-user installation.
 - `firefox/build/`: Mozilla source-build preparation. It does not yet produce a bundled Gecko browser.
-- `packaging/`: development install/uninstall scripts and package instructions for the current Rust launcher. These packages still require a separately installed Firefox.
+- `desktop-rust/packaging/`: CI/local builders for a Windows installer, macOS universal app bundle, Linux DEB/RPM and portable archive. These packages still require a separately installed Firefox.
+- `packaging/`: per-user install/uninstall scripts for extracted launcher archives.
+- `docs/unslop-workflow.md` and `UNSLOP-PLATFORM-REVIEW.md`: how to use Unslop and review the app across operating systems.
 
 The old Electron/React prototype is not part of the current architecture.
 
@@ -59,7 +61,7 @@ Run Linden, open a URL, or search:
 .\target\release\linden.exe --print-config
 ```
 
-The desktop build workflow builds, tests and lints the Rust executable on Windows, macOS and Linux, then uploads per-platform CI artifacts. These are launcher/profile-controller builds, not yet full standalone browser installers. Artifacts are available from a successful GitHub Actions run for 14 days.
+The desktop package workflow builds and tests the launcher on Windows, macOS and Linux. It creates `Linden-Setup-x64.exe`, a universal macOS `.dmg`/`.zip`, and Linux `.deb`, `.rpm` and `.tar.gz` packages. These packages still require Firefox/Gecko installed separately. They are unsigned CI artifacts retained for 14 days, not a self-contained browser release. Open the [Actions workflow](https://github.com/ftrevino739-ctrl/Linden/actions/workflows/desktop-build.yml), select a successful run, and download its three platform artifacts.
 
 ## Accounts and AI providers
 
