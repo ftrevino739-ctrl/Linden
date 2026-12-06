@@ -7,8 +7,7 @@ Linden is being developed as a Firefox-based browser distribution. Its intended 
 - `newtab/`: Firefox WebExtension that supplies Linden Start as both the new-tab page and the homepage.
 - `theme/userChrome.css`: optional Firefox browser-chrome styling.
 - `distribution/distribution.ini`: starting set of default preferences for Linden profiles.
-- `branding/linden-drop.svg`: original Linden mark.
-- `branding/linden-drop.svg`: source artwork used to generate Windows, macOS and Linux application icons.
+- `branding/linden-drop.svg`: original Linden mark and source artwork for the Windows, macOS and Linux application icons.
 - `build/`: Mozilla source bootstrap, Linden branding generation, unsigned XPI packaging and signed-extension staging for Windows, macOS and Linux.
 - Linden Start provides its own search-results interface for web, images, news, videos, shopping and maps.
 
@@ -37,7 +36,7 @@ The crawler is an early milestone, not a world-scale index. It starts from selec
 4. Do not run the crawler against the existing `linden-index` volume. Validate it against disposable copies of the current index and queue first.
 5. In actual Mozilla Firefox, open `about:debugging#/runtime/this-firefox`, load/reload Linden Start and open a new tab.
 
-The gateway binds only to `127.0.0.1:8787) on the local PC; it is not exposed as a public service.
+The gateway binds only to `127.0.0.1:8787` on the local PC; it is not exposed as a public service.
 
 ## Browser distribution status
 
