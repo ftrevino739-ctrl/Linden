@@ -4,7 +4,7 @@ import https from 'node:https';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { createPinnedLookup, isPrivateAddress, parseRedirectRules, resolveSafeRedirect } from './crawl-safety.mjs';
-import { createCrawlState, enqueueCrawlUrl, enqueueSitemapUrl, isSitemapDue, markCrawlVisited, markSitemapChecked, normalizeCrawlUrl, parseSitemapLocations, takeNextCrawlItem, takeNextSitemapUrl } from './crawl-discovery.mjs';
+import { createCrawlState, enqueueCrawlUrl, enqueueSitemapUrl, isSitemapDue, markCrawlVisited, markSitemapChecked, normalizeCrawlUrl, parseSitemapBatch, takeNextCrawlItem, takeNextSitemapUrl } from './crawl-discovery.mjs';
 
 const INDEX_PATH = process.env.LINDEN_INDEX_PATH || '/data/index.json';
 const SEEDS_PATH = process.env.LINDEN_SEEDS_PATH || '/app/seeds.txt';
@@ -370,18 +370,20 @@ async function discoverSitemaps(origin, policy, redirectRules, queueState, scope
       const nextAllowedOrigins = [...new Set([...task.allowedOrigins, finalOrigin])];
       scopes.set(new URL(response.url).hostname.toLowerCase(), finalOrigin);
       const finalPolicy = await getRobots(finalOrigin, redirectRules);
-      const locations = parseSitemapLocations(response.text, response.url, 5000);
+      const batch = parseSitemapBatch(response.text, response.url, {
+        limit: 5000,
+        offset: task.offset
+      });
       const isIndex = /<sitemapindex\b/i.test(response.text);
       let fullyProcessed = true;
+      let consumed = 0;
 
-      for (const location of locations) {
-        let target;
-        try {
-          target = new URL(location);
-        } catch {
+      for (const location of batch.locations) {
+        const target = new URL(location);
+        if (target.origin !== finalOrigin) {
+          consumed++;
           continue;
         }
-        if (target.origin !== finalOrigin) continue;
 
         if (isIndex) {
           if (queueState.sitemapQueue.length >= 4999) {
@@ -393,10 +395,14 @@ async function discoverSitemaps(origin, policy, redirectRules, queueState, scope
             rootOrigin: origin,
             allowedOrigins: nextAllowedOrigins
           });
+          consumed++;
           continue;
         }
 
-        if (!allowedByRobots(target, finalPolicy)) continue;
+        if (!allowedByRobots(target, finalPolicy)) {
+          consumed++;
+          continue;
+        }
         if (pagesDiscovered >= maxPages || queueState.queue.length >= 50000) {
           fullyProcessed = false;
           break;
@@ -409,12 +415,16 @@ async function discoverSitemaps(origin, policy, redirectRules, queueState, scope
         })) {
           pagesDiscovered++;
         }
+        consumed++;
       }
 
-      if (fullyProcessed) {
+      if (fullyProcessed && batch.exhausted) {
         markSitemapChecked(queueState, sitemapUrl);
       } else {
-        enqueueSitemapUrl(queueState, task);
+        enqueueSitemapUrl(queueState, {
+          ...task,
+          offset: task.offset + consumed
+        });
       }
     } catch (error) {
       console.warn('No se pudo leer sitemap:', sitemapUrl, String(error));
