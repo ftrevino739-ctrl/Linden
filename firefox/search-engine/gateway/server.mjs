@@ -330,6 +330,12 @@ const server = http.createServer(async (req, res) => {
     if (req.method !== 'GET') return send(req, res, 405, { error: 'Método no permitido.' });
     if (url.pathname === '/health') return send(req, res, 200, { ok: true, name: 'Linden Search Gateway', version: '0.4.0' });
     if (url.pathname === '/api/index/stats') return send(req, res, 200, await indexStats());
+    if (url.pathname === '/search' || url.pathname === '/') {
+      const page = await fs.readFile(new URL('./search.html', import.meta.url), 'utf8');
+      res.writeHead(200, { ...corsHeadersFor(req), 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(page);
+      return;
+    }
 
     const q = cleanQuery(url.searchParams.get('q'));
     if (url.pathname === '/api/search') {
