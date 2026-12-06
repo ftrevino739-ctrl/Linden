@@ -43,7 +43,7 @@ Official guides:
    ./mach run
    ```
 
-The bootstrap may ask Windows to add Mozilla's build directories to Microsoft Defender exclusions. Review that prompt and the [official Mozilla instructions](https://firefox-source-docs.mozilla.org/setup/windows_build.html). Do not disable antivirus globally. Keep the source path free of spaces and special characters.
+The Windows source script passes `--no-system-changes`, so bootstrap does not request Defender exclusions or make system-level configuration changes. If Microsoft Defender slows the build substantially, consult Mozilla's [Windows build guidance](https://firefox-source-docs.mozilla.org/setup/windows_build.html) and decide separately whether to add a narrow exclusion. Do not disable antivirus globally. Keep the source path free of spaces and special characters.
 
 ## Fedora and other Linux distributions
 
