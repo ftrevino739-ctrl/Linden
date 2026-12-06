@@ -636,3 +636,50 @@ test("RSS news cards escape feed content and ignore invalid publication dates", 
   assert.doesNotMatch(grid.innerHTML, /<script|<img src=x onerror|Invalid Date/);
   assert.match(grid.innerHTML, /<time><\/time>/);
 });
+
+test("Linden Search rejects unsafe external URLs, image sources and map embeds", () => {
+  const searchPage = fs.readFileSync(
+    path.join(root, "firefox", "search-engine", "gateway", "search.html"),
+    "utf8"
+  );
+  const script = searchPage.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  assert.ok(script, "Search page must contain its client script");
+
+  const helperStart = script.indexOf("function safeExternalUrl(");
+  const helperEnd = script.indexOf("function node(", helperStart);
+  assert.ok(helperStart >= 0);
+  assert.ok(helperEnd > helperStart);
+
+  const helperSource = script.slice(helperStart, helperEnd);
+  const helpers = new Function(
+    helperSource + "\nreturn { safeExternalUrl, safeImageUrl, safeMapEmbed };"
+  )();
+
+  assert.equal(helpers.safeExternalUrl("javascript:alert(1)"), "");
+  assert.equal(helpers.safeExternalUrl("data:text/html,<script>alert(1)</script>"), "");
+  assert.equal(helpers.safeExternalUrl("file:///etc/passwd"), "");
+  assert.equal(helpers.safeExternalUrl("https://user:pass@example.com/"), "");
+  assert.equal(helpers.safeExternalUrl("https://example.org/article"), "https://example.org/article");
+
+  assert.equal(
+    helpers.safeImageUrl("data:image/svg+xml,<svg onload=alert(1)>"),
+    ""
+  );
+  assert.equal(
+    helpers.safeImageUrl("https://images.example.org/result.png"),
+    "https://images.example.org/result.png"
+  );
+
+  assert.equal(
+    helpers.safeMapEmbed("https://maps.example.org/export/embed.html?bbox=1"),
+    ""
+  );
+  assert.equal(
+    helpers.safeMapEmbed("https://www.openstreetmap.org.evil.example/export/embed.html?bbox=1"),
+    ""
+  );
+  assert.equal(
+    helpers.safeMapEmbed("https://www.openstreetmap.org/export/embed.html?bbox=1"),
+    "https://www.openstreetmap.org/export/embed.html?bbox=1"
+  );
+});
