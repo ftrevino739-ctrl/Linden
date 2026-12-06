@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {
   parseRedirectRules,
   isRedirectHostAllowed,
-  resolveSafeRedirect
+  resolveSafeRedirect,
+  isPrivateAddress
 } from '../search-engine/gateway/crawl-safety.mjs';
 
 const rules = parseRedirectRules(`
@@ -63,4 +64,23 @@ test('redirects cannot downgrade HTTPS or include credentials or nonstandard por
 test('redirect rule parser rejects malformed or wildcard rules', () => {
   assert.throws(() => parseRedirectRules('*.example.org trusted.example.org'));
   assert.throws(() => parseRedirectRules('source.example.org target.example.org extra'));
+});
+
+test('crawler rejects non-public IPv4 ranges and special-use networks', () => {
+  for (const address of ['0.1.2.3', '10.0.0.1', '100.64.0.1', '127.0.0.1', '169.254.1.1', '172.20.0.1', '192.0.2.1', '192.168.1.1', '198.18.0.1', '198.51.100.1', '203.0.113.1', '224.0.0.1', '240.0.0.1']) {
+    assert.equal(isPrivateAddress(address), true, address);
+  }
+  assert.equal(isPrivateAddress('8.8.8.8'), false);
+  assert.equal(isPrivateAddress('1.1.1.1'), false);
+});
+
+test('crawler rejects non-global, mapped, link-local and reserved IPv6 ranges', () => {
+  for (const address of ['::', '::1', '::ffff:127.0.0.1', '::ffff:8.8.8.8', 'fc00::1', 'fd12::1', 'fe80::1', 'ff02::1', '2001:db8::1', '2001:2::1', '2001:10::1', '2002::1']) {
+    assert.equal(isPrivateAddress(address), true, address);
+  }
+  assert.equal(isPrivateAddress('2606:4700:4700::1111'), false);
+});
+
+test('invalid address strings are rejected conservatively', () => {
+  assert.equal(isPrivateAddress('not-an-ip'), true);
 });
