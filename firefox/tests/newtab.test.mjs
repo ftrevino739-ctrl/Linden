@@ -227,10 +227,15 @@ test("Gecko build configs select Firefox Desktop and keep the release options mi
     assert.match(config, /^ac_add_options --enable-project=browser$/m);
     assert.match(config, /^ac_add_options --enable-release$/m);
     assert.match(config, /^ac_add_options --with-branding=browser\/branding\/linden$/m);
+    assert.match(config, /^ac_add_options --with-app-name=linden$/m);
+    assert.match(config, /^ac_add_options --with-app-basename=Linden$/m);
+    assert.match(config, /^export MOZ_APP_ID=\{4d2c9e62-8f41-4ad3-a2b7-1d8c6a7f90b3\}$/m);
+    assert.match(config, /^export MOZ_APP_VENDOR=Linden$/m);
+    assert.match(config, /^export MOZ_APP_PROFILE=linden$/m);
     assert.doesNotMatch(config, /--enable-application=browser/);
     assert.equal(
       config.split(/\r?\n/).filter(line => /^ac_add_options\b/.test(line)).length,
-      3
+      5
     );
   }
 });
