@@ -34,7 +34,7 @@ Official guides:
    ```
 
    The script opens PowerShell, downloads Mozilla's current `bootstrap.py`, and starts the interactive bootstrap. When it asks for the source destination, use the path printed by the script, normally `C:\Users\<user>\mozilla-source\firefox`. After the checkout is created, it builds `browser/branding/linden` from Mozilla's unbranded assets, renders Linden's drop into the app icons, and copies `mozconfig.win` into the source tree.
-5. When bootstrap asks for a build type, choose Artifact Mode while working on Linden's extension, browser chrome and defaults. Choose a full source build only when you need to change Gecko or Firefox's native C++ code.
+5. The source-preparation script copies a `mozconfig` that enables `--enable-artifact-builds`. Mozilla downloads prebuilt native C++ components, then builds Linden's local browser chrome, JavaScript, CSS and assets. Artifact mode does not support edits to native C, C++ or Rust code.
 6. Return to the MozillaBuild shell and build:
 
    ```sh
@@ -57,7 +57,7 @@ curl -LO https://raw.githubusercontent.com/mozilla-firefox/firefox/refs/heads/ma
 python3 bootstrap.py
 ```
 
-Follow the bootstrap prompts and select `$HOME/mozilla-source/firefox` as the source directory. Choose Artifact Mode for browser-chrome and extension work; a full source build is only needed when changing native Gecko/Firefox code. Then copy Linden's configuration and build:
+Follow the bootstrap prompts and select `$HOME/mozilla-source/firefox` as the source directory. The preparation script copies Linden's `mozconfig` with `--enable-artifact-builds`, so a normal `./mach build` uses Mozilla's prebuilt native components while building local browser chrome, JavaScript, CSS and assets. Then build:
 
 ```sh
 LINDEN_REPO="$HOME/Linden"
@@ -85,7 +85,7 @@ curl -LO https://raw.githubusercontent.com/mozilla-firefox/firefox/refs/heads/ma
 python3.13 bootstrap.py
 ```
 
-Follow the bootstrap prompts and select `$HOME/mozilla-source/firefox` as the source directory. Choose Artifact Mode for browser-chrome and extension work. Use a full source build only when changing native Gecko/Firefox code.
+Follow the bootstrap prompts and select `$HOME/mozilla-source/firefox` as the source directory. The preparation script copies Linden's `mozconfig` with `--enable-artifact-builds`, so a normal `./mach build` uses Mozilla's prebuilt native components while building local browser chrome, JavaScript, CSS and assets. Use a full source build only when changing native Gecko/Firefox code.
 
 After the bootstrap completes:
 
@@ -104,13 +104,14 @@ Replace `$HOME/Linden` with the repository location. Mozilla's release build con
 The platform mozconfig files set:
 - `--enable-project=browser` to select Firefox Desktop.
 - `--enable-release` to use Mozilla's release build defaults.
+- `--enable-artifact-builds` to download prebuilt native C++ components and build Linden's local browser chrome and assets.
 - `--with-branding=browser/branding/linden` to select the generated Linden branding directory.
 - `--with-app-name=linden` for the executable name.
 - `--with-app-basename=Linden` for the application name used by system integration.
 
 They also export a Linden-specific `MOZ_APP_ID`, `MOZ_APP_VENDOR=Linden` and `MOZ_APP_PROFILE=linden`. These settings separate the Gecko distribution's identity and default profile root from Mozilla Firefox. The Rust launcher continues to use its own explicit profile directory. Do not point either profile at your everyday Firefox data.
 
-On macOS, the branding script uses the installed Xcode command-line tools to compile the icon asset catalog; the Windows and Linux branding files do not depend on Xcode. The configuration otherwise follows Mozilla's defaults. For a machine with 8 GB RAM, start with Artifact Mode. If a full local build is necessary, add `mk_add_options MOZ_PARALLEL_BUILD=2` to the local `mozconfig` to limit concurrent compilation. This trades build time for lower memory use. Mozilla normally estimates the parallel job count automatically, so set this only if memory pressure makes the default unusable.
+On macOS, the branding script uses the installed Xcode command-line tools to compile the icon asset catalog; the Windows and Linux branding files do not depend on Xcode. Artifact mode is the default because Linden currently changes browser chrome, JavaScript, CSS and packaged assets, not Gecko's compiled C, C++ or Rust code. Mozilla's artifact system downloads and caches compatible native components. If Linden later changes compiled Gecko code, remove `--enable-artifact-builds` from the local `mozconfig` and perform a full source build. For that build on a machine with 8 GB RAM, add `mk_add_options MOZ_PARALLEL_BUILD=2` to limit concurrent compilation.
 
 ## Building and staging Linden Start
 
