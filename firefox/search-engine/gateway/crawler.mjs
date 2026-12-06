@@ -338,6 +338,7 @@ async function discoverSitemaps(origin, policy, redirectRules, queueState, scope
     const candidateOrigin = new URL(sitemapUrl).origin;
     if (!allowedSitemapOrigins.has(candidateOrigin)) continue;
 
+    filesAttempted++;
     const parsed = new URL(sitemapUrl);
     const sitemapPolicy = await getRobots(parsed.origin, redirectRules);
     if (!allowedByRobots(parsed, sitemapPolicy)) {
@@ -345,7 +346,6 @@ async function discoverSitemaps(origin, policy, redirectRules, queueState, scope
       continue;
     }
 
-    filesAttempted++;
     try {
       await waitForHost(parsed.hostname, sitemapPolicy.delay);
       const response = await fetchLimited(sitemapUrl, {
@@ -384,7 +384,7 @@ async function discoverSitemaps(origin, policy, redirectRules, queueState, scope
         if (target.origin !== finalOrigin) continue;
 
         if (isIndex) {
-          if (queueState.sitemapQueue.length >= 5000) {
+          if (queueState.sitemapQueue.length >= 4999) {
             fullyProcessed = false;
             break;
           }
@@ -425,6 +425,8 @@ async function discoverSitemaps(origin, policy, redirectRules, queueState, scope
       }
     }
   }
+
+  await saveQueueState(queueState);
 
   console.log('Sitemap discovery:', JSON.stringify({
     origin,
