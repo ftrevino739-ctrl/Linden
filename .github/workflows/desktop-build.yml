@@ -5,10 +5,12 @@ on:
     branches: [main, firefox]
     paths:
       - "desktop-rust/**"
+      - "packaging/**"
       - ".github/workflows/desktop-build.yml"
   pull_request:
     paths:
       - "desktop-rust/**"
+      - "packaging/**"
       - ".github/workflows/desktop-build.yml"
   workflow_dispatch:
 
@@ -25,10 +27,9 @@ jobs:
           - os: windows-latest
             archive: linden-windows-x64.zip
           - os: macos-latest
-            archive: linden-macos.tar.gz
+            archive: linden-macos.zip
           - os: ubuntu-latest
             archive: linden-linux-x64.tar.gz
-
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -44,29 +45,52 @@ jobs:
       - name: Build optimized executable
         working-directory: desktop-rust
         run: cargo build --release
-      - name: Package Windows executable
+      - name: Package Windows launcher
         if: runner.os == 'Windows'
+        working-directory: desktop-rust
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path package | Out-Null
           Copy-Item target/release/linden.exe package/
-          Copy-Item README.md package/README.txt
+          Copy-Item ../packaging/windows/install.ps1 package/
+          Copy-Item ../packaging/windows/uninstall.ps1 package/
+          Copy-Item ../README.md package/README.txt
           Compress-Archive -Path package/* -DestinationPath ${{ matrix.archive }}
-      - name: Package macOS executable
+      - name: Package macOS application bundle
         if: runner.os == 'macOS'
+        working-directory: desktop-rust
         run: |
-          mkdir -p package
-          cp target/release/linden package/
-          cp README.md package/README.txt
-          tar -czf "${{ matrix.archive }}" -C package .
-      - name: Package Linux executable
+          app='package/Linden.app'
+          mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+          cp target/release/linden "$app/Contents/MacOS/linden"
+          chmod 755 "$app/Contents/MacOS/linden"
+          cp ../firefox/branding/linden-drop.svg "$app/Contents/Resources/linden-drop.svg"
+          cat > "$app/Contents/Info.plist" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>CFBundleName</key><string>Linden</string>
+          <key>CFBundleDisplayName</key><string>Linden</string>
+          <key>CFBundleIdentifier</key><string>browser.linden.desktop</string>
+          <key>CFBundleVersion</key><string>0.2.0</string>
+          <key>CFBundlePackageType</key><string>APPL</string>
+          <key>CFBundleExecutable</key><string>linden</string>
+          </dict></plist>
+          PLIST
+          cp ../README.md package/README.txt
+          ditto -c -k --sequesterRsrc --keepParent package/Linden.app "${{ matrix.archive }}"
+      - name: Package Linux launcher
         if: runner.os == 'Linux'
+        working-directory: desktop-rust
         run: |
           mkdir -p package
           cp target/release/linden package/
-          cp README.md package/README.txt
+          cp ../packaging/linux/install.sh ../packaging/linux/uninstall.sh ../packaging/linux/linden.desktop package/
+          cp ../firefox/branding/linden-drop.svg package/linden.svg
+          cp ../README.md package/README.txt
+          chmod 755 package/linden package/install.sh package/uninstall.sh
           tar -czf "${{ matrix.archive }}" -C package .
-      - name: Upload platform build
+      - name: Upload platform package
         uses: actions/upload-artifact@v4
         with:
           name: linden-${{ matrix.os }}
