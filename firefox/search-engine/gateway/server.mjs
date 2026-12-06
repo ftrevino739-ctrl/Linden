@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import { rankLocalDocuments } from './search-ranking.mjs';
 
 const PORT = Number(process.env.PORT || 8787);
-const HOST = '127.0.0.1';
+const HOST = process.env.HOST || '127.0.0.1';
 // Firefox assigns an origin to each installed extension. Only opt in the exact
 // origin configured by the local launcher; never trust every moz-extension origin.
 const LINDEN_EXTENSION_ORIGIN = process.env.LINDEN_EXTENSION_ORIGIN || '';
