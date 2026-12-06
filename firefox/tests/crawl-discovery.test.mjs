@@ -3,10 +3,14 @@ import assert from 'node:assert/strict';
 import {
   createCrawlState,
   enqueueCrawlUrl,
+  enqueueSitemapUrl,
+  isSitemapDue,
+  markSitemapChecked,
   markCrawlVisited,
   normalizeCrawlUrl,
   parseSitemapLocations,
-  takeNextCrawlItem
+  takeNextCrawlItem,
+  takeNextSitemapUrl
 } from '../search-engine/gateway/crawl-discovery.mjs';
 
 test('parses ordinary URL sitemaps and normalizes fragments', () => {
@@ -100,4 +104,89 @@ test('malformed persisted state resets safely', () => {
   const state = createCrawlState(null);
   assert.deepEqual(state.queue, []);
   assert.deepEqual(state.seen, []);
+});
+
+
+test('pending sitemap index work survives queue persistence', () => {
+  const state = createCrawlState();
+  const rootOrigin = 'https://docs.example.org';
+  assert.equal(enqueueSitemapUrl(state, {
+    url: 'https://docs.example.org/sitemap.xml',
+    rootOrigin,
+    allowedOrigins: [rootOrigin]
+  }), true);
+  const root = takeNextSitemapUrl(state, rootOrigin);
+  assert.equal(root.url, 'https://docs.example.org/sitemap.xml');
+
+  const child = {
+    url: 'https://docs.example.org/part-2.xml',
+    rootOrigin,
+    allowedOrigins: [rootOrigin]
+  };
+  assert.equal(enqueueSitemapUrl(state, child), true);
+
+  const restored = createCrawlState(JSON.parse(JSON.stringify(state)));
+  assert.equal(restored.sitemapQueue.length, 1);
+  assert.equal(takeNextSitemapUrl(restored, rootOrigin).url, child.url);
+});
+
+test('successfully checked sitemaps wait until their refresh interval expires', () => {
+  const state = createCrawlState();
+  const sitemap = 'https://docs.example.org/sitemap.xml';
+  const checkedAt = 100000;
+
+  assert.equal(markSitemapChecked(state, sitemap, checkedAt), true);
+  assert.equal(isSitemapDue(state, sitemap, { now: checkedAt + 86399999 }), false);
+  assert.equal(isSitemapDue(state, sitemap, { now: checkedAt + 86400000 }), true);
+  assert.equal(enqueueSitemapUrl(state, {
+    url: sitemap,
+    rootOrigin: 'https://docs.example.org'
+  }, { maxQueue: 1 }), true);
+});
+
+test('sitemap queue rejects out-of-scope URLs and duplicate pending entries', () => {
+  const state = createCrawlState();
+  const rootOrigin = 'https://docs.example.org';
+  const entry = {
+    url: 'https://docs.example.org/part-1.xml',
+    rootOrigin,
+    allowedOrigins: [rootOrigin]
+  };
+
+  assert.equal(enqueueSitemapUrl(state, entry), true);
+  assert.equal(enqueueSitemapUrl(state, entry), false);
+  assert.equal(enqueueSitemapUrl(state, {
+    url: 'https://other.example.org/part-2.xml',
+    rootOrigin,
+    allowedOrigins: [rootOrigin]
+  }), false);
+});
+
+test('sitemap queue has a fixed upper bound', () => {
+  const state = createCrawlState();
+  assert.equal(enqueueSitemapUrl(state, {
+    url: 'https://docs.example.org/one.xml',
+    rootOrigin: 'https://docs.example.org'
+  }, { maxQueue: 1 }), true);
+  assert.equal(enqueueSitemapUrl(state, {
+    url: 'https://docs.example.org/two.xml',
+    rootOrigin: 'https://docs.example.org'
+  }, { maxQueue: 1 }), false);
+});
+
+test('malformed sitemap queue records are discarded during recovery', () => {
+  const restored = createCrawlState({
+    sitemapQueue: [
+      { url: 'http://docs.example.org/insecure.xml', rootOrigin: 'https://docs.example.org' },
+      { url: 'https://docs.example.org/valid.xml', rootOrigin: 'https://docs.example.org' }
+    ],
+    sitemaps: {
+      'http://docs.example.org/old.xml': 123,
+      'https://docs.example.org/checked.xml': 456
+    }
+  });
+
+  assert.equal(restored.sitemapQueue.length, 1);
+  assert.equal(restored.sitemaps['https://docs.example.org/checked.xml'], 456);
+  assert.equal(restored.sitemaps['http://docs.example.org/old.xml'], undefined);
 });
