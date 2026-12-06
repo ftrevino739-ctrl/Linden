@@ -236,7 +236,7 @@ test("Gecko build configs select Linden Firefox Desktop and enable artifact buil
     assert.doesNotMatch(config, /--enable-application=browser/);
     assert.equal(
       config.split(/\r?\n/).filter(line => /^ac_add_options\b/.test(line)).length,
-      5
+      6
     );
   }
 });
