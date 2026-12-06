@@ -514,3 +514,25 @@ test("Gecko branding preparation copies Mozilla assets and applies Linden identi
     fs.rmSync(temporaryDirectory, { recursive: true, force: true });
   }
 });
+test("Gecko package instructions stage dist bin before creating platform installers", () => {
+  const buildReadme = fs.readFileSync(
+    path.join(root, "firefox", "build", "README.md"),
+    "utf8"
+  );
+  const stagingSection = buildReadme.indexOf("## Building and staging Linden Start");
+  const firstPackageCommand = buildReadme.indexOf(
+    "After staging, run `./mach package`",
+    stagingSection
+  );
+  const firstStageCommand = buildReadme.indexOf("stage-distribution.", stagingSection);
+  const prePackageInstructions = buildReadme.slice(0, stagingSection);
+
+  assert.ok(stagingSection >= 0);
+  assert.ok(firstStageCommand > stagingSection);
+  assert.ok(firstPackageCommand > firstStageCommand);
+  assert.doesNotMatch(prePackageInstructions, /^\s*\.\/mach package\s*$/m);
+  assert.match(buildReadme, /obj-<target>\\\\dist\\\\bin/);
+  assert.match(buildReadme, /obj-<target>\/dist\/bin/);
+  assert.match(buildReadme, /export LINDEN_REPO=/);
+  assert.match(buildReadme, /\$LINDEN_REPO = "C:/);
+});
