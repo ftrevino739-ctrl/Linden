@@ -70,6 +70,19 @@ function render(payload){
   return;
  }
  if(!items.length){results.append(node('p','empty','No se encontraron resultados.'));return}
+ if(category==='images'){
+  const grid=node('div','image-grid');
+  for(const item of items){
+   const card=link(item.url,item.title||'Imagen');
+   card.className='image-card';
+   const source=item.img_src||item.thumbnail;
+   if(source){const image=node('img');image.src=source;image.alt=item.title||'';image.loading='lazy';card.prepend(image)}
+   card.append(node('span','',item.title||'Imagen'),node('small','',item.engine||new URL(item.url).hostname));
+   grid.append(card);
+  }
+  results.append(grid);
+  return;
+ }
  for(const item of items){
   const article=node('article','result');
   if(category==='shopping'){
