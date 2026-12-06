@@ -57,7 +57,7 @@ curl -LO https://raw.githubusercontent.com/mozilla-firefox/firefox/refs/heads/ma
 python3 bootstrap.py
 ```
 
-Follow the bootstrap prompts and select a Firefox Desktop source checkout. Choose Artifact Mode for browser-chrome and extension work; a full source build is only needed when changing native Gecko/Firefox code. Then copy Linden's configuration and build:
+Follow the bootstrap prompts and select `$HOME/mozilla-source/firefox` as the source directory. Choose Artifact Mode for browser-chrome and extension work; a full source build is only needed when changing native Gecko/Firefox code. Then copy Linden's configuration and build:
 
 ```sh
 LINDEN_REPO="$HOME/Linden"
@@ -85,7 +85,7 @@ curl -LO https://raw.githubusercontent.com/mozilla-firefox/firefox/refs/heads/ma
 python3.13 bootstrap.py
 ```
 
-Follow the bootstrap prompts and choose Artifact Mode for browser-chrome and extension work. Use a full source build only when changing native Gecko/Firefox code.
+Follow the bootstrap prompts and select `$HOME/mozilla-source/firefox` as the source directory. Choose Artifact Mode for browser-chrome and extension work. Use a full source build only when changing native Gecko/Firefox code.
 
 After the bootstrap completes:
 
