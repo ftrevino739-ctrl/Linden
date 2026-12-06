@@ -719,6 +719,6 @@ test("Linden Start restricts map frames to OpenStreetMap embed URLs", () => {
     safeMapEmbed("javascript:alert(1)"),
     ""
   );
-  assert.match(js, /items\\.find\\(item => safeMapEmbed\\(item\\.embed\\)\\)/);
-  assert.match(js, /escapeHTML\\(safeMapEmbed\\(firstMap\\.embed\\)\\)/);
+  assert.ok(js.includes("const firstMap = items.find(item => safeMapEmbed(item.embed));"));
+  assert.ok(js.includes("escapeHTML(safeMapEmbed(firstMap.embed))"));
 });
