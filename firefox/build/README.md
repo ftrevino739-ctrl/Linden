@@ -33,7 +33,7 @@ Official guides:
    powershell -NoProfile -ExecutionPolicy Bypass -File "C:/path/to/Linden/firefox/build/prepare-source.ps1"
    ```
 
-   The script opens PowerShell, downloads Mozilla's current `bootstrap.py`, and starts the interactive bootstrap. When it asks for the source destination, use the path printed by the script, normally `C:\Users\<user>\mozilla-source\firefox`. After the checkout is created, it builds `browser/branding/linden` from Mozilla's unbranded assets, renders Linden's drop into the app icons, and copies `mozconfig.win` into the source tree.
+   The script downloads Mozilla's current `bootstrap.py` and runs it non-interactively with `browser_artifact_mode`. It clones the source into `$HOME\mozilla-source\firefox`, prepares `browser/branding/linden`, renders Linden's drop into the app icons, and copies `mozconfig.win` into the source tree.
 5. The source-preparation script copies a `mozconfig` that enables `--enable-artifact-builds`. Mozilla downloads prebuilt native C++ components, then builds Linden's local browser chrome, JavaScript, CSS and assets. Artifact mode does not support edits to native C, C++ or Rust code.
 6. Return to the MozillaBuild shell and build:
 
@@ -54,7 +54,7 @@ sudo dnf install python3 git curl ImageMagick
 mkdir -p "$HOME/mozilla-source"
 cd "$HOME/mozilla-source"
 curl -LO https://raw.githubusercontent.com/mozilla-firefox/firefox/refs/heads/main/python/mozboot/bin/bootstrap.py
-python3 bootstrap.py
+python3 bootstrap.py --no-interactive --application-choice browser_artifact_mode
 ```
 
 Follow the bootstrap prompts and select `$HOME/mozilla-source/firefox` as the source directory. The preparation script copies Linden's `mozconfig` with `--enable-artifact-builds`, so a normal `./mach build` uses Mozilla's prebuilt native components while building local browser chrome, JavaScript, CSS and assets. Then build:
@@ -82,7 +82,7 @@ uv python install 3.13 --default
 mkdir -p "$HOME/mozilla-source"
 cd "$HOME/mozilla-source"
 curl -LO https://raw.githubusercontent.com/mozilla-firefox/firefox/refs/heads/main/python/mozboot/bin/bootstrap.py
-python3.13 bootstrap.py
+python3.13 bootstrap.py --no-interactive --application-choice browser_artifact_mode
 ```
 
 Follow the bootstrap prompts and select `$HOME/mozilla-source/firefox` as the source directory. The preparation script copies Linden's `mozconfig` with `--enable-artifact-builds`, so a normal `./mach build` uses Mozilla's prebuilt native components while building local browser chrome, JavaScript, CSS and assets. Use a full source build only when changing native Gecko/Firefox code.
