@@ -254,3 +254,37 @@ test("Gecko source preparation scripts use Mozilla bootstrap and preserve existi
   assert.match(unixScript, /Darwin\).*macos/);
   assert.match(unixScript, /cp -- "\$\{config_source\}"/);
 });
+
+test("Gecko packaging builds an unsigned XPI and requires Mozilla signature metadata for staging", () => {
+  const buildDirectory = path.join(root, "firefox", "build");
+  const packageScript = fs.readFileSync(
+    path.join(buildDirectory, "package-extension.py"),
+    "utf8"
+  );
+  const unixStageScript = fs.readFileSync(
+    path.join(buildDirectory, "stage-distribution.sh"),
+    "utf8"
+  );
+  const windowsStageScript = fs.readFileSync(
+    path.join(buildDirectory, "stage-distribution.ps1"),
+    "utf8"
+  );
+
+  assert.match(packageScript, /zipfile\.ZipFile/);
+  assert.match(packageScript, /linden-start@linden\.browser/);
+  assert.match(packageScript, /linden-start-unsigned\.xpi/);
+  assert.match(packageScript, /Upload this file to addons\.mozilla\.org/);
+
+  for (const stageScript of [unixStageScript, windowsStageScript]) {
+    assert.match(stageScript, /linden-start@linden\.browser/);
+    assert.match(stageScript, /META-INF\/manifest\.mf/);
+    assert.match(stageScript, /META-INF\/mozilla\.sf/);
+    assert.match(stageScript, /META-INF\/mozilla\.rsa/);
+    assert.match(stageScript, /distribution/);
+    assert.match(stageScript, /userChrome\.css/);
+    assert.doesNotMatch(stageScript, /xpinstall\.signatures\.required\s*=\s*false/);
+  }
+
+  assert.match(unixStageScript, /browser\/defaults\/profile\/chrome/);
+  assert.match(windowsStageScript, /browser\\defaults\\profile\\chrome/);
+});
