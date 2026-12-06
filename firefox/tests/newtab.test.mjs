@@ -212,3 +212,45 @@ test("sidebar copies page context only after an explicit user action", () => {
   assert.match(sidebar, /addEventListener\("click"/);
   assert.match(sidebarHtml, /El proveedor se abre en una pestaña nueva/);
 });;
+
+test("Gecko build configs select Firefox Desktop and keep the release options minimal", () => {
+  const buildDirectory = path.join(root, "firefox", "build");
+
+  for (const platform of ["win", "linux", "macos"]) {
+    const config = fs.readFileSync(
+      path.join(buildDirectory, "mozconfig." + platform),
+      "utf8"
+    );
+    assert.match(config, /^ac_add_options --enable-project=browser$/m);
+    assert.match(config, /^ac_add_options --enable-release$/m);
+    assert.doesNotMatch(config, /--enable-application=browser/);
+    assert.equal(
+      config.split(/\r?\n/).filter(line => /^ac_add_options\b/.test(line)).length,
+      2
+    );
+  }
+});
+
+test("Gecko source preparation scripts use Mozilla bootstrap and preserve existing checkouts", () => {
+  const buildDirectory = path.join(root, "firefox", "build");
+  const windowsScript = fs.readFileSync(
+    path.join(buildDirectory, "prepare-source.ps1"),
+    "utf8"
+  );
+  const unixScript = fs.readFileSync(
+    path.join(buildDirectory, "prepare-source.sh"),
+    "utf8"
+  );
+
+  assert.match(windowsScript, /mozilla-firefox\/firefox\/refs\/heads\/main\/python\/mozboot\/bin\/bootstrap\.py/);
+  assert.match(windowsScript, /python3/);
+  assert.match(windowsScript, /Test-Path \(Join-Path \$SourceDirectory "mach"\)/);
+  assert.match(windowsScript, /Copy-Item -LiteralPath \$mozconfigSource/);
+  assert.doesNotMatch(windowsScript, /hg clone|git clone/i);
+
+  assert.match(unixScript, /BASH_SOURCE\[0\]/);
+  assert.match(unixScript, /uname -s/);
+  assert.match(unixScript, /Linux\).*linux/);
+  assert.match(unixScript, /Darwin\).*macos/);
+  assert.match(unixScript, /cp -- "\$\{config_source\}"/);
+});
