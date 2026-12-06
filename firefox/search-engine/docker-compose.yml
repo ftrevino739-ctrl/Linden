@@ -24,6 +24,7 @@ services:
       - "127.0.0.1:8787:8787"
     environment:
       PORT: 8787
+      HOST: 0.0.0.0
       SEARXNG_URL: http://searxng:8080/
       MELI_SITE_ID: MLM
       MELI_ACCESS_TOKEN: ${MELI_ACCESS_TOKEN:-}
