@@ -58,7 +58,7 @@ Run Linden, open a URL, or search:
 .\target\release\linden.exe --print-config
 ```
 
-The Rust CI checks Windows and Linux builds, unit tests and Clippy.
+The desktop build workflow builds, tests and lints the Rust executable on Windows, macOS and Linux, then uploads per-platform CI artifacts. These are launcher/profile-controller builds, not yet full standalone browser installers. Artifacts are available from a successful GitHub Actions run for 14 days.
 
 ## Accounts and AI providers
 
