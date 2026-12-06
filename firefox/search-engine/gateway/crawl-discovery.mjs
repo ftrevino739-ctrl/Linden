@@ -95,7 +95,7 @@ export function enqueueSitemapUrl(state, item, { maxQueue = MAX_SITEMAP_QUEUE } 
   if (!url || !rootOrigin || !isSitemapDue(state, url)) return false;
 
   const allowedOrigins = [...new Set(
-    (Array.isArray(item.allowedOrigins) ? item.allowedOrigins : [rootOrigin])
+    (Array.isArray(item?.allowedOrigins) ? item.allowedOrigins : [rootOrigin])
       .map(normalizeOrigin)
       .filter(Boolean)
   )];
@@ -108,7 +108,7 @@ export function enqueueSitemapUrl(state, item, { maxQueue = MAX_SITEMAP_QUEUE } 
     url,
     rootOrigin,
     allowedOrigins,
-    attempts: Math.max(0, Math.floor(Number(item.attempts) || 0))
+    attempts: Math.max(0, Math.floor(Number(item?.attempts) || 0))
   });
   state._sitemapQueued.add(key);
   return true;
