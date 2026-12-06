@@ -123,9 +123,10 @@ jobs:
         working-directory: desktop-rust
         run: |
           plutil -lint dist/Linden.app/Contents/Info.plist
-          lipo -archs dist/Linden.app/Contents/MacOS/linden | tee dist/architectures.txt
-          grep -q arm64 dist/architectures.txt
-          grep -q x86_64 dist/architectures.txt
+          architectures="$(lipo -archs dist/Linden.app/Contents/MacOS/linden)"
+          printf 'Universal architectures: %s\\n' "$architectures"
+          grep -q arm64 <<<"$architectures"
+          grep -q x86_64 <<<"$architectures"
           test -s dist/Linden-macos-universal.zip
           test -s dist/Linden-macos-universal.dmg
           hdiutil verify dist/Linden-macos-universal.dmg
@@ -144,10 +145,32 @@ jobs:
           bash packaging/linux/build-packages.sh target/release/linden dist 0.2.0
           bash packaging/linux/test-packages.sh dist
 
-      - name: Upload platform packages
+      - name: Upload Windows installer
+        if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4
         with:
-          name: linden-${{ matrix.platform }}
-          path: desktop-rust/dist/*
+          name: linden-windows-x64
+          path: desktop-rust/dist/Linden-Setup-x64.exe
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload macOS application packages
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: linden-macos-universal
+          path: |
+            desktop-rust/dist/Linden.app
+            desktop-rust/dist/Linden-macos-universal.dmg
+            desktop-rust/dist/Linden-macos-universal.zip
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Linux packages
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: linden-linux-x64
+          path: desktop-rust/dist/linden*
           if-no-files-found: error
           retention-days: 14
