@@ -1,14 +1,14 @@
 # Linden — technical audit
 
 Audit date: 2026-12-06  
-Audited revision: `6c7306b79e8ac5c3116951b9b8b66e894a026a24`.
+Audited revision: `942a84582a020f79789fa1031073e5360ddf1c60`.
 
 This document distinguishes implemented behavior from intended architecture. A passing unit test is not evidence that a feature has passed interactive browser QA.
 
 ## Verified in the repository
 
 - The default branch now contains the Rust-first Gecko foundation, Firefox compatibility layer, search gateway, build preparation files and regression tests.
-- Revision `1fc139e08f9b88816042ba7dbe443bd678325fcd` passed Windows Rust, Linux Rust, Firefox/search and the separate Firefox foundation workflow. The later README-only revision `6c7306b79e8ac5c3116951b9b8b66e894a026a24` has no new workflow run.
+- Revision `1fc139e08f9b88816042ba7dbe443bd678325fcd` passed Windows Rust, Linux Rust, Firefox/search and the separate Firefox foundation workflow. On the current revision `942a84582a020f79789fa1031073e5360ddf1c60`, Firefox foundation passed; Firefox/search in the project workflow passed, while Windows and Linux Rust jobs were still running at audit time.
 - The Firefox foundation workflow validates JavaScript syntax and runs the repository's Node tests.
 - The Rust executable creates a separate Linden data directory/profile and launches an installed Firefox binary.
 - The search gateway has a results page at `/search` and JSON endpoints for web, images, news, videos, shopping and maps.
@@ -38,7 +38,7 @@ The sidebar displays the active page, lets the user choose a provider, copies th
 
 ### Resolved in the standalone search page — Shopping and Maps
 
-`search.html` now exposes Web, Imágenes, Vídeos, Noticias, Compras and Mapas, and calls the existing `/api/shopping` and `/api/maps` endpoints. Map results can display an OpenStreetMap embed and result links. Product results display available thumbnails and price details. The standalone page still lacks a dedicated image-thumbnail grid and pagination.
+`search.html` now exposes Web, Imágenes, Vídeos, Noticias, Compras and Mapas, and calls the existing `/api/shopping` and `/api/maps` endpoints. Map results can display an OpenStreetMap embed and result links. Product results display available thumbnails and price details. The standalone page now renders image thumbnails in a responsive grid. Pagination is still missing.
 
 ### Resolved — Rust persistence corruption handling
 
