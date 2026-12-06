@@ -61,7 +61,7 @@ Run Linden, open a URL, or search:
 .\target\release\linden.exe --print-config
 ```
 
-The desktop package workflow builds and tests the launcher on Windows, macOS and Linux. It creates `Linden-Setup-x64.exe`, a universal macOS `.dmg`/`.zip`, and Linux `.deb`, `.rpm` and `.tar.gz` packages. These packages still require Firefox/Gecko installed separately. They are unsigned CI artifacts retained for 14 days, not a self-contained browser release. Open the [Actions workflow](https://github.com/ftrevino739-ctrl/Linden/actions/workflows/desktop-build.yml), select a successful run, and download its three platform artifacts.
+The desktop package workflow builds and tests the launcher on Windows, macOS and Linux. It creates `Linden-Setup-x64.exe`, a universal macOS `.dmg`/`.zip`, and Linux `.deb`, `.rpm` and `.tar.gz` packages. These packages still require Firefox/Gecko installed separately. They are unsigned CI artifacts retained for 14 days, not a self-contained browser release. Download the three platform artifacts from the [latest successful run](https://github.com/ftrevino739-ctrl/Linden/actions/runs/47680567443).
 
 ## Accounts and AI providers
 
