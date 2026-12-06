@@ -1,6 +1,6 @@
 # Linden platform packages
 
-The latest CI packages are available in the [successful cross-platform run](https://github.com/ftrevino739-ctrl/Linden/actions/runs/47680913151). Download the artifact for your operating system and extract it first.
+The latest CI packages are available in the [successful cross-platform run](https://github.com/ftrevino739-ctrl/Linden/actions/runs/47681183868). Download the artifact for your operating system and extract it first.
 
 All formats below install the Rust launcher, not a bundled Gecko engine. Install Mozilla Firefox separately before starting Linden. The launcher creates and uses a separate Linden profile.
 
@@ -40,13 +40,13 @@ Extract `linden-0.2.0-linux-x86_64.tar.gz`, enter the `linden-linux-x64` directo
 ./install.sh
 ```
 
-This installs Linden under `~/.local` for the current user. To remove the launcher:
+This installs Linden under `~/.local` for the current user. The installer quotes the executable path so home directories containing spaces work correctly. To remove the launcher:
 
 ```sh
 ./uninstall.sh
 ```
 
-Both Linux removal options leave the user's Linden profile and browsing data in place.
+Both Linux removal options leave the user's Linden profile and browsing data in place. The Linux CI job validates DEB/RPM metadata and contents, then exercises portable install, launch against a fake Firefox executable, profile creation and uninstall inside an isolated temporary home. This is a package smoke test, not a graphical browser test.
 
 ## What these packages do not contain
 
