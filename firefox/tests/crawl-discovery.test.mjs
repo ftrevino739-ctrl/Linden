@@ -177,6 +177,7 @@ test('sitemap queue has a fixed upper bound', () => {
 test('malformed sitemap queue records are discarded during recovery', () => {
   const restored = createCrawlState({
     sitemapQueue: [
+      null,
       { url: 'http://docs.example.org/insecure.xml', rootOrigin: 'https://docs.example.org' },
       { url: 'https://docs.example.org/valid.xml', rootOrigin: 'https://docs.example.org' }
     ],
