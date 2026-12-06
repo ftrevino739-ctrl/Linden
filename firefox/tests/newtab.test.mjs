@@ -216,7 +216,7 @@ test("sidebar copies page context only after an explicit user action", () => {
   assert.match(sidebarHtml, /El proveedor se abre en una pestaña nueva/);
 });
 
-test("Gecko build configs select Firefox Desktop and keep the release options minimal", () => {
+test("Gecko build configs select Linden Firefox Desktop and enable artifact builds", () => {
   const buildDirectory = path.join(root, "firefox", "build");
 
   for (const platform of ["win", "linux", "macos"]) {
@@ -226,6 +226,7 @@ test("Gecko build configs select Firefox Desktop and keep the release options mi
     );
     assert.match(config, /^ac_add_options --enable-project=browser$/m);
     assert.match(config, /^ac_add_options --enable-release$/m);
+    assert.match(config, /^ac_add_options --enable-artifact-builds$/m);
     assert.match(config, /^ac_add_options --with-branding=browser\/branding\/linden$/m);
     assert.match(config, /^ac_add_options --with-app-name=linden$/m);
     assert.match(config, /^ac_add_options --with-app-basename=Linden$/m);
