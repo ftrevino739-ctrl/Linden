@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 
 import { isIP } from 'node:net';
 
@@ -108,4 +109,15 @@ export function resolveSafeRedirect(currentValue, location, rules = new Map()) {
     throw new Error('Se rechazó una redirección fuera del dominio autorizado.');
   }
   return target;
+}
+
+export function createPinnedLookup(address) {
+  const family = isIP(address);
+  if (!family || isPrivateAddress(address)) {
+    throw new Error('No se puede fijar una dirección IP no pública.');
+  }
+  return (_hostname, options, callback) => {
+    if (options?.all) callback(null, [{ address, family }]);
+    else callback(null, address, family);
+  };
 }
