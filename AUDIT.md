@@ -8,7 +8,7 @@ This document distinguishes implemented behavior from intended architecture. A p
 ## Verified in the repository
 
 - The default branch now contains the Rust-first Gecko foundation, Firefox compatibility layer, search gateway, build preparation files and regression tests.
-- The latest main-branch CI run for `3b71580daebad5f3a823c485d2db89e4c8fcfe8a` completed successfully: Rust tests on Windows and Linux, plus Firefox/search Node regression tests.
+- Revision `3b71580daebad5f3a823c485d2db89e4c8fcfe8a` passed all three CI jobs (Windows Rust, Linux Rust, Firefox/search). On the latest revision `00894aec67fb45d610f3e92113a63efee2f68e83`, Firefox/search and Linux Rust have passed; Windows Rust was still running at the time of this audit.
 - The Firefox foundation workflow validates JavaScript syntax and runs the repository's Node tests.
 - The Rust executable creates a separate Linden data directory/profile and launches an installed Firefox binary.
 - The search gateway has a results page at `/search` and JSON endpoints for web, images, news, videos, shopping and maps.
@@ -51,7 +51,7 @@ The gateway exposes shopping and maps APIs, but `search.html` currently exposes 
 
 ### High — local search gateway network exposure
 
-The gateway previously listened on `0.0.0.0`, exposing a development search service on every network interface. It now binds only to `127.0.0.1`. CORS no longer accepts every `moz-extension://` origin; an extension origin must be explicitly configured with `LINDEN_EXTENSION_ORIGIN`. Same-origin access from the local search page remains available. This reduces LAN exposure but is not authentication against other local processes.
+The gateway previously listened on `0.0.0.0`, exposing a development search service on every network interface. It now binds only to `127.0.0.1`. CORS no longer accepts every `moz-extension://` origin; an extension origin must be explicitly configured with `LINDEN_EXTENSION_ORIGIN`. Same-origin access from the local search page remains available. Regression tests now assert loopback binding and exact extension-origin allow-listing. This reduces LAN exposure but is not authentication against other local processes.
 
 **Next:** add an authenticated local IPC/token boundary before enabling privileged endpoints or a hosted multi-user service.
 
@@ -71,7 +71,7 @@ Linden-owned desktop logic and backend services should move to Rust. Gecko itsel
 
 ## CI follow-up
 
-Workflow triggers cover `main` and `firefox`. The persistence-hardening commit `3b71580daebad5f3a823c485d2db89e4c8fcfe8a` passed all three jobs: Windows Rust, Linux Rust, and Firefox/search Node tests. Earlier commits in the same iteration failed because the Cargo dependency line break was accidentally committed as a literal `\\n`; this was corrected in `3b71580` and the corrected revision passed.
+Workflow triggers cover `main` and `firefox`. The persistence-hardening commit `3b71580daebad5f3a823c485d2db89e4c8fcfe8a` passed all three jobs. The gateway hardening regression suite passed on `00894aec67fb45d610f3e92113a63efee2f68e83`; Windows Rust was still running. Earlier intermediate commits failed due to a malformed Cargo dependency line and an outdated CORS assertion; both were corrected and the later checks passed.
 
 ## Release gate
 
