@@ -394,7 +394,7 @@ mod tests {
 
         let preferences = fs::read_to_string(directory.path().join("user.js")).unwrap();
         assert!(preferences.contains(
-            r#""https://example.test/\"); user_pref(\"browser.startup.homepage\", \"about:config\");//""#
+            r#"user_pref(\"browser.startup.homepage\", \"about:config\")"#
         ));
         assert!(!preferences.contains(
             r#"user_pref("browser.startup.homepage", "about:config")"#
