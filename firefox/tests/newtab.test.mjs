@@ -547,11 +547,11 @@ test("Gecko package instructions stage dist bin before creating platform install
 });
 test("RSS news cards escape feed content and ignore invalid publication dates", () => {
   const helperStart = js.indexOf("function safeDate(");
-  const helperEnd = js.indexOf("\\nasync function loadFeed", helperStart);
+  const helperEnd = js.indexOf("\nasync function loadFeed", helperStart);
   assert.ok(helperStart >= 0);
   assert.ok(helperEnd > helperStart);
 
-  const renderSource = js.slice(helperStart, helperEnd) + "\\nrenderNews();";
+  const renderSource = js.slice(helperStart, helperEnd) + "\nrenderNews();";
   const grid = { innerHTML: "" };
   const context = {
     Date,
@@ -567,7 +567,7 @@ test("RSS news cards escape feed content and ignore invalid publication dates", 
     }],
     selected: "all",
     grid,
-    safeUrl: value => /^https:\\/\\//.test(value) ? value : ""
+    safeUrl: value => /^https:\/\//.test(value) ? value : ""
   };
 
   vm.runInNewContext(renderSource, context);
@@ -576,5 +576,5 @@ test("RSS news cards escape feed content and ignore invalid publication dates", 
   assert.match(grid.innerHTML, /&lt;script&gt;/);
   assert.match(grid.innerHTML, /&lt;svg onload=/);
   assert.doesNotMatch(grid.innerHTML, /<script|<img src=x onerror|Invalid Date/);
-  assert.match(grid.innerHTML, /<time><\\/time>/);
+  assert.match(grid.innerHTML, /<time><\/time>/);
 });
