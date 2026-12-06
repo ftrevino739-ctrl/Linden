@@ -32,3 +32,8 @@ The current branch has not yet produced a Linden executable or installer. Before
 - validate news source availability, extension permissions and startup performance.
 
 No existing Firefox installation or user profile is modified by the preparation script.
+
+
+## Gecko integration
+
+Linden does not use a current, supported desktop Gecko embedding SDK. Mozilla's old embedding examples depend on legacy XPCOM interfaces; they are not a safe foundation for a new browser. The maintained Firefox desktop application already hosts Gecko and renders its browser chrome through Gecko. The viable near-term route is to build Firefox from Mozilla source and customize its chrome, while Rust owns Linden services and system integration. This keeps Gecko as the page engine without introducing Chromium, WebView2 or an unsupported window-reparenting bridge. A separate native Rust window embedding Gecko remains blocked until Mozilla provides a supported desktop embedder API or Linden maintains a substantial C++/XPCOM integration layer.
