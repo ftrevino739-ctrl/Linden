@@ -57,27 +57,52 @@ const status=document.querySelector('#status');
 const results=document.querySelector('#results');
 const tabs=[...document.querySelectorAll('[data-category]')];
 let category='general',request=0;
+function safeExternalUrl(value){
+ try{
+  const url=new URL(value);
+  if(!['http:','https:'].includes(url.protocol)||!url.hostname||url.username||url.password)return '';
+  return url.href;
+ }catch{return ''}
+}
+function safeImageUrl(value){return safeExternalUrl(value)}
+function safeMapEmbed(value){
+ const href=safeExternalUrl(value);
+ if(!href)return '';
+ const url=new URL(href);
+ return url.protocol==='https:'&&url.hostname==='www.openstreetmap.org'&&url.pathname==='/export/embed.html'?url.href:'';
+}
 function node(tag,cls,text){const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el}
-function link(url,title){const a=node('a','',title||url);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a}
+function link(url,title){
+ const href=safeExternalUrl(url);
+ if(!href)return node('span','link-unavailable',title||'Enlace no disponible');
+ const anchor=node('a','',title||href);anchor.href=href;anchor.target='_blank';anchor.rel='noopener noreferrer';return anchor;
+}
 function render(payload){
  results.replaceChildren();
  const items=Array.isArray(payload.results)?payload.results:[];
  if(category==='maps'){
-  const valid=items.filter(x=>x.url);
+  const valid=items.filter(item=>safeExternalUrl(item.url));
   if(!valid.length){results.append(node('p','empty','No se encontraron lugares.'));return}
-  if(valid[0].embed){const frame=node('iframe','map-frame');frame.src=valid[0].embed;frame.title='Mapa de resultados';frame.loading='lazy';frame.referrerPolicy='no-referrer';results.append(frame)}
-  for(const item of valid){const row=node('a','map-result');row.href=item.url;row.target='_blank';row.rel='noopener noreferrer';row.append(node('strong','',item.title),node('p','',item.address||''),node('small','',item.type||'OpenStreetMap'));results.append(row)}
+  const embed=safeMapEmbed(valid[0].embed);
+  if(embed){const frame=node('iframe','map-frame');frame.src=embed;frame.title='Mapa de resultados';frame.loading='lazy';frame.referrerPolicy='no-referrer';results.append(frame)}
+  for(const item of valid){
+   const row=node('a','map-result');row.href=safeExternalUrl(item.url);row.target='_blank';row.rel='noopener noreferrer';
+   row.append(node('strong','',item.title),node('p','',item.address||''),node('small','',item.type||'OpenStreetMap'));
+   results.append(row);
+  }
   return;
  }
  if(!items.length){results.append(node('p','empty','No se encontraron resultados.'));return}
  if(category==='images'){
   const grid=node('div','image-grid');
   for(const item of items){
-   const card=link(item.url,item.title||'Imagen');
+   const href=safeExternalUrl(item.url);
+   const card=link(href,item.title||'Imagen');
    card.className='image-card';
-   const source=item.img_src||item.thumbnail;
+   const source=safeImageUrl(item.img_src||item.thumbnail);
    if(source){const image=node('img');image.src=source;image.alt=item.title||'';image.loading='lazy';card.prepend(image)}
-   card.append(node('span','',item.title||'Imagen'),node('small','',item.engine||new URL(item.url).hostname));
+   const host=href?new URL(href).hostname:'';
+   card.append(node('span','',item.title||'Imagen'),node('small','',item.engine||host));
    grid.append(card);
   }
   results.append(grid);
@@ -87,15 +112,23 @@ function render(payload){
   const article=node('article','result');
   if(category==='shopping'){
    article.classList.add('product');
-   if(item.image){const image=node('img');image.src=item.image;image.alt='';image.loading='lazy';article.append(image)}
+   const imageUrl=safeImageUrl(item.image);
+   if(imageUrl){const image=node('img');image.src=imageUrl;image.alt='';image.loading='lazy';article.append(image)}
    const detail=node('div');
    detail.append(link(item.url,item.title||'Producto'));
-   detail.append(node('p','',new Intl.NumberFormat('es-MX',{style:'currency',currency:item.currency||'MXN'}).format(Number(item.price||0))));
+   const price=Number(item.price);
+   const currency=/^[A-Z]{3}$/.test(item.currency||'')?item.currency:'MXN';
+   let formattedPrice='Precio no disponible';
+   if(Number.isFinite(price)){
+    try{formattedPrice=new Intl.NumberFormat('es-MX',{style:'currency',currency}).format(price)}
+    catch{formattedPrice=new Intl.NumberFormat('es-MX',{maximumFractionDigits:2}).format(price)+' '+currency}
+   }
+   detail.append(node('p','',formattedPrice));
    detail.append(node('div','meta',[item.condition,item.seller,item.freeShipping?'Envío gratis':''].filter(Boolean).join(' · ')));
    article.append(detail);
   }else{
    article.append(link(item.url,item.title||'Resultado'));
-   article.append(node('div','url',item.url));
+   article.append(node('div','url',safeExternalUrl(item.url)));
    if(item.content||item.description)article.append(node('p','',item.content||item.description));
   }
   results.append(article);
