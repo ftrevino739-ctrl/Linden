@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
+import os from "node:os";
+import { spawnSync } from "node:child_process";
 
 const root = process.cwd();
 const base = path.join(root, "firefox", "newtab");
@@ -288,4 +290,39 @@ test("Gecko packaging builds an unsigned XPI and requires Mozilla signature meta
   assert.match(unixStageScript, /browser\/defaults\/profile\/chrome/);
   assert.match(windowsStageScript, /browser\\defaults\\profile\\chrome/);
   assert.match(fs.readFileSync(path.join(root, "firefox", "distribution", "distribution.ini"), "utf8"), /toolkit\.legacyUserProfileCustomizations\.stylesheets=true/);
+});
+
+test("Linden Start packer creates a valid unsigned XPI from the current extension", () => {
+  const buildDirectory = path.join(root, "firefox", "build");
+  const temporaryDirectory = fs.mkdtempSync(
+    path.join(os.tmpdir(), "linden-extension-package-")
+  );
+  const outputPath = path.join(temporaryDirectory, "linden-start-unsigned.xpi");
+  const scriptPath = path.join(buildDirectory, "package-extension.py");
+  const pythonCommand = process.platform === "win32" ? "py" : "python3";
+  const pythonArguments = process.platform === "win32"
+    ? ["-3", scriptPath, "--output", outputPath]
+    : [scriptPath, "--output", outputPath];
+
+  try {
+    const execution = spawnSync(pythonCommand, pythonArguments, {
+      encoding: "utf8",
+      timeout: 30000
+    });
+
+    assert.equal(execution.error, undefined, execution.error?.message);
+    assert.equal(
+      execution.status,
+      0,
+      execution.stderr || execution.stdout || "XPI packaging failed."
+    );
+    assert.ok(fs.statSync(outputPath).size > 0);
+    assert.deepEqual(
+      [...fs.readFileSync(outputPath).subarray(0, 4)],
+      [0x50, 0x4b, 0x03, 0x04]
+    );
+    assert.match(execution.stdout, /Created unsigned XPI/);
+  } finally {
+    fs.rmSync(temporaryDirectory, { recursive: true, force: true });
+  }
 });
