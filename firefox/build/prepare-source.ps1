@@ -1,23 +1,57 @@
 [CmdletBinding()]
 param(
-  [string]$SourceDirectory = (Join-Path $HOME "mozilla-central"),
-  [string]$RepositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\.." )).Path
+  [string]$SourceDirectory = (Join-Path (Join-Path $HOME "mozilla-source") "firefox"),
+  [string]$RepositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 )
+
 $ErrorActionPreference = "Stop"
-Write-Host "Linden / Firefox source preparation" -ForegroundColor Cyan
-Write-Host "This downloads Mozilla source; it does not modify your existing Firefox installation."
-if (-not (Get-Command hg -ErrorAction SilentlyContinue)) {
-  throw "Mercurial (hg) was not found. Install MozillaBuild from Mozilla's official Windows build guide, open its MozillaBuild shell, and run this script there."
+$bootstrapUrl = "https://raw.githubusercontent.com/mozilla-firefox/firefox/refs/heads/main/python/mozboot/bin/bootstrap.py"
+$bootstrapDirectory = Split-Path -Parent $SourceDirectory
+$bootstrapPath = Join-Path $bootstrapDirectory "bootstrap.py"
+
+Write-Host "Linden Gecko build preparation"
+Write-Host "This prepares a Mozilla Firefox source checkout. It does not modify an installed Firefox profile."
+
+if (-not (Get-Command python3 -ErrorAction SilentlyContinue)) {
+  throw "python3 was not found. Install MozillaBuild and run this script from a PowerShell session started inside the MozillaBuild shell."
 }
-if (Test-Path $SourceDirectory) {
-  if (-not (Test-Path (Join-Path $SourceDirectory "mach"))) { throw "The target folder exists but is not a Mozilla source checkout: $SourceDirectory" }
-  Write-Host "Using existing Mozilla source checkout: $SourceDirectory"
-} else {
-  Write-Host "Cloning Mozilla mozilla-central. This is a large download and may take a long time."
-  hg clone https://hg.mozilla.org/mozilla-central $SourceDirectory
-  if ($LASTEXITCODE -ne 0) { throw "Mercurial clone failed with exit code $LASTEXITCODE" }
+
+if (-not (Test-Path (Join-Path $SourceDirectory "mach"))) {
+  if (Test-Path $SourceDirectory) {
+    throw "The source directory exists but does not contain mach: $SourceDirectory. Choose a new source directory or verify the checkout manually."
+  }
+
+  New-Item -ItemType Directory -Path $bootstrapDirectory -Force | Out-Null
+
+  if (-not (Test-Path $bootstrapPath)) {
+    Write-Host "Downloading Mozilla's current bootstrap script."
+    Invoke-WebRequest -Uri $bootstrapUrl -OutFile $bootstrapPath
+  }
+
+  Write-Host "Starting Mozilla bootstrap. Follow its prompts and choose the source directory:"
+  Write-Host $SourceDirectory
+  Push-Location $bootstrapDirectory
+  try {
+    & python3 $bootstrapPath
+    if ($LASTEXITCODE -ne 0) {
+      throw "Mozilla bootstrap failed with exit code $LASTEXITCODE."
+    }
+  }
+  finally {
+    Pop-Location
+  }
 }
-Copy-Item (Join-Path $RepositoryRoot "firefox\build\mozconfig.win") (Join-Path $SourceDirectory ".mozconfig") -Force
-Write-Host "Prepared source: $SourceDirectory"
-Write-Host "Next: from the MozillaBuild shell, cd to this directory and run ./mach build"
-Write-Host "A complete optimized Windows build requires substantial disk space, RAM, and build time."
+
+if (-not (Test-Path (Join-Path $SourceDirectory "mach"))) {
+  throw "The bootstrap finished without a Firefox source checkout at $SourceDirectory. Check the destination selected in the bootstrap prompts."
+}
+
+$mozconfigSource = Join-Path $RepositoryRoot "firefox\build\mozconfig.win"
+Copy-Item -LiteralPath $mozconfigSource -Destination (Join-Path $SourceDirectory "mozconfig") -Force
+
+Write-Host "Firefox source: $SourceDirectory"
+Write-Host "Linden mozconfig copied to: $(Join-Path $SourceDirectory 'mozconfig')"
+Write-Host "Next, in the MozillaBuild shell:"
+Write-Host "  cd $($SourceDirectory -replace '\\','/')"
+Write-Host "  ./mach build"
+Write-Host "  ./mach run"
