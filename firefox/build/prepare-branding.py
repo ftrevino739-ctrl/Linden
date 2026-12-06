@@ -156,7 +156,7 @@ def create_icns(output_path: Path, png_directory: Path) -> None:
     output_path.write_bytes(b"icns" + struct.pack(">I", len(payload) + 8) + payload)
 
 
-def generate_icons(branding_directory: Path, drop_svg: Path) -> Path:
+def generate_icons(branding_directory: Path, drop_svg: Path) -> None:
     with tempfile.TemporaryDirectory(prefix="linden-branding-") as temporary_directory:
         image_directory = Path(temporary_directory)
         master_image = image_directory / "linden-1024.png"
@@ -369,7 +369,8 @@ def prepare_branding(source_directory: Path, skip_icon_rendering: bool) -> Path:
 
     if not skip_icon_rendering:
         generate_icons(target_branding, drop_svg)
-    (target_branding / "Assets.car").unlink(missing_ok=True) if sys.platform != "darwin" or skip_icon_rendering else None
+    if sys.platform != "darwin" or skip_icon_rendering:
+        (target_branding / "Assets.car").unlink(missing_ok=True)
 
     return target_branding
 
