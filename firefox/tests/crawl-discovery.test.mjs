@@ -8,6 +8,7 @@ import {
   markSitemapChecked,
   markCrawlVisited,
   normalizeCrawlUrl,
+  parseSitemapBatch,
   parseSitemapLocations,
   takeNextCrawlItem,
   takeNextSitemapUrl
@@ -24,6 +25,34 @@ test('parses ordinary URL sitemaps and normalizes fragments', () => {
     parseSitemapLocations(xml, 'https://docs.example.org/sitemap.xml'),
     ['https://docs.example.org/a', 'https://docs.example.org/b']
   );
+});
+
+test('large sitemaps can be read in ordered batches without losing later locations', () => {
+  const xml = `<urlset>
+    <url><loc>https://docs.example.org/a</loc></url>
+    <url><loc>https://docs.example.org/b#part</loc></url>
+    <url><loc>https://docs.example.org/a</loc></url>
+    <url><loc>https://docs.example.org/c</loc></url>
+    <url><loc>https://docs.example.org/d</loc></url>
+  </urlset>`;
+  const first = parseSitemapBatch(xml, 'https://docs.example.org/sitemap.xml', { limit: 2 });
+  assert.deepEqual(first.locations, [
+    'https://docs.example.org/a',
+    'https://docs.example.org/b'
+  ]);
+  assert.equal(first.nextOffset, 2);
+  assert.equal(first.exhausted, false);
+
+  const second = parseSitemapBatch(xml, 'https://docs.example.org/sitemap.xml', {
+    limit: 2,
+    offset: first.nextOffset
+  });
+  assert.deepEqual(second.locations, [
+    'https://docs.example.org/c',
+    'https://docs.example.org/d'
+  ]);
+  assert.equal(second.nextOffset, 4);
+  assert.equal(second.exhausted, true);
 });
 
 test('parses sitemap indexes and decodes XML entities', () => {
@@ -121,13 +150,16 @@ test('pending sitemap index work survives queue persistence', () => {
   const child = {
     url: 'https://docs.example.org/part-2.xml',
     rootOrigin,
-    allowedOrigins: [rootOrigin]
+    allowedOrigins: [rootOrigin],
+    offset: 2500
   };
   assert.equal(enqueueSitemapUrl(state, child), true);
 
   const restored = createCrawlState(JSON.parse(JSON.stringify(state)));
   assert.equal(restored.sitemapQueue.length, 1);
-  assert.equal(takeNextSitemapUrl(restored, rootOrigin).url, child.url);
+  const restoredChild = takeNextSitemapUrl(restored, rootOrigin);
+  assert.equal(restoredChild.url, child.url);
+  assert.equal(restoredChild.offset, 2500);
 });
 
 test('successfully checked sitemaps wait until their refresh interval expires', () => {
