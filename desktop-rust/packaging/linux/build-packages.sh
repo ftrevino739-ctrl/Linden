@@ -13,7 +13,9 @@ repo_root="$(cd "$(dirname "$0")/../../.." && pwd)"
 desktop_file="$repo_root/desktop-rust/packaging/linux/linden.desktop"
 icon_file="$repo_root/firefox/branding/linden-drop.svg"
 
-for required in "$binary" "$desktop_file" "$icon_file"; do
+portable_install="$repo_root/packaging/linux/install.sh"
+portable_uninstall="$repo_root/packaging/linux/uninstall.sh"
+for required in "$binary" "$desktop_file" "$icon_file" "$portable_install" "$portable_uninstall"; do
   if [[ ! -f "$required" ]]; then
     echo "Required packaging input not found: $required" >&2
     exit 1
@@ -36,7 +38,14 @@ stage="$work/stage"
 install -D -m 755 "$binary" "$stage/usr/bin/linden"
 install -D -m 644 "$desktop_file" "$stage/usr/share/applications/linden.desktop"
 install -D -m 644 "$icon_file" "$stage/usr/share/icons/hicolor/scalable/apps/linden.svg"
-tar -czf "$out/linden-${version}-linux-x86_64.tar.gz" -C "$stage" .
+portable="$work/portable/linden-linux-x64"
+mkdir -p "$portable"
+install -m 755 "$binary" "$portable/linden"
+install -m 644 "$desktop_file" "$portable/linden.desktop"
+install -m 644 "$icon_file" "$portable/linden.svg"
+install -m 755 "$portable_install" "$portable/install.sh"
+install -m 755 "$portable_uninstall" "$portable/uninstall.sh"
+tar -czf "$out/linden-${version}-linux-x86_64.tar.gz" -C "$work/portable" linden-linux-x64
 
 deb="$work/deb"
 mkdir -p "$deb/DEBIAN"
