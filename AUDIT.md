@@ -1,49 +1,44 @@
 # Linden — technical audit
 
 Audit date: 2026-12-06  
-Audited revision: `31b1d6f4c70f2e46c76aa80750bf52bca6ae5268`.
+Audited revision: `6c7306b79e8ac5c3116951b9b8b66e894a026a24`.
 
 This document distinguishes implemented behavior from intended architecture. A passing unit test is not evidence that a feature has passed interactive browser QA.
 
 ## Verified in the repository
 
 - The default branch now contains the Rust-first Gecko foundation, Firefox compatibility layer, search gateway, build preparation files and regression tests.
-- Latest audited revision `31b1d6f4c70f2e46c76aa80750bf52bca6ae5268` passed all three project jobs: Windows Rust, Linux Rust and Firefox/search. The separate Firefox foundation workflow also passed.
+- Revision `1fc139e08f9b88816042ba7dbe443bd678325fcd` passed Windows Rust, Linux Rust, Firefox/search and the separate Firefox foundation workflow. The later README-only revision `6c7306b79e8ac5c3116951b9b8b66e894a026a24` has no new workflow run.
 - The Firefox foundation workflow validates JavaScript syntax and runs the repository's Node tests.
 - The Rust executable creates a separate Linden data directory/profile and launches an installed Firefox binary.
 - The search gateway has a results page at `/search` and JSON endpoints for web, images, news, videos, shopping and maps.
-- Crawler discovery has URL normalization, same-origin queue rules, queue/seen bounds, redirect allow-list checks and conservative IPv4/IPv6 address classification tests. DNS/IP screening is still incomplete until the validated DNS address is pinned to the actual outbound connection.
+- Crawler discovery has URL normalization, same-origin queue rules, queue/seen bounds, redirect allow-list checks and conservative IPv4/IPv6 address classification tests. HTTPS requests now use `https.request` with a custom lookup that pins the socket to the previously validated public IP. Regression tests check the pinned lookup callback for IPv4 and reject private/invalid values.
 
 ## Findings — ordered by priority
 
 ### High — browser is not yet a standalone Linden application
 
-`desktop-rust` currently acts as a launcher/profile controller. Firefox still owns the actual browser window, tabs, address bar, page rendering, downloads and extension host. There is no independent native Linden window, tab strip, navigation controls or packaged Gecko runtime yet.
+`desktop-rust` currently acts as a launcher/profile controller. Firefox still owns the actual browser window, tabs, address bar, page rendering, downloads and extension host. There is no independent native Linden window, tab strip, navigation controls or packaged Gecko runtime yet. The build notes now record the practical route: build Firefox from Mozilla source and customize its Gecko-rendered browser chrome. The historical desktop embedding examples rely on legacy XPCOM interfaces and are not a current supported SDK.
 
-**Next:** implement a real Rust desktop shell and define a supported Gecko integration/distribution boundary. Do not label the current executable a completed browser.
+**Next:** produce a reproducible branded Firefox build with Linden chrome, then move Rust-owned services and system integration behind a narrow interface. A separate Rust-native window embedding Gecko remains blocked unless Linden takes on a substantial C++/XPCOM integration layer or Mozilla ships a supported desktop embedder API.
 
 ### High — crawler must remain paused pending network-safety hardening
 
 The prior user-observed sitemap crawl expanded the pending queue from roughly 10,183 to 20,290 entries. The README correctly tells operators not to run another crawl yet.
 
-Code review also identified network-safety areas that need explicit tests before re-enabling it:
-- IPv4-mapped IPv6 and the full set of non-public IPv6 ranges need comprehensive rejection tests.
-- DNS is checked before calling `fetch`; the connection may resolve the hostname again, creating a DNS-rebinding/time-of-check-to-time-of-use gap unless the validated address is pinned to the actual connection.
-- Sitemap progress across repeated runs and hard global queue bounds need regression coverage using a realistic sitemap index.
+The crawler now validates all DNS answers as public and pins the HTTPS socket to one of those addresses, so the request does not perform a second hostname resolution. Tests cover representative private/reserved IPv4 and IPv6 addresses and the pinned lookup callback. These are unit/regression tests, not a live adversarial DNS-rebinding test. The earlier sitemap queue growth issue and bounded incremental sitemap processing are still unresolved.
 
-**Next:** keep crawler execution disabled, add address-classification and DNS-rebinding tests, pin validated resolution at connection time, and prove bounded incremental sitemap processing. Preserve the existing `linden-index` volume.
+**Next:** keep crawler execution disabled until sitemap progress persistence, global queue caps and realistic sitemap-index tests are complete. Preserve the existing `linden-index` volume.
 
 ### High — AI sidebar is only a provider launcher, not an embedded AI workspace
 
-The sidebar currently displays the active page and offers provider selection, opening the selected provider in a separate tab, and copying the page link/title. It does not yet host the provider alongside the page, pass page context safely into a provider session, or support a first-party Linden AI conversation.
+The sidebar displays the active page, lets the user choose a provider, copies the page title and URL on request, and opens that provider in a normal tab. It does not embed provider pages or start a first-party Linden conversation.
 
-**Next:** test Gecko sidebar constraints and provider CSP/frame restrictions; use a normal tab fallback for providers that block embedding. Never collect provider passwords.
+**Next:** investigate a provider-approved integration or build a Linden-owned assistant with user-supplied credentials. Provider pages commonly restrict framing; do not bypass those protections or collect passwords.
 
-### Medium — search UI does not expose all implemented search verticals
+### Resolved in the standalone search page — Shopping and Maps
 
-The gateway exposes shopping and maps APIs, but `search.html` currently exposes only Web, Imágenes, Noticias and Vídeos. Image results are rendered as ordinary text links; the page does not display image thumbnails. There is no pagination UI.
-
-**Next:** add Shopping and Maps views, visual image cards with safe URL handling, and pagination. Keep API responses and UI rendering separately tested.
+`search.html` now exposes Web, Imágenes, Vídeos, Noticias, Compras and Mapas, and calls the existing `/api/shopping` and `/api/maps` endpoints. Map results can display an OpenStreetMap embed and result links. Product results display available thumbnails and price details. The standalone page still lacks a dedicated image-thumbnail grid and pagination.
 
 ### Resolved — Rust persistence corruption handling
 
