@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+dist="${1:-dist}"
+if [[ ! -d "$dist" ]]; then
+  echo "Package output directory not found: $dist" >&2
+  exit 2
+fi
+
+deb="$(find "$dist" -maxdepth 1 -type f -name 'linden_*_amd64.deb' -print -quit)"
+rpm_file="$(find "$dist" -maxdepth 1 -type f -name 'linden-*.rpm' -print -quit)"
+archive="$(find "$dist" -maxdepth 1 -type f -name 'linden-*-linux-x86_64.tar.gz' -print -quit)"
+for artifact in "$deb" "$rpm_file" "$archive"; do
+  if [[ -z "$artifact" || ! -f "$artifact" ]]; then
+    echo "Missing expected Linux package artifact: $artifact" >&2
+    exit 1
+  fi
+done
+
+# Validate package metadata and installed payload paths without installing system-wide.
+deb_control="$(dpkg-deb -f "$deb" Package Version Architecture)"
+grep -Fxq 'Package: linden' <<<"$deb_control"
+grep -Fxq 'Architecture: amd64' <<<"$deb_control"
+deb_contents="$(dpkg-deb --contents "$deb")"
+grep -Fq './usr/bin/linden' <<<"$deb_contents"
+grep -Fq './usr/share/applications/linden.desktop' <<<"$deb_contents"
+grep -Fq './usr/share/icons/hicolor/scalable/apps/linden.svg' <<<"$deb_contents"
+
+rpm_metadata="$(rpm -qp --qf '%{NAME} %{VERSION} %{ARCH}' "$rpm_file")"
+[[ "$rpm_metadata" == "linden 0.2.0 x86_64" ]] || {
+  echo "Unexpected RPM metadata: $rpm_metadata" >&2
+  exit 1
+}
+rpm_contents="$(rpm -qlp "$rpm_file")"
+grep -Fxq '/usr/bin/linden' <<<"$rpm_contents"
+grep -Fxq '/usr/share/applications/linden.desktop' <<<"$rpm_contents"
+grep -Fxq '/usr/share/icons/hicolor/scalable/apps/linden.svg' <<<"$rpm_contents"
+
+# Verify the portable bundle and exercise install, launch and uninstall using
+# an isolated HOME with spaces. No system paths or the real user profile change.
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+bundle="$work/extracted"
+mkdir -p "$bundle"
+tar -xzf "$archive" -C "$bundle"
+portable="$bundle/linden-linux-x64"
+for required in linden linden.desktop linden.svg install.sh uninstall.sh; do
+  [[ -f "$portable/$required" ]] || {
+    echo "Portable bundle is missing $required" >&2
+    exit 1
+  }
+done
+[[ -x "$portable/linden" && -x "$portable/install.sh" && -x "$portable/uninstall.sh" ]]
+
+home="$work/home with spaces"
+mkdir -p "$home"
+export HOME="$home"
+export XDG_DATA_HOME="$home/.local/share"
+fake_firefox="$work/fake-firefox"
+cat > "$fake_firefox" <<'FAKE'
+#!/usr/bin/env sh
+printf '%s\n' "$@" > "$LINDEN_TEST_ARG_LOG"
+FAKE
+chmod +x "$fake_firefox"
+export LINDEN_FIREFOX_BIN="$fake_firefox"
+export LINDEN_TEST_ARG_LOG="$work/firefox-args.log"
+
+HOME="$home" "$portable/install.sh"
+installed="$home/.local/bin/linden"
+desktop_file="$home/.local/share/applications/linden.desktop"
+[[ -x "$installed" && -f "$desktop_file" && -f "$home/.local/share/icons/hicolor/scalable/apps/linden.svg" ]]
+grep -Fq "Exec=\"$installed\" %U" "$desktop_file"
+
+"$installed" --open https://example.org/package-smoke-test
+grep -Fxq -- '-no-remote' "$LINDEN_TEST_ARG_LOG"
+grep -Fxq -- '-profile' "$LINDEN_TEST_ARG_LOG"
+grep -Fxq -- 'https://example.org/package-smoke-test' "$LINDEN_TEST_ARG_LOG"
+profile="$XDG_DATA_HOME/linden/GeckoProfile"
+[[ -f "$profile/user.js" && -f "$profile/chrome/userChrome.css" ]]
+
+HOME="$home" "$portable/uninstall.sh"
+[[ ! -e "$installed" && ! -e "$desktop_file" ]]
+# Uninstall removes only the launcher integration, never browsing profile data.
+[[ -f "$profile/user.js" && -f "$profile/chrome/userChrome.css" ]]
+
+echo "Linux package smoke tests passed: DEB, RPM, portable install/launch/uninstall."
