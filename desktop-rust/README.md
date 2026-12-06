@@ -1,20 +1,30 @@
-# Linden Desktop — Rust bootstrap
+# Linden Desktop — Rust foundation
 
-This is the first Rust desktop milestone. It creates an isolated Linden Firefox profile and launches the installed Mozilla Firefox binary with that profile. It does not modify a user's normal Firefox profile.
+This crate is the Rust-owned application foundation for Linden. It currently manages an isolated Gecko profile, Linden settings, URL/search input resolution and Firefox startup.
 
-## Build
+## Build on Windows
 
-Install Rust stable, then run:
+Install Rust stable, then:
 
 ```powershell
 cd desktop-rust
+cargo test
 cargo build --release
-`  ```
+```
 
-The executable is `target/release/linden.exe` on Windows. Optional: set `LINDEN_FIREFOX_BIN` if Firefox is installed in a non-standard location. Pass a URL as the first argument to open it.
+Run the executable:
 
-## Current boundary
+```powershell
+.\target\release\linden.exe
+.\target\release\linden.exe https://example.com
+.\target\release\linden.exe --search "privacy browser"
+.\target\release\linden.exe --print-config
+```
 
-This launcher is Rust, but page rendering and the browser's native tabs, address bar, settings, downloads, and extension system are still supplied by Mozilla Firefox/Gecko. This is deliberately not a WebView2, Electron, or Chromium wrapper. A standalone Linden-branded Gecko build still requires building and packaging Mozilla's source tree. The launcher is not being presented as that finished browser.
+Set `LINDEN_FIREFOX_BIN` if Firefox is installed outside its usual location.
 
-The dedicated profile lives under the operating system's Linden application-data directory. The user's default Firefox profile is not changed.
+## Important architecture boundary
+
+This is not yet the finished desktop browser UI. Firefox supplies Gecko, the actual window, tabs, address bar, web rendering, downloads and extension host. Linden's own application logic is being moved into Rust. Gecko itself is Mozilla's C++/JavaScript codebase; it is not being falsely described as Rust. The Firefox WebExtension compatibility layer also uses JavaScript because that is Firefox's extension API.
+
+The Rust launcher creates a separate Linden profile and does not alter the user's regular Firefox profile. The next milestones are a native Rust browser shell, reliable Gecko integration, Rust-owned history/bookmarks/settings/download management, provider sidebar integration, and a reproducible branded Gecko build and installer.
