@@ -65,7 +65,7 @@ test("visual results include web, image, shopping, video and map layouts", () =>
   assert.match(css, /\.shopping-results/);
   assert.match(css, /\.map-results/);
   assert.match(css, /\.video-thumb/);
-  assert.match(css, /@media\s*\(max-width:\s*700px\)/);
+  assert.match(css, /@media\s*\(max-width:\s*760px\)/);
   assert.match(css, /prefers-reduced-motion/);
   assert.doesNotMatch(css, /#(?:00ff|ff00ff|00ffff)/i);
 });
@@ -143,7 +143,7 @@ test("bookmarklet manager stores user scripts without executing them in the exte
 });
 
 test("Linden visual system uses a dark glass base with restrained gold accents", () => {
-  assert.match(css, /color-scheme:\\s*dark/);
+  assert.match(css, /color-scheme:\s*dark/);
   assert.match(css, /backdrop-filter:\s*blur\(24px\)/);
   assert.match(css, /--gold:\s*#b69a61/);
   assert.match(css, /#101113/);
