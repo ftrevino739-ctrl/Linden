@@ -531,7 +531,7 @@ test("Gecko package instructions stage dist bin before creating platform install
   assert.ok(firstStageCommand > stagingSection);
   assert.ok(firstPackageCommand > firstStageCommand);
   assert.doesNotMatch(prePackageInstructions, /^\s*\.\/mach package\s*$/m);
-  assert.match(buildReadme, /obj-<target>\\\\dist\\\\bin/);
+  assert.match(buildReadme, /obj-<target>\\dist\\bin/);
   assert.match(buildReadme, /obj-<target>\/dist\/bin/);
   assert.match(buildReadme, /export LINDEN_REPO=/);
   assert.match(buildReadme, /\$LINDEN_REPO = "C:/);
