@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Linden · Panel lateral</title><link rel="stylesheet" href="sidebar.css"></head>
 <body>
-<header><div><strong>Asistente</strong><span id="provider-name">ChatGPT</span></div><button id="close" title="Cerrar panel">×</button></header>
+<header><div><strong>Panel</strong><span id="provider-name">ChatGPT</span></div><button id="close" title="Cerrar panel">×</button></header>
 <label for="provider">Proveedor</label>
 <select id="provider">
 <option value="https://chatgpt.com/">ChatGPT</option>
@@ -10,8 +10,8 @@
 <option value="https://www.perplexity.ai/">Perplexity</option>
 <option value="https://copilot.microsoft.com/">Copilot</option>
 </select>
-<section class="context"><h2>Página actual</h2><p id="page-title">No hay una pestaña activa.</p><code id="page-url"></code><button id="copy">Copiar enlace y título</button></section>
-<button id="open" class="primary">Abrir proveedor</button>
-<p class="note">Por seguridad, los proveedores se abren en una pestaña normal para permitir iniciar sesión. Algunos sitios bloquean su inserción dentro de paneles laterales; Linden no captura contraseñas ni sesiones.</p>
+<section class="context"><h2>Contexto de la página</h2><p id="page-title">No hay una pestaña activa.</p><code id="page-url"></code><button id="copy">Copiar título y enlace</button></section>
+<button id="open" class="primary">Abrir proveedor y copiar contexto</button>
+<p class="note">Los proveedores que bloquean la inserción se abren en una pestaña. Linden no guarda tus credenciales.</p>
 <script src="sidebar.js"></script>
 </body></html>
