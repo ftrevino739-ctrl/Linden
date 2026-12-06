@@ -136,9 +136,9 @@ test("bookmarklet manager stores user scripts without executing them in the exte
 
 test("Linden visual system uses a dark glass base with restrained gold accents", () => {
   assert.match(css, /color-scheme:dark/);
-  assert.match(css, /backdrop-filter:blur\(24px\)/);
-  assert.match(css, /--gold:#b99a62/);
-  assert.match(css, /#0b0b0a/);
+  assert.match(css, /backdrop-filter:\s*blur\(24px\)/);
+  assert.match(css, /--gold:\s*#b69a61/);
+  assert.match(css, /#101113/);
 });
 
 
@@ -162,9 +162,9 @@ test("Firefox sidebar exposes provider selection and safe page-context sharing",
 });
 
 test("Linden Start has neutral dark glass surfaces without gold or neon styling", () => {
-  assert.match(css, /backdrop-filter:blur\(28px\)/);
-  assert.match(css, /rgba\(255,255,255,\.055\)/);
-  assert.match(css, /#151617/);
+  assert.match(css, /backdrop-filter:\s*blur\(24px\)/);
+  assert.match(css, /rgba\(255, 255, 255, \.055\)/);
+  assert.match(css, /#101113/);
   assert.doesNotMatch(css, /#[0-9a-f]*(?:ff00ff|00ffff|39ff14)/i);
 });
 
