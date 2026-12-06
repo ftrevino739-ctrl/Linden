@@ -287,4 +287,5 @@ test("Gecko packaging builds an unsigned XPI and requires Mozilla signature meta
 
   assert.match(unixStageScript, /browser\/defaults\/profile\/chrome/);
   assert.match(windowsStageScript, /browser\\defaults\\profile\\chrome/);
+  assert.match(fs.readFileSync(path.join(root, "firefox", "distribution", "distribution.ini"), "utf8"), /toolkit\.legacyUserProfileCustomizations\.stylesheets=true/);
 });
