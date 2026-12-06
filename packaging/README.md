@@ -1,32 +1,51 @@
-# Installing Linden packages
+# Linden platform packages
 
-These packages currently install the Rust launcher and a separate Linden Gecko profile. They do not include Firefox/Gecko. Install Mozilla Firefox first; Linden does not modify its normal profile.
+All formats below install the Rust launcher, not a bundled Gecko engine. Install Mozilla Firefox separately before starting Linden. The launcher creates and uses a separate Linden profile.
 
 ## Windows
 
-1. Download and extract `linden-windows-x64.zip`.
-2. Open the extracted folder in PowerShell.
-3. Run `powershell -ExecutionPolicy Bypass -File .\install.ps1`.
-4. Start Linden from the Start menu.
+Download the `linden-windows-x64` artifact from the successful GitHub Actions run and extract it. Run `Linden-Setup-x64.exe`. It installs for the current Windows account and adds a Start menu shortcut. The desktop shortcut is optional in the installer.
 
-To remove the launcher, run `powershell -ExecutionPolicy Bypass -File .\uninstall.ps1`. The script leaves the Linden profile and browsing data in place.
+The CI installer is unsigned. Windows SmartScreen may show a warning because this is a development build.
 
 ## macOS
 
-1. Download `linden-macos.zip` and extract it.
-2. Move `Linden.app` to Applications.
-3. Open Linden. If macOS blocks the unsigned app, do not bypass Gatekeeper for a build you do not trust. Official distribution requires Developer ID signing and notarization.
+Download and extract the `linden-macos-universal` artifact. Open `Linden-macos-universal.dmg`, then move `Linden.app` to Applications.
 
-The current app bundle contains the Rust launcher only. Firefox must be installed separately.
+The app contains both Apple Silicon and Intel executable slices. It is unsigned and not notarized, so it is a development artifact rather than a public-ready macOS release. Public distribution requires an Apple Developer ID signature and notarization.
 
-## Linux
+## Debian and Ubuntu
 
-1. Extract `linden-linux-x64.tar.gz`.
-2. Run `./install.sh` from the extracted directory.
-3. Open Linden from the desktop application menu.
+Download and extract the `linden-linux-x64` artifact, then install its `.deb` file:
 
-To remove the launcher, run `./uninstall.sh`. The script leaves the Linden profile and browsing data in place.
+```sh
+sudo apt install ./linden_0.2.0_amd64.deb
+```
 
-## Current release boundary
+## Fedora and RPM-based systems
 
-These are development packages for the launcher, not finished standalone browser installers. They are not code-signed, and the macOS bundle is not notarized. A full release must bundle a Linden-built Gecko runtime, provide platform signing, and pass interactive browser tests on each operating system.
+Install the `.rpm` file using DNF:
+
+```sh
+sudo dnf install ./linden-*.rpm
+```
+
+## Other Linux distributions
+
+Extract `linden-0.2.0-linux-x86_64.tar.gz`, enter the `linden-linux-x64` directory, and run:
+
+```sh
+./install.sh
+```
+
+This installs Linden under `~/.local` for the current user. To remove the launcher:
+
+```sh
+./uninstall.sh
+```
+
+Both Linux removal options leave the user's Linden profile and browsing data in place.
+
+## What these packages do not contain
+
+Firefox still supplies the browser window, tabs, address bar, rendering engine, downloads and extension host. These packages are not standalone Linden browser releases. The macOS package is unsigned, the Windows installer is unsigned, and Linux packages are not delivered through a signed repository. A bundled branded Gecko runtime, a native Linden browser UI, signing/notarization and interactive platform QA remain release requirements.
