@@ -1,29 +1,112 @@
 <!doctype html>
 <html lang="es-MX">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Buscar · Linden</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Buscar | Linden</title>
 <style>
-:root{color-scheme:dark;font:15px/1.55 Inter,ui-sans-serif,system-ui,sans-serif;background:#101113;color:#ececef}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -15%,#292b30 0,transparent 55%),#101113;min-height:100vh}
-main{width:min(900px,calc(100% - 36px));margin:0 auto;padding:54px 0 80px}.brand{font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:#aeb0b7;margin-bottom:30px}
-form{display:flex;gap:10px;padding:7px;border:1px solid #383a40;border-radius:18px;background:#202125d9;box-shadow:0 12px 45px #0005;backdrop-filter:blur(24px)}
-input{min-width:0;flex:1;background:transparent;border:0;outline:0;color:inherit;padding:10px 13px;font:inherit}button{border:1px solid #45474e;border-radius:12px;background:#303238;color:#f2f2f4;padding:9px 15px;font:inherit;cursor:pointer}
-nav{display:flex;gap:7px;flex-wrap:wrap;margin:18px 0 26px}nav button{background:transparent;color:#aeb0b7}nav button[aria-pressed=true]{background:#303238;color:#fff}
-#status{color:#999da6;margin:20px 2px}.result{padding:18px 2px;border-bottom:1px solid #292b30}.result a{color:#dfe2e8;text-decoration:none;font-size:18px}.result a:hover{text-decoration:underline}.url{font-size:12px;color:#8eaa98;overflow-wrap:anywhere;margin:4px 0}.result p{color:#b4b6bd;margin:7px 0 0}.empty{color:#aeb0b7;padding:24px 2px}
-@media(max-width:520px){main{padding-top:30px}form{gap:4px}button{padding-inline:10px}}
-</style></head>
-<body><main><div class="brand">Linden / Search</div>
-<form id="form"><input id="q" name="q" type="search" placeholder="Buscar en la web…" autocomplete="off" required><button>Buscar</button></form>
-<nav aria-label="Tipo de búsqueda"><button data-category="general" aria-pressed="true">Web</button><button data-category="images" aria-pressed="false">Imágenes</button><button data-category="news" aria-pressed="false">Noticias</button><button data-category="videos" aria-pressed="false">Vídeos</button></nav>
-<div id="status" role="status" aria-live="polite"></div><section id="results"></section></main>
+:root{color-scheme:dark;font:16px/1.5 "Segoe UI",system-ui,sans-serif;background:#101113;color:#e8e8e8}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#101113}
+main{width:min(1040px,calc(100% - 36px));margin:0 auto;padding:42px 0 72px}
+.brand{margin:0 0 24px;color:#d6c18d;font-size:14px;letter-spacing:.08em}
+form{display:flex;gap:8px;padding:7px;border:1px solid #3a3b3f;border-radius:14px;background:#1b1c1f}
+input{min-width:0;flex:1;padding:11px 13px;border:0;outline:0;background:transparent;color:inherit;font:inherit}
+button{padding:9px 14px;border:1px solid #45464a;border-radius:9px;background:#292a2e;color:#ededed;font:inherit;cursor:pointer}
+button:hover{background:#34353a}
+nav{display:flex;gap:22px;overflow-x:auto;margin:21px 0 25px;border-bottom:1px solid #303136}
+nav button{flex:none;padding:0 1px 11px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:#a5a6ac}
+nav button[aria-pressed=true]{border-bottom-color:#b99a58;color:#f0e5c8}
+#status{min-height:24px;margin:12px 0;color:#a5a6ac;font-size:13px}
+#results{max-width:850px}
+.result{padding:17px 0;border-bottom:1px solid #292a2e}
+.result a{color:#e3d2a8;text-decoration:none;font-size:18px}
+.result a:hover{text-decoration:underline}
+.url,.meta{margin-top:4px;color:#9b9da4;font-size:12px;overflow-wrap:anywhere}
+.result p{margin:8px 0 0;color:#c1c2c7}
+.product{display:grid;grid-template-columns:112px 1fr;gap:15px;align-items:start}
+.product img{width:112px;height:112px;object-fit:contain;border-radius:8px;background:#202125}
+.map-result{display:block;padding:14px 0;border-bottom:1px solid #292a2e;color:inherit;text-decoration:none}
+.map-result strong{display:block;color:#e3d2a8;font-size:16px;font-weight:500}
+.map-result p{margin:5px 0;color:#b6b7bd;font-size:13px}
+.map-result small{color:#9b9da4}
+.map-frame{width:100%;height:320px;margin:8px 0 18px;border:1px solid #393a3e;border-radius:10px;background:#1c1d20}
+.empty{padding:25px 0;color:#a5a6ac}
+@media(max-width:560px){main{padding-top:28px}.product{grid-template-columns:84px 1fr}.product img{width:84px;height:84px}nav{gap:17px}}
+</style>
+</head>
+<body><main>
+<div class="brand">Linden</div>
+<form id="form"><input id="q" name="q" type="search" placeholder="Buscar en la web" autocomplete="off" required><button type="submit">Buscar</button></form>
+<nav aria-label="Tipo de búsqueda">
+<button data-category="general" aria-pressed="true">Web</button>
+<button data-category="images" aria-pressed="false">Imágenes</button>
+<button data-category="videos" aria-pressed="false">Vídeos</button>
+<button data-category="news" aria-pressed="false">Noticias</button>
+<button data-category="shopping" aria-pressed="false">Compras</button>
+<button data-category="maps" aria-pressed="false">Mapas</button>
+</nav>
+<div id="status" role="status" aria-live="polite"></div>
+<section id="results" aria-label="Resultados"></section>
+</main>
 <script>
-const form=document.querySelector('#form'),input=document.querySelector('#q'),status=document.querySelector('#status'),results=document.querySelector('#results'),tabs=[...document.querySelectorAll('[data-category]')];
+const form=document.querySelector('#form');
+const input=document.querySelector('#q');
+const status=document.querySelector('#status');
+const results=document.querySelector('#results');
+const tabs=[...document.querySelectorAll('[data-category]')];
 let category='general',request=0;
-function safe(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function render(items){results.replaceChildren();if(!items.length){results.innerHTML='<div class="empty">No se encontraron resultados.</div>';return;}
-for(const item of items){const article=document.createElement('article');article.className='result';const title=document.createElement('a');title.href=item.url;title.target='_blank';title.rel='noopener noreferrer';title.textContent=item.title||'Resultado';const url=document.createElement('div');url.className='url';url.textContent=item.url;const summary=document.createElement('p');summary.textContent=item.content||'';article.append(title,url,summary);results.append(article);}}
-async function search(){const q=input.value.trim();if(!q)return;const id=++request;history.replaceState(null,'','?q='+encodeURIComponent(q)+'&category='+category);status.textContent='Buscando…';results.replaceChildren();try{const response=await fetch('/api/search?q='+encodeURIComponent(q)+'&category='+category);const data=await response.json();if(!response.ok)throw new Error(data.error||'No se pudo completar la búsqueda.');if(id!==request)return;status.textContent=(data.total??data.results?.length??0)+' resultados · '+(data.source||'Linden');render(data.results||[]);}catch(error){if(id===request)status.textContent=error.message;}}
-form.addEventListener('submit',event=>{event.preventDefault();search();});tabs.forEach(tab=>tab.addEventListener('click',()=>{category=tab.dataset.category;tabs.forEach(t=>t.setAttribute('aria-pressed',String(t===tab)));search();}));
-const params=new URLSearchParams(location.search);input.value=params.get('q')||'';category=params.get('category')||'general';tabs.forEach(t=>t.setAttribute('aria-pressed',String(t.dataset.category===category)));if(input.value)search();
+function node(tag,cls,text){const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el}
+function link(url,title){const a=node('a','',title||url);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a}
+function render(payload){
+ results.replaceChildren();
+ const items=Array.isArray(payload.results)?payload.results:[];
+ if(category==='maps'){
+  const valid=items.filter(x=>x.url);
+  if(!valid.length){results.append(node('p','empty','No se encontraron lugares.'));return}
+  if(valid[0].embed){const frame=node('iframe','map-frame');frame.src=valid[0].embed;frame.title='Mapa de resultados';frame.loading='lazy';frame.referrerPolicy='no-referrer';results.append(frame)}
+  for(const item of valid){const row=node('a','map-result');row.href=item.url;row.target='_blank';row.rel='noopener noreferrer';row.append(node('strong','',item.title),node('p','',item.address||''),node('small','',item.type||'OpenStreetMap'));results.append(row)}
+  return;
+ }
+ if(!items.length){results.append(node('p','empty','No se encontraron resultados.'));return}
+ for(const item of items){
+  const article=node('article','result');
+  if(category==='shopping'){
+   article.classList.add('product');
+   if(item.image){const image=node('img');image.src=item.image;image.alt='';image.loading='lazy';article.append(image)}
+   const detail=node('div');
+   detail.append(link(item.url,item.title||'Producto'));
+   detail.append(node('p','',new Intl.NumberFormat('es-MX',{style:'currency',currency:item.currency||'MXN'}).format(Number(item.price||0))));
+   detail.append(node('div','meta',[item.condition,item.seller,item.freeShipping?'Envío gratis':''].filter(Boolean).join(' · ')));
+   article.append(detail);
+  }else{
+   article.append(link(item.url,item.title||'Resultado'));
+   article.append(node('div','url',item.url));
+   if(item.content||item.description)article.append(node('p','',item.content||item.description));
+  }
+  results.append(article);
+ }
+}
+async function search(){
+ const q=input.value.trim();if(!q)return;
+ const id=++request;
+ history.replaceState(null,'','?q='+encodeURIComponent(q)+'&category='+category);
+ status.textContent='Buscando';results.replaceChildren();
+ const endpoint=category==='shopping'?'/api/shopping':category==='maps'?'/api/maps':'/api/search?category='+encodeURIComponent(category);
+ try{
+  const response=await fetch(endpoint+(endpoint.includes('?')?'&':'?')+'q='+encodeURIComponent(q));
+  const payload=await response.json();
+  if(!response.ok)throw new Error(payload.error||'No se pudo completar la búsqueda.');
+  if(id!==request)return;
+  status.textContent=(payload.total??payload.results?.length??0)+' resultados · '+(payload.source||'Linden');
+  render(payload);
+ }catch(error){if(id===request)status.textContent=error.message}
+}
+form.addEventListener('submit',event=>{event.preventDefault();search()});
+tabs.forEach(tab=>tab.addEventListener('click',()=>{category=tab.dataset.category;tabs.forEach(item=>item.setAttribute('aria-pressed',String(item===tab)));search()}));
+const params=new URLSearchParams(location.search);input.value=params.get('q')||'';
+const requested=params.get('category')||'general';
+if(tabs.some(tab=>tab.dataset.category===requested))category=requested;
+tabs.forEach(tab=>tab.setAttribute('aria-pressed',String(tab.dataset.category===category)));
+if(input.value)search();
 </script></body></html>
