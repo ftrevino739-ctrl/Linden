@@ -176,7 +176,9 @@ test("standalone search page exposes all six verticals and their gateway routes"
   }
   assert.match(page, /\/api\/shopping/);
   assert.match(page, /\/api\/maps/);
-  assert.match(page, /createElement/);\n  assert.match(page, /image-grid/);\n  assert.match(page, /item\.img_src\|\|item\.thumbnail/);
+  assert.match(page, /createElement/);
+  assert.match(page, /image-grid/);
+  assert.ok(page.includes('item.img_src||item.thumbnail'));
   assert.doesNotMatch(page, /innerHTML\s*=\s*['"`]/);
 });
 
