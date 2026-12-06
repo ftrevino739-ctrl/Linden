@@ -10,6 +10,7 @@ import re
 import shutil
 import struct
 import subprocess
+import sys
 import tempfile
 
 
@@ -43,19 +44,72 @@ def replace_brand_names(branding_directory: Path) -> None:
         re.MULTILINE,
     )
     entity_pattern = re.compile(
-        r'^(<!ENTITY\s+(?:brandShorterName|brandShortName|brandFullName)\s+")[^"]*(".*>)$',
+        r'^(<!ENTITY\s+(?:brandShorterName|brandShortName|brandFullName)\s+")([^"]*)(".*>)$',
         re.MULTILINE,
     )
 
     for properties_file in branding_directory.rglob("brand.properties"):
         original = properties_file.read_text(encoding="utf-8")
-        updated = property_pattern.sub(lambda match: match.group(1) + "=" + ADDON_NAME, original)
+        updated = property_pattern.sub(
+            lambda match: match.group(1) + "=" + ADDON_NAME,
+            original,
+        )
         properties_file.write_text(updated, encoding="utf-8")
 
     for entity_file in branding_directory.rglob("*.dtd"):
         original = entity_file.read_text(encoding="utf-8")
-        updated = entity_pattern.sub(lambda match: match.group(1) + ADDON_NAME + match.group(2), original)
+        updated = entity_pattern.sub(
+            lambda match: match.group(1) + ADDON_NAME + match.group(3),
+            original,
+        )
         entity_file.write_text(updated, encoding="utf-8")
+
+
+def update_branding_resources(branding_directory: Path) -> None:
+    preferences_path = branding_directory / "pref" / "firefox-branding.js"
+    if not preferences_path.is_file():
+        raise SystemExit(f"Firefox branding preferences were not found at {preferences_path}")
+
+    preferences = preferences_path.read_text(encoding="utf-8")
+    preferences, replaced_urls = re.subn(
+        r"https://nightly\.mozilla\.org",
+        "https://github.com/ftrevino739-ctrl/Linden/releases",
+        preferences,
+    )
+    if replaced_urls < 2:
+        raise SystemExit(
+            "The Mozilla branding preferences did not contain both expected Nightly update URLs."
+        )
+    preferences_path.write_text(preferences, encoding="utf-8")
+
+    about_stylesheet = branding_directory / "content" / "aboutDialog.css"
+    if not about_stylesheet.is_file():
+        raise SystemExit(f"Firefox About dialog stylesheet was not found at {about_stylesheet}")
+    stylesheet = about_stylesheet.read_text(encoding="utf-8")
+    stylesheet = stylesheet.replace("#130829", "#101113")
+    stylesheet = stylesheet.replace(
+        "hsla(235, 43%, 10%, 0.5)",
+        "rgba(255, 255, 255, 0.055)",
+    )
+    about_stylesheet.write_text(stylesheet, encoding="utf-8")
+
+    for manifest_name in (
+        "firefox.VisualElementsManifest.xml",
+        "private_browsing.VisualElementsManifest.xml",
+    ):
+        manifest_path = branding_directory / manifest_name
+        if not manifest_path.is_file():
+            raise SystemExit(f"Windows Visual Elements manifest was not found at {manifest_path}")
+        manifest = manifest_path.read_text(encoding="utf-8")
+        manifest, replaced_colors = re.subn(
+            r"BackgroundColor='[^']+'",
+            "BackgroundColor='#101113'",
+            manifest,
+        )
+        if replaced_colors != 1:
+            raise SystemExit(f"Could not update the background color in {manifest_name}")
+        manifest_path.write_text(manifest, encoding="utf-8")
+
 
 
 def write_wordmark(destination: Path) -> None:
@@ -102,7 +156,7 @@ def create_icns(output_path: Path, png_directory: Path) -> None:
     output_path.write_bytes(b"icns" + struct.pack(">I", len(payload) + 8) + payload)
 
 
-def generate_icons(branding_directory: Path, drop_svg: Path) -> None:
+def generate_icons(branding_directory: Path, drop_svg: Path) -> Path:
     with tempfile.TemporaryDirectory(prefix="linden-branding-") as temporary_directory:
         image_directory = Path(temporary_directory)
         master_image = image_directory / "linden-1024.png"
@@ -143,6 +197,7 @@ def generate_icons(branding_directory: Path, drop_svg: Path) -> None:
             shutil.copy2(image_directory / f"linden-{size}.png", icons_directory / name)
 
         for size, name in [
+            (512, "about.png"),
             (512, "about-logo.png"),
             (1024, "about-logo@2x.png"),
             (512, "about-logo-private.png"),
@@ -150,14 +205,97 @@ def generate_icons(branding_directory: Path, drop_svg: Path) -> None:
         ]:
             shutil.copy2(image_directory / f"linden-{size}.png", content_directory / name)
 
+        generated_ico = image_directory / "linden.ico"
         run_imagemagick([
             str(master_image),
             "-define", "icon:auto-resize=256,128,64,48,32,24,16",
             "-depth", "8",
-            str(icons_directory / "firefox.ico"),
+            str(generated_ico),
         ])
-        shutil.copy2(icons_directory / "firefox.ico", icons_directory / "firefox64.ico")
+        for icon_name in (
+            "firefox.ico",
+            "firefox64.ico",
+            "document.ico",
+            "newwindow.ico",
+            "newtab.ico",
+            "pbmode.ico",
+            "document_pdf.ico",
+        ):
+            shutil.copy2(generated_ico, icons_directory / icon_name)
+
         create_icns(icons_directory / "firefox.icns", image_directory)
+        shutil.copy2(icons_directory / "firefox.icns", icons_directory / "document.icns")
+        return image_directory
+
+
+def generate_macos_asset_catalog(branding_directory: Path, image_directory: Path) -> None:
+    xcrun = shutil.which("xcrun")
+    if xcrun is None:
+        raise SystemExit(
+            "xcrun was not found. Install the Xcode command-line tools to create Linden's macOS Assets.car."
+        )
+
+    with tempfile.TemporaryDirectory(prefix="linden-assets-") as temporary_directory:
+        temporary_path = Path(temporary_directory)
+        catalog_directory = temporary_path / "LindenAssets.xcassets"
+        icon_set_directory = catalog_directory / "AppIcon.appiconset"
+        output_directory = temporary_path / "compiled"
+        icon_set_directory.mkdir(parents=True)
+        output_directory.mkdir()
+
+        image_definitions = []
+        for size in [16, 32, 128, 256, 512]:
+            for scale in (1, 2):
+                pixel_size = size * scale
+                filename = f"linden-{size}-{scale}x.png"
+                shutil.copy2(
+                    image_directory / f"linden-{pixel_size}.png",
+                    icon_set_directory / filename,
+                )
+                image_definitions.append({
+                    "filename": filename,
+                    "idiom": "mac",
+                    "scale": f"{scale}x",
+                    "size": f"{size}x{size}",
+                })
+
+        (icon_set_directory / "Contents.json").write_text(
+            json.dumps(
+                {
+                    "images": image_definitions,
+                    "info": {"author": "xcode", "version": 1},
+                },
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+
+        partial_plist = temporary_path / "asset-info.plist"
+        try:
+            subprocess.run(
+                [
+                    xcrun,
+                    "actool",
+                    "--compile", str(output_directory),
+                    "--platform", "macosx",
+                    "--minimum-deployment-target", "10.15",
+                    "--app-icon", "AppIcon",
+                    "--output-partial-info-plist", str(partial_plist),
+                    str(catalog_directory),
+                ],
+                check=True,
+            )
+        except subprocess.CalledProcessError as error:
+            raise SystemExit(
+                f"Apple asset catalog compilation failed with exit code {error.returncode}."
+            ) from error
+
+        compiled_assets = output_directory / "Assets.car"
+        if not compiled_assets.is_file():
+            raise SystemExit("actool completed without producing Assets.car.")
+        shutil.copy2(compiled_assets, branding_directory / "Assets.car")
+
 
 
 def prepare_branding(source_directory: Path, skip_icon_rendering: bool) -> Path:
@@ -208,6 +346,7 @@ def prepare_branding(source_directory: Path, skip_icon_rendering: bool) -> Path:
     configure_path.write_text(configure_text, encoding="utf-8")
 
     replace_brand_names(target_branding)
+    update_branding_resources(target_branding)
     content_directory = target_branding / "content"
     shutil.copy2(drop_svg, content_directory / "about-logo.svg")
     write_wordmark(content_directory / "about-wordmark.svg")
@@ -228,7 +367,13 @@ def prepare_branding(source_directory: Path, skip_icon_rendering: bool) -> Path:
     )
 
     if not skip_icon_rendering:
-        generate_icons(target_branding, drop_svg)
+        image_directory = generate_icons(target_branding, drop_svg)
+        if sys.platform == "darwin":
+            generate_macos_asset_catalog(target_branding, image_directory)
+        else:
+            (target_branding / "Assets.car").unlink(missing_ok=True)
+    else:
+        (target_branding / "Assets.car").unlink(missing_ok=True)
 
     return target_branding
 
