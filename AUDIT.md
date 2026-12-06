@@ -69,13 +69,19 @@ The first cross-platform launcher packages now exist: Windows Inno Setup, macOS 
 
 The new-tab stylesheet has been consolidated into one responsive dark graphite theme with restrained brass accents. The search field now has a screen-reader label and a dark color-scheme declaration. Search-service errors no longer show Windows-only startup instructions. The sidebar note now matches its behavior: providers open in a new tab, and page context is copied only on request. Automated tests pass; visual review in Firefox on each desktop platform is still outstanding.
 
+### Resolved — external result and provider handling
+
+The Firefox start page and standalone Linden Search results page now validate external navigation and media URLs before assigning them to links or image sources. They reject non-HTTP(S) schemes and URLs containing credentials. Both map views only embed HTTPS `www.openstreetmap.org/export/embed.html` URLs; an arbitrary URL returned in a search payload cannot become an iframe source. Regression tests cover unsafe schemes, credential-bearing URLs and deceptive look-alike map hosts.
+
+RSS cards escape the feed label as well as the title and summary, and tolerate malformed publication dates without rendering `Invalid Date`. The provider sidebar reports clipboard failures but still opens the selected provider in a normal tab; page context is copied only after an explicit click. The sidebar status is announced through an accessible live region. These checks are automated source and rendering tests, not a substitute for opening the browser and testing actual interactions.
+
 ## Scope and language boundary
 
 Linden-owned desktop logic and backend services should move to Rust. Gecko itself is Mozilla's C++/JavaScript browser engine; Firefox WebExtensions also use JavaScript APIs. Those upstream/compatibility boundaries must not be misrepresented as Rust. No Electron, Chromium, CEF or WebView2 fallback is part of the intended design.
 
 ## CI follow-up
 
-Workflow triggers cover `main` and `firefox`. Project-check run `47702744047` passed Firefox/search regression tests, Rust tests and Clippy on Windows and Ubuntu. Firefox foundation run `47702744156` passed the start-page validation. The dedicated macOS branding run `47702761873` passed the full ImageMagick icon generation and Xcode `actool` compilation of Linden's `Assets.car` using a disposable Firefox-branding fixture. Desktop package run `47686611001` passed Windows installer/uninstaller checks, macOS universal bundle checks and Linux package checks; those artifacts still contain the Rust launcher, not the branded Gecko browser. A full Firefox source build and visual browser QA on physical Windows, macOS and Linux desktops remain outstanding. Clippy runs without `-D warnings`; style warnings do not block packaging.
+Workflow triggers cover `main` and `firefox`. Project-check run `47705132588` passed the Firefox/search regression suite, including RSS, clipboard-failure and unsafe URL/map-embed tests; Ubuntu Rust tests and Clippy also passed. The Windows Rust job was still running at the last check. Firefox foundation run `47705132598` passed start-page validation. Dedicated macOS branding run `47705132636` passed ImageMagick icon generation and Xcode `actool` compilation of Linden's `Assets.car` using a disposable Firefox-branding fixture. Desktop package run `47686611001` passed Windows installer/uninstaller checks, macOS universal bundle checks and Linux package checks; those artifacts still contain the Rust launcher, not the branded Gecko browser. A full Firefox source build and visual browser QA on physical Windows, macOS and Linux desktops remain outstanding. Clippy runs without `-D warnings`; style warnings do not block packaging.
 
 ## Release gate
 
