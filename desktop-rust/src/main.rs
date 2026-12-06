@@ -256,17 +256,17 @@ fn main() -> ExitCode {
         println!("Linden {}", env!("CARGO_PKG_VERSION"));
         return ExitCode::SUCCESS;
     }
+    if let Err(error) = storage::save(&settings_path, &settings) {
+        eprintln!("Configuración: {error}");
+        return ExitCode::FAILURE;
+    }
+
     if action == CliAction::PrintConfig {
         println!(
             "{}",
             serde_json::to_string_pretty(&settings).unwrap_or_default()
         );
         return ExitCode::SUCCESS;
-    }
-
-    if let Err(error) = storage::save(&settings_path, &settings) {
-        eprintln!("Configuración: {error}");
-        return ExitCode::FAILURE;
     }
 
     let CliAction::Open(target) = action else {
@@ -345,6 +345,14 @@ mod tests {
         assert_eq!(
             parse_arguments(&["--version".into()], &test_settings()),
             Ok(CliAction::Version)
+        );
+    }
+
+    #[test]
+    fn print_config_is_a_supported_command() {
+        assert_eq!(
+            parse_arguments(&["--print-config".into()], &test_settings()),
+            Ok(CliAction::PrintConfig)
         );
     }
 
