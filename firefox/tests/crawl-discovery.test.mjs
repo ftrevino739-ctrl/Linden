@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { discoverSitemaps } from '../search-engine/gateway/crawler.mjs';
 import {
   createCrawlState,
   enqueueCrawlUrl,
@@ -228,7 +229,8 @@ test('malformed sitemap queue records are discarded during recovery', () => {
 });
 
 
-test('large sitemap resumes from persisted queue and index files across restarts', async (context) => {
+
+test('large sitemap resumes from persisted queue and index files across crawler restarts', async (context) => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'linden-sitemap-fixture-'));
   context.after(() => fs.rm(directory, { recursive: true, force: true }));
 
@@ -243,6 +245,7 @@ test('large sitemap resumes from persisted queue and index files across restarts
   );
   locations.splice(2500, 0, '<url><loc>' + rootOrigin + '/page-0#duplicate</loc></url>');
   const sitemapXml = '<urlset>' + locations.join('') + '</urlset>';
+  const emptySitemapXml = '<urlset></urlset>';
 
   async function writeFixtureFile(filePath, fixtureContent) {
     const temporaryPath = filePath + '.tmp';
@@ -250,8 +253,7 @@ test('large sitemap resumes from persisted queue and index files across restarts
     await fs.rename(temporaryPath, filePath);
   }
 
-  async function saveFixture(index, state) {
-    await writeFixtureFile(indexPath, index);
+  async function persistQueue(state) {
     await writeFixtureFile(queuePath, {
       version: 1,
       updatedAt: state.updatedAt,
@@ -260,6 +262,11 @@ test('large sitemap resumes from persisted queue and index files across restarts
       sitemapQueue: state.sitemapQueue,
       sitemaps: state.sitemaps
     });
+  }
+
+  async function saveFixture(index, state) {
+    await writeFixtureFile(indexPath, index);
+    await persistQueue(state);
   }
 
   async function restoreFixture() {
@@ -272,38 +279,29 @@ test('large sitemap resumes from persisted queue and index files across restarts
     return { index, state };
   }
 
-  function discoverNextBatch(state) {
-    const task = takeNextSitemapUrl(state, rootOrigin);
-    assert.ok(task, 'A pending sitemap batch should be available');
-
-    const batch = parseSitemapBatch(sitemapXml, task.url, {
-      limit: 5000,
-      offset: task.offset
-    });
-    let consumed = 0;
-
-    for (const location of batch.locations) {
-      const target = new URL(location);
-      assert.equal(target.origin, rootOrigin);
-      enqueueCrawlUrl(state, {
-        url: target.href,
-        origin: rootOrigin,
-        depth: 0,
-        source: 'sitemap'
-      });
-      consumed++;
-    }
-
-    if (batch.exhausted) {
-      markSitemapChecked(state, task.url, 1000);
-    } else {
-      assert.equal(
-        enqueueSitemapUrl(state, { ...task, offset: task.offset + consumed }),
-        true
-      );
-    }
-
-    return { offset: task.offset, batch };
+  async function discoverFixtureSitemaps(state) {
+    await discoverSitemaps(
+      rootOrigin,
+      {
+        sitemaps: [sitemapUrl],
+        rules: [],
+        delay: 0
+      },
+      new Map(),
+      state,
+      new Map(),
+      {
+        fetchPage: async requestedUrl => ({
+          url: requestedUrl,
+          status: 200,
+          contentType: 'application/xml',
+          text: requestedUrl === sitemapUrl ? sitemapXml : emptySitemapXml
+        }),
+        loadRobotsPolicy: async () => ({ rules: [], delay: 0, sitemaps: [] }),
+        delayForHost: async () => {},
+        persistQueue
+      }
+    );
   }
 
   function indexQueuedPages(index, state, maximum) {
@@ -325,21 +323,21 @@ test('large sitemap resumes from persisted queue and index files across restarts
     rootOrigin,
     allowedOrigins: [rootOrigin]
   }), true);
-  await writeFixtureFile(queuePath, initialState);
+  await persistQueue(initialState);
 
   let fixture = await restoreFixture();
-  const firstBatch = discoverNextBatch(fixture.state);
-  assert.equal(firstBatch.offset, 0);
-  assert.equal(firstBatch.batch.locations.length, 5000);
-  assert.equal(firstBatch.batch.exhausted, false);
+  await discoverFixtureSitemaps(fixture.state);
+  assert.equal(fixture.state.sitemapQueue.length, 1);
+  assert.equal(fixture.state.sitemapQueue[0].offset, 5000);
+  assert.equal(fixture.state.queue.length, 5000);
   indexQueuedPages(fixture.index, fixture.state, 73);
   await saveFixture(fixture.index, fixture.state);
 
   fixture = await restoreFixture();
-  const secondBatch = discoverNextBatch(fixture.state);
-  assert.equal(secondBatch.offset, 5000);
-  assert.equal(secondBatch.batch.locations.length, 207);
-  assert.equal(secondBatch.batch.exhausted, true);
+  await discoverFixtureSitemaps(fixture.state);
+  assert.equal(fixture.state.sitemapQueue.length, 0);
+  assert.equal(fixture.state.queue.length, 5134);
+  assert.equal(Number.isFinite(fixture.state.sitemaps[sitemapUrl]), true);
   indexQueuedPages(fixture.index, fixture.state, 31);
   await saveFixture(fixture.index, fixture.state);
 
@@ -352,5 +350,4 @@ test('large sitemap resumes from persisted queue and index files across restarts
   assert.equal(fixture.state.queue.length, 0);
   assert.equal(fixture.state.sitemapQueue.length, 0);
   assert.equal(fixture.state.seen.filter(url => url.startsWith(rootOrigin + '/page-')).length, pageCount);
-  assert.equal(fixture.state.sitemaps[sitemapUrl], 1000);
 });
