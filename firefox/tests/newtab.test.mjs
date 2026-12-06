@@ -357,9 +357,13 @@ test("Gecko branding preparation copies Mozilla assets and applies Linden identi
   );
   const pythonCommand = process.platform === "win32" ? "py" : "python3";
   const scriptPath = path.join(buildDirectory, "prepare-branding.py");
-  const pythonArguments = process.platform === "win32"
-    ? ["-3", scriptPath, "--source", sourceDirectory, "--skip-icon-rendering"]
-    : [scriptPath, "--source", sourceDirectory, "--skip-icon-rendering"];
+  const pythonArguments = [
+    ...(process.platform === "win32" ? ["-3"] : []),
+    scriptPath,
+    "--source",
+    sourceDirectory,
+    ...(process.platform === "darwin" ? [] : ["--skip-icon-rendering"])
+  ];
 
   try {
     fs.mkdirSync(path.join(upstreamBranding, "content"), { recursive: true });
@@ -469,10 +473,43 @@ test("Gecko branding preparation copies Mozilla assets and applies Linden identi
         /BackgroundColor='#101113'/
       );
     }
-    assert.match(
-      fs.readFileSync(path.join(targetBranding, ".linden-branding.json"), "utf8"),
-      /"icon_rendering": "skipped"/
+    const brandingMarker = JSON.parse(
+      fs.readFileSync(path.join(targetBranding, ".linden-branding.json"), "utf8")
     );
+    assert.equal(
+      brandingMarker.icon_rendering,
+      process.platform === "darwin" ? "ImageMagick 7" : "skipped"
+    );
+
+    if (process.platform === "darwin") {
+      for (const iconPath of [
+        "default16.png",
+        "default32.png",
+        "default48.png",
+        "default64.png",
+        "default128.png",
+        "firefox.ico",
+        "firefox64.ico",
+        "document.ico",
+        "newwindow.ico",
+        "newtab.ico",
+        "pbmode.ico",
+        "document_pdf.ico",
+        "firefox.icns",
+        "document.icns",
+        "Assets.car",
+        "content/about.png",
+        "content/about-logo.png",
+        "content/about-logo@2x.png",
+        "content/about-logo-private.png",
+        "content/about-logo-private@2x.png"
+      ]) {
+        assert.ok(
+          fs.statSync(path.join(targetBranding, iconPath)).size > 0,
+          "Generated branding asset is empty: " + iconPath
+        );
+      }
+    }
   } finally {
     fs.rmSync(temporaryDirectory, { recursive: true, force: true });
   }
