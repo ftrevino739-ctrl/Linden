@@ -122,16 +122,17 @@ Upload that XPI through the [AMO Developer Hub](https://addons.mozilla.org/devel
 
 Stage the signed extension and Linden defaults into the unpacked Firefox build directory.
 
-Windows, from PowerShell:
+Windows, from PowerShell. Set the repository path first:
 
 ```powershell
+$LINDEN_REPO = "C:\path\to\Linden"
 powershell -NoProfile -ExecutionPolicy Bypass -File "$LINDEN_REPO\firefox\build\stage-distribution.ps1" -FirefoxInstallPath "C:\path\to\firefox" -SignedXpiPath "$LINDEN_REPO\firefox\build\artifacts\linden-start-signed.xpi"
 ```
 
 Linux:
 
 ```sh
-bash "$LINDEN_REPO/firefox/build/stage-distribution.sh" "$HOME/mozilla-source/firefox/obj-*/dist/firefox" "$LINDEN_REPO/firefox/build/artifacts/linden-start-signed.xpi"
+bash "$LINDEN_REPO/firefox/build/stage-distribution.sh" "$HOME/mozilla-source/firefox/obj-<target>/dist/firefox" "$LINDEN_REPO/firefox/build/artifacts/linden-start-signed.xpi"
 ```
 
 macOS, passing the built `.app` bundle:
@@ -140,7 +141,7 @@ macOS, passing the built `.app` bundle:
 bash "$LINDEN_REPO/firefox/build/stage-distribution.sh" "/path/to/Firefox.app" "$LINDEN_REPO/firefox/build/artifacts/linden-start-signed.xpi"
 ```
 
-Use the actual directory created by `./mach package` instead of the example path. Run the staging script only against Linden's own build output, not your normal installed Firefox. It copies `distribution.ini`, places the signed XPI in `distribution/extensions/linden-start@linden.browser.xpi`, and adds the optional stylesheet under `browser/defaults/profile/chrome/`. New profiles inherit that stylesheet; existing Firefox profiles are not changed.
+Set `LINDEN_REPO` to the cloned repository path in the current shell, and replace `obj-<target>` with the object directory created by your build. Use the actual unpacked directory created by `./mach package` instead of the example path. Run the staging script only against Linden's own build output, not your normal installed Firefox. It copies `distribution.ini`, places the signed XPI in `distribution/extensions/linden-start@linden.browser.xpi`, and adds the optional stylesheet under `browser/defaults/profile/chrome/`. New profiles inherit that stylesheet; existing Firefox profiles are not changed.
 
 The stager checks the add-on ID and that the three Mozilla signature metadata files are present. It does not perform cryptographic signature verification. Firefox performs the final signature checks when it installs the extension. The `userChrome.css` customization is not an officially supported Firefox interface and can need changes after a Firefox update.
 
