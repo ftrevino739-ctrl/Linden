@@ -20,6 +20,8 @@ case "$(uname -s)" in
     ;;
 esac
 
+python3 "${repository_root}/firefox/build/prepare-branding.py" --source "${source_directory}"
+
 config_source="${repository_root}/firefox/build/mozconfig.${platform}"
 cp -- "${config_source}" "${source_directory}/mozconfig"
 
