@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
-import { parseRedirectRules, resolveSafeRedirect } from './crawl-safety.mjs';
+import { isPrivateAddress, parseRedirectRules, resolveSafeRedirect } from './crawl-safety.mjs';
 import { createCrawlState, enqueueCrawlUrl, markCrawlVisited, normalizeCrawlUrl, parseSitemapLocations, takeNextCrawlItem } from './crawl-discovery.mjs';
 
 const INDEX_PATH = process.env.LINDEN_INDEX_PATH || '/data/index.json';
@@ -39,21 +39,6 @@ function attr(tag, name) {
   const safeName = name.replace(/[^a-z0-9:_-]/gi, '');
   const match = tag.match(new RegExp('\\b' + safeName + '\\s*=\\s*(?:"([^"]*)"|\\x27([^\\x27]*)\\x27|([^\\s>]+))', 'i'));
   return match ? (match[1] ?? match[2] ?? match[3] ?? '') : '';
-}
-
-function isPrivateAddress(address) {
-  if (isIP(address) === 4) {
-    const p = address.split('.').map(Number);
-    return p[0] === 0 || p[0] === 10 || p[0] === 127 ||
-      (p[0] === 169 && p[1] === 254) ||
-      (p[0] === 172 && p[1] >= 16 && p[1] <= 31) ||
-      (p[0] === 192 && p[1] === 168) ||
-      (p[0] === 100 && p[1] >= 64 && p[1] <= 127) ||
-      p[0] >= 224;
-  }
-  const v = address.toLowerCase();
-  return v === '::1' || v === '::' || v.startsWith('fc') || v.startsWith('fd') ||
-    /^fe[89ab]/.test(v) || v.startsWith('::ffff:127.') || v.startsWith('::ffff:10.');
 }
 
 async function assertPublicHttps(url) {
