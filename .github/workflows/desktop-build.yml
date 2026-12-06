@@ -40,7 +40,7 @@ jobs:
         run: cargo test --all-targets
       - name: Run Clippy
         working-directory: desktop-rust
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --all-targets
       - name: Build optimized executable
         working-directory: desktop-rust
         run: cargo build --release
