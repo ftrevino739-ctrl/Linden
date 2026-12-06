@@ -6,7 +6,7 @@ Unslop is included in `.agents/skills/unslop/`. It is a set of review rules for 
 
 1. Open the Linden repository in an agent or editor that can read `.agents/skills/`.
 2. Read `.agents/skills/unslop/SKILL.md`.
-3. Read every reference that matches the files being changed. Code uses `references/code.md`; names also use `references/naming.md`; UI styling uses `references/frontend.md`; interface text uses `references/writing.md` and `references/ui-copy.md`; documentation uses `references/writing.md` and `references/docs.md`.
+3. Read every reference that matches the files being changed. Code uses `references/code.md`; names also use `references/naming.md`; UI styling uses `references/frontend.md`; interface text uses `references/writing.md` and `references/ui-copy.md`; documentation uses `references/writing.md` and `references/docs.md`; messages use `references/writing.md` and `references/messages.md`.
 4. For new work, apply the Prevent rules before writing. For existing work, search the relevant ban lists and apply the Detect rules across the full files being reviewed.
 5. Review the diff and run the tests for the affected part of Linden. Unslop does not replace security review, accessibility checks, or functional tests.
 
