@@ -108,7 +108,7 @@ test("Linden first-party crawler is present and respects crawl boundaries", () =
   assert.ok(crawler.includes("robots.txt"));
   assert.match(crawler, /allowedByRobots/);
   assert.match(crawler, /resolvePublicAddress/);
-  assert.match(crawler, /lookup: createPinnedLookup\\(address\\)/);
+  assert.ok(crawler.includes('lookup: createPinnedLookup(address)'));
   assert.match(crawler, /MAX_PAGES/);
   assert.match(crawler, /noindex/);
   assert.match(crawler, /INDEX_PATH/);
