@@ -107,7 +107,8 @@ test("Linden first-party crawler is present and respects crawl boundaries", () =
   const crawler = fs.readFileSync(path.join(root, "firefox", "search-engine", "gateway", "crawler.mjs"), "utf8");
   assert.ok(crawler.includes("robots.txt"));
   assert.match(crawler, /allowedByRobots/);
-  assert.match(crawler, /assertPublicHttps/);
+  assert.match(crawler, /resolvePublicAddress/);
+  assert.match(crawler, /lookup: createPinnedLookup\\(address\\)/);
   assert.match(crawler, /MAX_PAGES/);
   assert.match(crawler, /noindex/);
   assert.match(crawler, /INDEX_PATH/);
@@ -165,4 +166,37 @@ test("Linden Start has neutral dark glass surfaces without gold or neon styling"
   assert.match(css, /rgba\(255,255,255,\.055\)/);
   assert.match(css, /#151617/);
   assert.doesNotMatch(css, /#[0-9a-f]*(?:ff00ff|00ffff|39ff14)/i);
+});
+
+
+test("standalone search page exposes all six verticals and their gateway routes", () => {
+  const page = fs.readFileSync(path.join(root, "firefox", "search-engine", "gateway", "search.html"), "utf8");
+  for (const category of ["general", "images", "videos", "news", "shopping", "maps"]) {
+    assert.ok(page.includes('data-category="' + category + '"'), "Missing category " + category);
+  }
+  assert.match(page, /\/api\/shopping/);
+  assert.match(page, /\/api\/maps/);
+  assert.match(page, /createElement/);
+  assert.doesNotMatch(page, /innerHTML\s*=\s*['"`]/);
+});
+
+test("Unslop rules are installed for code, docs, naming and interface design", () => {
+  const skillRoot = path.join(root, ".agents", "skills", "unslop");
+  for (const file of ["SKILL.md", "references/code.md", "references/docs.md", "references/frontend.md", "references/naming.md", "references/ui-copy.md", "references/writing.md", "UPSTREAM-LICENSE"]) {
+    assert.ok(fs.existsSync(path.join(skillRoot, file)), "Missing Unslop file: " + file);
+  }
+});
+
+test("Linden Start uses its dark graphite palette with restrained brass accents", () => {
+  assert.match(css, /Linden dark palette/);
+  assert.match(css, /#101113/);
+  assert.match(css, /#b69a61/);
+  assert.doesNotMatch(css, /#8b5cf6|#00ffff|#ff00ff/i);
+});
+
+test("sidebar copies page context only after an explicit user action", () => {
+  const sidebar = fs.readFileSync(path.join(base, "sidebar.js"), "utf8");
+  assert.match(sidebar, /navigator\.clipboard\.writeText/);
+  assert.match(sidebar, /browser\.tabs\.create/);
+  assert.match(sidebar, /addEventListener\("click"/);
 });
