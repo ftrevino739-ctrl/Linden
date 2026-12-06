@@ -18,6 +18,7 @@ test("Firefox WebExtension manifest is valid and overrides new tabs", () => {
   assert.equal(manifest.manifest_version, 2);
   assert.equal(manifest.version, "0.3.0");
   assert.equal(manifest.chrome_url_overrides.newtab, "index.html");
+  assert.equal(manifest.chrome_settings_overrides.homepage, "index.html");
   assert.ok(manifest.permissions.includes("https://feeds.bbci.co.uk/*"));
   assert.ok(manifest.permissions.includes("http://127.0.0.1:8787/*"));
   assert.ok(manifest.permissions.includes("history"));
