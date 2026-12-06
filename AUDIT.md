@@ -24,7 +24,7 @@ This document distinguishes implemented behavior from intended architecture. A p
 
 **Next:** produce a reproducible branded Firefox build with Linden chrome, then move Rust-owned services and system integration behind a narrow interface. A separate Rust-native window embedding Gecko remains blocked unless Linden takes on a substantial C++/XPCOM integration layer or Mozilla ships a supported desktop embedder API.
 
-### High — crawler must remain paused pending network-safety hardening
+### High — crawler remains paused pending a controlled fixture test
 
 The prior user-observed sitemap crawl expanded the pending queue from roughly 10,183 to 20,290 entries. Keep the crawler disabled while the new queue logic is checked against a controlled fixture.
 
@@ -72,7 +72,7 @@ Linden-owned desktop logic and backend services should move to Rust. Gecko itsel
 
 ## CI follow-up
 
-Workflow triggers cover `main` and `firefox`. Firefox foundation run `47688276042` passed the start-page validation. In project-check run `47688276067`, Firefox/search regressions and Linux Rust tests passed; the Windows Rust job was still running at the last check. The previous full project-check run `47688178651` passed on Windows, Linux and Firefox/search. Package run `47686611001` passed Windows installer/uninstaller checks, macOS universal bundle checks and Linux package checks. Manual visual testing on physical Windows, macOS and Linux desktops remains outstanding. Clippy runs without `-D warnings`; style warnings do not block packaging.
+Workflow triggers cover `main` and `firefox`. Firefox foundation run `47688276042` passed the start-page validation. Project-check run `47688276067` passed Firefox/search regression tests, Rust tests and Clippy on both Windows and Linux. Package run `47686611001` passed Windows installer/uninstaller checks, macOS universal bundle checks and Linux package checks. Manual visual testing on physical Windows, macOS and Linux desktops remains outstanding. Clippy runs without `-D warnings`; style warnings do not block packaging.
 
 ## Release gate
 
