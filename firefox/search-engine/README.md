@@ -35,9 +35,11 @@ The crawler is `gateway/crawler.mjs`. It currently:
 - Skips pages marked `noindex`.
 - Saves its index into a persistent Docker volume, so it survives container rebuilds.
 
-### Known queue issue — do not launch another crawl yet
+### Sitemap queue expansion — crawler remains paused
 
-The last user-observed run increased the pending queue from roughly 10,183 to 20,290 URLs after sitemap discovery. That indicates sitemap discovery is still re-enqueuing too much work across runs. Queue persistence exists, but incremental sitemap-progress tracking and bounded deduplication have not been verified sufficiently. **Do not run `node crawler.mjs` again until this issue is fixed and regression-tested.** Existing index and Docker volume data should be preserved.
+The last user-observed run increased the pending queue from roughly 10,183 to 20,290 URLs after sitemap discovery. The crawler now keeps a separate sitemap queue capped at 5,000 files, records successfully checked sitemap URLs for 24 hours, and stores a location offset when a sitemap needs more than one batch of 5,000 URLs. The page queue remains capped at 50,000 entries. Regression tests cover batch continuation, persisted offsets, deduplication, origin checks and malformed queue recovery.
+
+Those tests exercise the parsing and queue modules; they do not replay the previous queue-growth case against a copy of the existing index or prove behavior on every large live sitemap. **Do not run `node crawler.mjs` against the existing `linden-index` volume yet.** First run a fixture containing more than 5,000 locations across multiple restarts with temporary index and queue files. Keep the existing index and Docker volume intact.
 
 The first seed set covers selected Mozilla and MDN pages. Edit `gateway/seeds.txt` only after reviewing the target site's robots policy and crawl load. Robots.txt is a crawler instruction, not a grant of copyright or reuse rights; indexed results link to the original publisher.
 
@@ -67,7 +69,7 @@ Invoke-RestMethod http://127.0.0.1:8787/api/index/stats
 
 ### Build Linden's own index
 
-**Temporarily paused** while the persistent sitemap queue issue above is fixed. Do not run the crawler command yet.
+**Temporarily paused** until the large-sitemap fixture test described above passes. Do not run the crawler against the existing index.
 
 ## Automated regression tests
 
@@ -108,7 +110,7 @@ Stop the local service with `docker compose down` from `firefox/search-engine`. 
 
 ## Roadmap for a genuinely independent search engine
 
-1. Fix incremental sitemap discovery and queue bounds; add compressed sitemap support and crawl freshness policies.
+1. Validate the persisted sitemap batches with a fixture over 5,000 locations, then add compressed sitemap support and crawl freshness policies.
 2. Expand the index format with language, structured data, canonicalization, stronger duplicate detection and freshness.
 3. Calibrate ranking with link authority, freshness, language detection and quality signals.
 4. Add separate first-party product and media indexes, including permission-aware image indexing.
