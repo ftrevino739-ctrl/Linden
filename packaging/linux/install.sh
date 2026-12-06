@@ -6,6 +6,6 @@ app_dir="${HOME}/.local/share/applications"
 icon_dir="${HOME}/.local/share/icons/hicolor/scalable/apps"
 install -d "$bin_dir" "$app_dir" "$icon_dir"
 install -m 0755 "$source_dir/linden" "$bin_dir/linden"
-install -m 0644 "$source_dir/linden.desktop" "$app_dir/linden.desktop"
+sed "s|^Exec=.*|Exec=$bin_dir/linden %U|" "$source_dir/linden.desktop" > "$app_dir/linden.desktop"
 install -m 0644 "$source_dir/linden.svg" "$icon_dir/linden.svg"
 printf '%s\n' 'Linden launcher installed in ~/.local. Mozilla Firefox must be installed separately until Linden ships its own Gecko build.'
