@@ -1,18 +1,18 @@
 # Linden — technical audit
 
 Audit date: 2026-12-06  
-Audited revision: `953ea2c8853a02b46d80effc4be177d56404992a` plus the CI trigger fixes immediately following it.
+Audited revision: `31b1d6f4c70f2e46c76aa80750bf52bca6ae5268`.
 
 This document distinguishes implemented behavior from intended architecture. A passing unit test is not evidence that a feature has passed interactive browser QA.
 
 ## Verified in the repository
 
 - The default branch now contains the Rust-first Gecko foundation, Firefox compatibility layer, search gateway, build preparation files and regression tests.
-- Revision `3b71580daebad5f3a823c485d2db89e4c8fcfe8a` passed all three CI jobs (Windows Rust, Linux Rust, Firefox/search). On revision `00894aec67fb45d610f3e92113a63efee2f68e83`, Firefox/search and Linux Rust passed; Windows Rust was still running. Later gateway host-binding corrections are awaiting CI.
+- Latest audited revision `31b1d6f4c70f2e46c76aa80750bf52bca6ae5268` passed all three project jobs: Windows Rust, Linux Rust and Firefox/search. The separate Firefox foundation workflow also passed.
 - The Firefox foundation workflow validates JavaScript syntax and runs the repository's Node tests.
 - The Rust executable creates a separate Linden data directory/profile and launches an installed Firefox binary.
 - The search gateway has a results page at `/search` and JSON endpoints for web, images, news, videos, shopping and maps.
-- Crawler discovery has URL normalization, same-origin queue rules, queue/seen bounds, redirect allow-list checks and DNS/IP screening.
+- Crawler discovery has URL normalization, same-origin queue rules, queue/seen bounds, redirect allow-list checks and conservative IPv4/IPv6 address classification tests. DNS/IP screening is still incomplete until the validated DNS address is pinned to the actual outbound connection.
 
 ## Findings — ordered by priority
 
@@ -71,7 +71,7 @@ Linden-owned desktop logic and backend services should move to Rust. Gecko itsel
 
 ## CI follow-up
 
-Workflow triggers cover `main` and `firefox`. The persistence-hardening commit `3b71580daebad5f3a823c485d2db89e4c8fcfe8a` passed all three jobs. The gateway hardening regression suite passed on `00894aec67fb45d610f3e92113a63efee2f68e83`; the subsequent container-bind adjustment has its own regression assertions and is awaiting CI. Earlier intermediate commits failed due to a malformed Cargo dependency line and an outdated CORS assertion; both were corrected and the later checks passed.
+Workflow triggers cover `main` and `firefox`. Latest revision `31b1d6f4c70f2e46c76aa80750bf52bca6ae5268` passed Windows Rust, Linux Rust, Firefox/search and the separate Firefox foundation workflow. Earlier intermediate commits failed due to an outdated host-binding assertion; the assertion now checks the exact default bind string and the latest run is green.
 
 ## Release gate
 
