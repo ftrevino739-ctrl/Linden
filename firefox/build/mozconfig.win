@@ -1,5 +1,5 @@
 # Linden Firefox build configuration for Windows.
-# Mozilla's default project is Firefox; this makes that choice explicit.
-# This produces an unbranded Mozilla browser build for Linden integration.
+# Mozilla's default project is Firefox; Linden supplies a separate branding directory.
 ac_add_options --enable-project=browser
 ac_add_options --enable-release
+ac_add_options --with-branding=browser/branding/linden
