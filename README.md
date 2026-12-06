@@ -39,7 +39,7 @@ Install Rust stable, then from the repository root:
 cd desktop-rust
 cargo test
 cargo build --release
-`  ```
+```
 
 Windows executable: `desktop-rust/target/release/linden.exe`.
 
@@ -47,7 +47,7 @@ Optional Firefox path override:
 
 ```powershell
 $env:LINDEN_FIREFOX_BIN = "C:\Program Files\Mozilla Firefox\firefox.exe"
-`  ```
+```
 
 Run Linden, open a URL, or search:
 
@@ -56,7 +56,7 @@ Run Linden, open a URL, or search:
 .\target\release\linden.exe https://example.com
 .\target\release\linden.exe --search "privacy browser"
 .\target\release\linden.exe --print-config
-`  ```
+```
 
 The Rust CI checks Windows and Linux builds, unit tests and Clippy.
 
