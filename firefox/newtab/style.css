@@ -8,10 +8,8 @@
   --gold: #b69a61;
   --gold-soft: #dcc99e;
   --text: #e8e9eb;
-  --muted: #a4a6ad;
   --line: rgba(255, 255, 255, .1);
   --surface: #191b1f;
-  --surface-raised: #202227;
 }
 
 * {
@@ -44,6 +42,19 @@ button {
 
 [hidden] {
   display: none !important;
+}
+
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  margin: -1px;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
 }
 
 .page {
@@ -441,7 +452,6 @@ h1 {
   background: rgba(27, 29, 33, .97);
   color: #e8e9eb;
   box-shadow: 0 22px 64px rgba(0, 0, 0, .45);
-  backdrop-filter: blur(24px);
 }
 
 .linden-dialog::backdrop {
