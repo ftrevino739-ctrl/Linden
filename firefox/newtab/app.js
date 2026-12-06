@@ -116,9 +116,9 @@ async function loadResults() {
     resultsGrid.innerHTML =
       '<div class="result-message error-message"><h2>No se pudo completar la búsqueda</h2>' +
       '<p>' + escapeHTML(reason) + '</p>' +
-      '<p>Inicia el servicio local de Linden Search con Docker Desktop:</p>' +
-      '<code>firefox/search-engine/start.ps1</code>' +
-      '<p>Después vuelve a intentar. Linden no redirige la consulta a Google.</p></div>';
+      '<p>Inicia el servicio local de Linden Search en este dispositivo. Las instrucciones de desarrollo están en:</p>' +
+      '<code>firefox/search-engine/README.md</code>' +
+      '<p>Linden no envía la consulta a Google ni a Bing.</p></div>';
   }
 }
 
