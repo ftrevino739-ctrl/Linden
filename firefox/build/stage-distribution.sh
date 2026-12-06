@@ -76,4 +76,4 @@ install -m 0644 "$repository_root/firefox/theme/userChrome.css" \
 
 printf 'Staged Linden defaults in %s\n' "$resource_directory"
 printf 'Firefox installs the signed extension on first profile startup.\n'
-printf 'This script does not modify existing user profiles.\n'
+printf 'Staging writes only to the application directory. Use a dedicated Linden profile for first startup.\n'
