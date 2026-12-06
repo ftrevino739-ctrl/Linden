@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Linden
+Comment=Open the Linden browser profile
+Exec=linden %U
+Icon=linden
+Terminal=false
+Categories=Network;WebBrowser;
+MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;
