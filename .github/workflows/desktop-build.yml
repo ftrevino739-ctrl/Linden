@@ -1,0 +1,75 @@
+name: Linden desktop builds
+
+on:
+  push:
+    branches: [main, firefox]
+    paths:
+      - "desktop-rust/**"
+      - ".github/workflows/desktop-build.yml"
+  pull_request:
+    paths:
+      - "desktop-rust/**"
+      - ".github/workflows/desktop-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            archive: linden-windows-x64.zip
+          - os: macos-latest
+            archive: linden-macos.tar.gz
+          - os: ubuntu-latest
+            archive: linden-linux-x64.tar.gz
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: Run Rust tests
+        working-directory: desktop-rust
+        run: cargo test --all-targets
+      - name: Run Clippy
+        working-directory: desktop-rust
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Build optimized executable
+        working-directory: desktop-rust
+        run: cargo build --release
+      - name: Package Windows executable
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path package | Out-Null
+          Copy-Item target/release/linden.exe package/
+          Copy-Item README.md package/README.txt
+          Compress-Archive -Path package/* -DestinationPath ${{ matrix.archive }}
+      - name: Package macOS executable
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p package
+          cp target/release/linden package/
+          cp README.md package/README.txt
+          tar -czf "${{ matrix.archive }}" -C package .
+      - name: Package Linux executable
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p package
+          cp target/release/linden package/
+          cp README.md package/README.txt
+          tar -czf "${{ matrix.archive }}" -C package .
+      - name: Upload platform build
+        uses: actions/upload-artifact@v4
+        with:
+          name: linden-${{ matrix.os }}
+          path: desktop-rust/${{ matrix.archive }}
+          if-no-files-found: error
+          retention-days: 14
