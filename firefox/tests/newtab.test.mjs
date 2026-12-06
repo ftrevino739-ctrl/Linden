@@ -94,7 +94,10 @@ test("Linden Search gateway is bound to loopback on the host", () => {
 
 test("Search gateway does not expose the local API to arbitrary websites", () => {
   const gateway = fs.readFileSync(path.join(root, "firefox", "search-engine", "gateway", "server.mjs"), "utf8");
-  assert.match(gateway, /LINDEN_EXTENSION_ORIGIN && origin === LINDEN_EXTENSION_ORIGIN/);\n  assert.match(gateway, /const HOST = '127\.0\.0\.1'/);\n  assert.match(gateway, /server\.listen\(PORT, HOST/);\n  assert.doesNotMatch(gateway, /origin\.startsWith\('moz-extension:\/\/'\)/);
+  assert.match(gateway, /LINDEN_EXTENSION_ORIGIN && origin === LINDEN_EXTENSION_ORIGIN/);
+  assert.match(gateway, /const HOST = '127\.0\.0\.1'/);
+  assert.match(gateway, /server\.listen\(PORT, HOST/);
+  assert.doesNotMatch(gateway, /origin\.startsWith\('moz-extension:\/\/'\)/);
   assert.doesNotMatch(gateway, /Access-Control-Allow-Origin': '\*'/);
 });
 
