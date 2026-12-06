@@ -71,7 +71,7 @@ The intended account system is Linden-owned (email and Google on desktop; Apple 
 
 Today the search gateway uses Docker Desktop locally. This is a development arrangement only. A public release should use Linden-operated server infrastructure with abuse prevention, rate limits, privacy controls, monitoring and a maintained index, so end users do not install Docker. The search gateway migration from Node.js to Rust and the server deployment are still pending.
 
-The crawler remains paused. DNS results are now pinned to the HTTPS socket after public-address validation, but sitemap queue growth still needs a separate fix and regression tests. Do not start a crawl or delete the `linden-index` Docker volume.
+The crawler remains paused. Sitemap work now uses a persistent queue capped at 5,000 files, a 24-hour checked-sitemap ledger and saved offsets for batches of up to 5,000 URLs. Automated tests cover batch continuation and queue recovery, but the previous queue-growth case has not yet been replayed against a temporary copy of the index. Do not start a crawl or delete the `linden-index` Docker volume.
 
 Linden is an independent project and is not an official Mozilla product.
 
