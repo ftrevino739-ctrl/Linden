@@ -2,7 +2,7 @@
 
 Linden uses Mozilla Firefox as its browser application and Gecko as its page engine. The files in this directory prepare a Mozilla source checkout; they do not contain a forked Gecko engine or a compiled Linden browser.
 
-Use Mozilla's official bootstrap process to obtain the source and host-specific dependencies. The scripts here then copy Linden's small release configuration into that checkout.
+Use Mozilla's official bootstrap process to obtain the source and host-specific dependencies. The source-preparation scripts then create `browser/branding/linden` from Mozilla's unbranded branding directory, apply the Linden display name and bundle identifier, generate platform icons from the gold-drop SVG, and copy the Linden `mozconfig`.
 
 ## Build requirements
 
@@ -14,7 +14,7 @@ Mozilla currently documents these minimum host requirements:
 | 64-bit Linux | 30 GB | 8 GB recommended |
 | Recent macOS | 30 GB | 8 GB recommended |
 
-A full source build downloads and compiles a large codebase. The first build can take hours. Keep the source checkout and build output on a local disk with enough free space.
+A full source build downloads and compiles a large codebase. The first build can take hours. Keep the source checkout and build output on a local disk with enough free space. Install ImageMagick 7 and ensure its `magick` command is on `PATH`; the branding step uses it to generate PNG and ICO assets, and Python writes the multi-size ICNS container.
 
 Official guides:
 - [Windows build guide](https://firefox-source-docs.mozilla.org/setup/windows_build.html)
@@ -25,16 +25,17 @@ Official guides:
 ## Windows
 
 1. Install MozillaBuild using the [Mozilla Windows guide](https://firefox-source-docs.mozilla.org/setup/windows_build.html).
-2. Start the MozillaBuild shell with `C:\mozilla-build\start-shell.bat`.
-3. In the MozillaBuild shell, run the following command, replacing the repository path:
+2. Install [ImageMagick 7 for Windows](https://imagemagick.org/script/download.php#windows) and ensure `magick.exe` is on `PATH`.
+3. Start the MozillaBuild shell with `C:\mozilla-build\start-shell.bat`.
+4. In the MozillaBuild shell, run the following command, replacing the repository path:
 
    ```sh
    powershell -NoProfile -ExecutionPolicy Bypass -File "C:/path/to/Linden/firefox/build/prepare-source.ps1"
    ```
 
    The script opens PowerShell, downloads Mozilla's current `bootstrap.py`, and starts the interactive bootstrap. When it asks for the source destination, use the path printed by the script, normally `C:\Users\<user>\mozilla-source\firefox`. It then copies `mozconfig.win` into that checkout.
-4. When bootstrap asks for a build type, choose Artifact Mode while working on Linden's extension, browser chrome and defaults. Choose a full source build only when you need to change Gecko or Firefox's native C++ code.
-5. Return to the MozillaBuild shell and build:
+5. When bootstrap asks for a build type, choose Artifact Mode while working on Linden's extension, browser chrome and defaults. Choose a full source build only when you need to change Gecko or Firefox's native C++ code.
+6. Return to the MozillaBuild shell and build:
 
    ```sh
    cd ~/mozilla-source/firefox
@@ -50,7 +51,7 @@ The bootstrap may ask Windows to add Mozilla's build directories to Microsoft De
 On Fedora, install the base tools:
 
 ```sh
-sudo dnf install python3 git curl
+sudo dnf install python3 git curl ImageMagick
 mkdir -p "$HOME/mozilla-source"
 cd "$HOME/mozilla-source"
 curl -LO https://raw.githubusercontent.com/mozilla-firefox/firefox/refs/heads/main/python/mozboot/bin/bootstrap.py
@@ -72,10 +73,11 @@ Replace `$HOME/Linden` with the location where you cloned this repository. Mozil
 
 ## macOS
 
-Install Homebrew and the Xcode command-line tools, then install Python 3.13 with uv as shown in Mozilla's [macOS guide](https://firefox-source-docs.mozilla.org/setup/macos_build.html):
+Install Homebrew, ImageMagick 7 and the Xcode command-line tools, then install Python 3.13 with uv as shown in Mozilla's [macOS guide](https://firefox-source-docs.mozilla.org/setup/macos_build.html):
 
 ```sh
 xcode-select --install
+brew install imagemagick
 curl -LsSf https://astral.sh/uv/install.sh | sh
 uv python install 3.13 --default
 # Open a new terminal so ~/.local/bin is added to PATH.
@@ -102,9 +104,10 @@ Replace `$HOME/Linden` with the repository location. Mozilla's release build con
 
 ## Build configuration
 
-The platform mozconfig files use two explicit options:
+The platform mozconfig files use three explicit options:
 - `--enable-project=browser` selects Firefox Desktop.
 - `--enable-release` selects Mozilla's release build settings.
+- `--with-branding=browser/branding/linden` selects the generated Linden brand assets.
 
 The configuration is intentionally short. Mozilla recommends using the default build options unless a build needs something specific. For a machine with 8 GB RAM, start with Artifact Mode. If a full local build is necessary, add `mk_add_options MOZ_PARALLEL_BUILD=2` to the local `mozconfig` to limit concurrent compilation. This trades build time for lower memory use. Mozilla notes that its build system normally guesses the number of parallel jobs automatically, so set this only if memory pressure makes the default unusable.
 
@@ -151,7 +154,7 @@ A successful `./mach build` produces a Mozilla Firefox build with the Linden bui
 
 - installing the Linden Start extension under Firefox's distribution extensions directory;
 - applying `distribution.ini` and Linden's browser-chrome stylesheet to the exact source revision;
-- adding Linden's application icon, product identity and first-run defaults;
+- verifying the generated app icons, wordmark, display name and macOS bundle identity in real desktop builds;
 - verifying upgrades, profile isolation and clean uninstall;
 - producing signed platform packages and completing interactive browser QA.
 
