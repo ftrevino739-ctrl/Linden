@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import https from 'node:https';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
@@ -297,7 +298,19 @@ async function saveQueueState(state) {
   await fs.rename(temp, QUEUE_PATH);
 }
 
-async function discoverSitemaps(origin, policy, redirectRules, queueState, scopes) {
+export async function discoverSitemaps(
+  origin,
+  policy,
+  redirectRules,
+  queueState,
+  scopes,
+  {
+    fetchPage = fetchLimited,
+    loadRobotsPolicy = getRobots,
+    delayForHost = waitForHost,
+    persistQueue = saveQueueState
+  } = {}
+) {
   const candidates = [
     ...policy.sitemaps,
     new URL('/sitemap.xml', origin).href,
@@ -340,20 +353,20 @@ async function discoverSitemaps(origin, policy, redirectRules, queueState, scope
 
     filesAttempted++;
     const parsed = new URL(sitemapUrl);
-    const sitemapPolicy = await getRobots(parsed.origin, redirectRules);
+    const sitemapPolicy = await loadRobotsPolicy(parsed.origin, redirectRules);
     if (!allowedByRobots(parsed, sitemapPolicy)) {
       markSitemapChecked(queueState, sitemapUrl);
       continue;
     }
 
     try {
-      await waitForHost(parsed.hostname, sitemapPolicy.delay);
-      const response = await fetchLimited(sitemapUrl, {
+      await delayForHost(parsed.hostname, sitemapPolicy.delay);
+      const response = await fetchPage(sitemapUrl, {
         maxBytes: 5_000_000,
         timeout: 12000,
         redirectRules,
         onRedirect: async (target) => {
-          const targetPolicy = await getRobots(target.origin, redirectRules);
+          const targetPolicy = await loadRobotsPolicy(target.origin, redirectRules);
           if (!allowedByRobots(target, targetPolicy)) {
             throw new Error('El sitemap de destino está bloqueado por robots.txt.');
           }
@@ -369,7 +382,7 @@ async function discoverSitemaps(origin, policy, redirectRules, queueState, scope
       const finalOrigin = new URL(response.url).origin;
       const nextAllowedOrigins = [...new Set([...task.allowedOrigins, finalOrigin])];
       scopes.set(new URL(response.url).hostname.toLowerCase(), finalOrigin);
-      const finalPolicy = await getRobots(finalOrigin, redirectRules);
+      const finalPolicy = await loadRobotsPolicy(finalOrigin, redirectRules);
       const batch = parseSitemapBatch(response.text, response.url, {
         limit: 5000,
         offset: task.offset
@@ -436,7 +449,7 @@ async function discoverSitemaps(origin, policy, redirectRules, queueState, scope
     }
   }
 
-  await saveQueueState(queueState);
+  await persistQueue(queueState);
 
   console.log('Sitemap discovery:', JSON.stringify({
     origin,
@@ -605,7 +618,9 @@ async function crawl() {
   }, null, 2));
 }
 
-crawl().catch(error => {
-  console.error('Linden crawler falló:', error);
-  process.exitCode = 1;
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  crawl().catch(error => {
+    console.error('Linden crawler falló:', error);
+    process.exitCode = 1;
+  });
+}
