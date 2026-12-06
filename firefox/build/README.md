@@ -33,7 +33,7 @@ Official guides:
    powershell -NoProfile -ExecutionPolicy Bypass -File "C:/path/to/Linden/firefox/build/prepare-source.ps1"
    ```
 
-   The script opens PowerShell, downloads Mozilla's current `bootstrap.py`, and starts the interactive bootstrap. When it asks for the source destination, use the path printed by the script, normally `C:\Users\<user>\mozilla-source\firefox`. It then copies `mozconfig.win` into that checkout.
+   The script opens PowerShell, downloads Mozilla's current `bootstrap.py`, and starts the interactive bootstrap. When it asks for the source destination, use the path printed by the script, normally `C:\Users\<user>\mozilla-source\firefox`. After the checkout is created, it builds `browser/branding/linden` from Mozilla's unbranded assets, renders Linden's drop into the app icons, and copies `mozconfig.win` into the source tree.
 5. When bootstrap asks for a build type, choose Artifact Mode while working on Linden's extension, browser chrome and defaults. Choose a full source build only when you need to change Gecko or Firefox's native C++ code.
 6. Return to the MozillaBuild shell and build:
 
