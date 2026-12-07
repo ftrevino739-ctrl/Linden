@@ -3,6 +3,8 @@ name: Linden Mobile
 on:
   push:
     branches: [main]
+    tags:
+      - "mobile-v*"
     paths:
       - "mobile/**"
       - ".github/workflows/mobile-build.yml"
@@ -10,9 +12,6 @@ on:
     paths:
       - "mobile/**"
       - ".github/workflows/mobile-build.yml"
-  push:
-    tags:
-      - "mobile-v*"
   workflow_dispatch:
     inputs:
       version:
@@ -30,6 +29,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.value }}
       tag: ${{ steps.version.outputs.tag }}
+      ios_signing: ${{ steps.version.outputs.ios_signing }}
     steps:
       - id: version
         shell: bash
@@ -37,6 +37,10 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           INPUT_VERSION: ${{ inputs.version }}
           REF_NAME: ${{ github.ref_name }}
+          IOS_CERTIFICATE: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 }}
+          IOS_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+          IOS_TEAM: ${{ secrets.IOS_TEAM_ID }}
         run: |
           set -euo pipefail
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
@@ -52,6 +56,11 @@ jobs:
           }
           echo "value=$version" >> "$GITHUB_OUTPUT"
           echo "tag=mobile-v$version" >> "$GITHUB_OUTPUT"
+          if [[ -n "$IOS_CERTIFICATE" && -n "$IOS_PASSWORD" && -n "$IOS_PROFILE" && -n "$IOS_TEAM" ]]; then
+            echo "ios_signing=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ios_signing=false" >> "$GITHUB_OUTPUT"
+          fi
 
   android:
     name: Build Android GeckoView APK
@@ -137,8 +146,9 @@ jobs:
 
   ios-device:
     name: Export signed iOS IPA
+    needs: prepare
     runs-on: macos-latest
-    if: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 != '' && secrets.IOS_CERTIFICATE_PASSWORD != '' && secrets.IOS_PROVISIONING_PROFILE_BASE64 != '' && secrets.IOS_TEAM_ID != '' }}
+    if: ${{ needs.prepare.outputs.ios_signing == 'true' }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
