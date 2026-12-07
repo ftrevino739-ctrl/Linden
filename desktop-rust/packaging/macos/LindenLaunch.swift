@@ -24,21 +24,21 @@ final class LindenAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func application(_ sender: NSApplication, openFiles filenames: [String]) {
-        dispatch(filenames.map { URL(fileURLWithPath: $0).absoluteString })
-        sender.reply(toOpenOrPrint: .success)
+        let opened = dispatch(filenames.map { URL(fileURLWithPath: $0).absoluteString })
+        sender.reply(toOpenOrPrint: opened ? .success : .failure)
     }
 
     func application(_ sender: NSApplication, openFile filename: String) -> Bool {
         dispatch([URL(fileURLWithPath: filename).absoluteString])
-        return true
     }
 
     @objc private func openHomeWhenNoRequestArrives() {
         dispatch(["about:home"])
     }
 
-    private func dispatch(_ targets: [String]) {
-        guard !handledRequest, !targets.isEmpty else { return }
+    @discardableResult
+    private func dispatch(_ targets: [String]) -> Bool {
+        guard !handledRequest, !targets.isEmpty else { return false }
         handledRequest = true
         fallbackTimer?.invalidate()
         fallbackTimer = nil
@@ -46,6 +46,7 @@ final class LindenAppDelegate: NSObject, NSApplicationDelegate {
         let rustCore = Bundle.main.bundleURL
             .appendingPathComponent("Contents/MacOS/linden-core", isDirectory: false)
 
+        var allRequestsStarted = true
         do {
             for target in targets {
                 let process = Process()
@@ -60,14 +61,17 @@ final class LindenAppDelegate: NSObject, NSApplicationDelegate {
                 process.waitUntilExit()
                 guard process.terminationStatus == 0 else {
                     NSLog("Linden could not hand off an OS-open request to Gecko.")
+                    allRequestsStarted = false
                     break
                 }
             }
         } catch {
             NSLog("Linden could not start its Rust browser core: %@", error.localizedDescription)
+            allRequestsStarted = false
         }
 
         NSApp.terminate(nil)
+        return allRequestsStarted
     }
 }
 
