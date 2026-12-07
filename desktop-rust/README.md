@@ -12,7 +12,7 @@ cargo clippy --all-targets
 cargo build --release
 ```
 
-Run `target/release/linden` on macOS/Linux or `target/release/linden.exe` on Windows. Pass a URL to open a page, use `--search` to force a search, or run `--help`, `--version` and `--print-config`. The first `--print-config` call creates the default settings file. Set `LINDEN_FIREFOX_BIN` if Firefox is installed outside the default paths.
+Run `target/release/linden` on macOS/Linux or `target/release/linden.exe` on Windows. Pass a URL to open a page, use `--search` to force a search, or run `--help`, `--version` and `--print-config`. The first `--print-config` call creates the default settings file. Set `LINDEN_FIREFOX_BIN` if Firefox is installed outside the default paths. Gecko starts as a detached process, so a caller such as a desktop launcher does not stay open until the browser exits.
 
 ## Platform packages
 
@@ -25,6 +25,10 @@ GitHub Actions creates:
 - Other Linux distributions: portable `.tar.gz`.
 
 To download them, open the [latest verified package workflow run](https://github.com/ftrevino739-ctrl/Linden/actions/runs/47686611001) and use its Artifacts section. CI artifacts expire after 14 days. CI checks Linux package metadata and portable install/launch/uninstall, installs and uninstalls the Windows package while confirming user settings survive, and validates the macOS universal app and disk image. These tests do not replace manual GUI QA.
+
+## Operating-system integration
+
+The installers register Linden as an available handler for HTTP/HTTPS links and HTML documents. They do not silently replace the user's default browser. Choose Linden through the operating system's default-app settings. On Linux, the portable installer also refreshes the desktop-entry cache when the utility is installed.
 
 ## Runtime prerequisite and limitations
 
