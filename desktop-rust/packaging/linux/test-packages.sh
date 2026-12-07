@@ -92,6 +92,15 @@ grep -Fq "Exec=\"$installed\" %u" "$desktop_file"
 grep -Fq 'MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;' "$desktop_file"
 
 "$installed" --open https://example.org/package-smoke-test
+# Gecko starts asynchronously; wait for the fake runtime to receive the request.
+for attempt in $(seq 1 50); do
+  [[ -f "$LINDEN_TEST_ARG_LOG" ]] && break
+  sleep 0.1
+done
+[[ -f "$LINDEN_TEST_ARG_LOG" ]] || {
+  echo "Gecko launch did not reach the test runtime" >&2
+  exit 1
+}
 grep -Fxq -- '-profile' "$LINDEN_TEST_ARG_LOG"
 grep -Fxq -- 'https://example.org/package-smoke-test' "$LINDEN_TEST_ARG_LOG"
 profile="$XDG_DATA_HOME/linden/GeckoProfile"
