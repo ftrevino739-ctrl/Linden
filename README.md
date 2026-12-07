@@ -20,7 +20,7 @@ Open the [Linden Releases](https://github.com/ftrevino739-ctrl/Linden/releases) 
 
 Release 0.2.0 includes Windows, macOS and Linux launcher packages. The planned 0.3.0 files are:
 - Windows: Linden-Setup-x64.exe
-- macOS: Linden-macos-universal.dmg and ZIP
+- macOS: Linden-macos-universal.pkg, DMG and ZIP
 - Debian/Ubuntu: Linden-linux-x86_64.deb
 - Fedora/RHEL: Linden-linux-x86_64.rpm
 - Other Linux distributions: Linden-linux-x86_64.tar.gz
