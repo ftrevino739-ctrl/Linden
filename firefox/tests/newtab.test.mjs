@@ -663,12 +663,7 @@ test("RSS news cards escape feed content and ignore invalid publication dates", 
   assert.ok(helperStart >= 0);
   assert.ok(helperEnd > helperStart);
 
-  const renderSource = [
-    js.slice(js.indexOf("function escapeHTML("), js.indexOf("\\nfunction safeImage(", js.indexOf("function escapeHTML("))),
-    js.slice(js.indexOf("function safeUrl("), js.indexOf("\\nfunction safeMapEmbed(", js.indexOf("function safeUrl("))),
-    js.slice(helperStart, helperEnd),
-    "renderNews();"
-  ].join("\\n");
+  const renderSource = js.slice(helperStart, helperEnd) + "\\nrenderNews();";
   const grid = { innerHTML: "" };
   const context = {
     Date,
@@ -684,7 +679,13 @@ test("RSS news cards escape feed content and ignore invalid publication dates", 
     }],
     selected: "all",
     grid,
-    safeUrl: value => /^https:\/\//.test(value) ? value : ""
+    safeUrl: value => /^https:\\/\\//.test(value) ? value : "",
+    externalLinkAttributes: value => {
+      const url = /^https:\\/\\//.test(value) ? value : "";
+      return url
+        ? 'href="' + url + '" target="_blank" rel="noopener noreferrer"'
+        : 'aria-disabled="true" tabindex="-1"';
+    }
   };
 
   vm.runInNewContext(renderSource, context);
