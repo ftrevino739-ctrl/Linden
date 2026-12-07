@@ -28,7 +28,12 @@ grep -Fq './usr/share/applications/linden.desktop' <<<"$deb_contents"
 grep -Fq './usr/share/icons/hicolor/scalable/apps/linden.svg' <<<"$deb_contents"
 
 work="$(mktemp -d)"
-trap 'rm -rf "$work"' EXIT
+search_pid=""
+cleanup() {
+  if [[ -n "$search_pid" ]]; then kill "$search_pid" 2>/dev/null || true; fi
+  rm -rf "$work"
+}
+trap cleanup EXIT
 deb_root="$work/deb-root"
 mkdir -p "$deb_root"
 dpkg-deb -x "$deb" "$deb_root"
@@ -103,8 +108,8 @@ for attempt in $(seq 1 50); do
 done
 curl -fsS "http://127.0.0.1:$LINDEN_SEARCH_PORT/health" | grep -Fq '"runtime":"rust"'
 search_pid="$(pgrep -n -x linden-search || true)"
-if [[ -n "$search_pid" ]]; then kill "$search_pid" || true; fi
 unset LINDEN_SEARCH_PORT
+if [[ -n "$search_pid" ]]; then kill "$search_pid" || true; search_pid=""; fi
 # Gecko starts asynchronously; wait for the fake runtime to receive the request.
 for attempt in $(seq 1 50); do
   [[ -f "$LINDEN_TEST_ARG_LOG" ]] && break
