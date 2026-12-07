@@ -1,31 +1,41 @@
 # Linden Mobile
 
-Linden Mobile shares address handling with the desktop project through a small Rust core.
+The Android and iOS apps share URL resolution through the Rust library in mobile/rust. Android uses GeckoView; iOS uses WKWebView.
 
 ## Android
 
-Android embeds Mozilla GeckoView, a standalone Gecko engine intended for browser applications. It is not Android's system WebView.
+The Android app has a native address bar and navigation controls. URL parsing and free-text search resolution happen in Rust, called from Kotlin through JNI. GeckoView renders the pages.
 
-The Android app has a native address bar and navigation controls. Free-text searches are resolved in Rust; GeckoView renders the resulting page. The debug APK produced by CI is signed with Android's debug key and can be installed for testing.
+To build the debug APK locally, use JDK 17, Android SDK/NDK and Gradle 8.13:
 
-Build locally:
+    cd mobile/rust
+    cargo install cargo-ndk --locked
+    cargo ndk -t arm64-v8a -t armeabi-v7a -o ../android/app/src/main/jniLibs build --release
+    cd ../android
+    gradle --no-daemon :app:assembleDebug
 
-```sh
-cd mobile
-cargo install cargo-ndk --locked
-cargo ndk -t arm64-v8a -t armeabi-v7a -o android/app/src/main/jniLibs build --manifest-path rust/Cargo.toml --release
-cd android
-gradle --no-daemon :app:assembleDebug
-```
-
-The GeckoView dependency is published by Mozilla from its Maven repository. Its Android library includes Gecko's native runtime.
+The output is mobile/android/app/build/outputs/apk/debug/app-debug.apk. The CI APK is signed with the Android debug key and can be installed for testing. It is not a Play Store release.
 
 ## iOS
 
-iOS uses Apple's WKWebView, which is the supported browser view available to third-party iOS apps. The URL/search decision is still made by the shared Rust core. iOS does not use GeckoView.
+The app uses Apple's WKWebView and calls the same Rust resolver through a C interface. Generate the Xcode project with XcodeGen, then build for the simulator:
 
-An unsigned simulator build can be produced in CI. An installable device IPA needs an Apple Development or Distribution certificate and a matching provisioning profile. The mobile workflow can export the signed IPA when the required repository secrets are configured.
+    cargo build --manifest-path mobile/rust/Cargo.toml --release --target aarch64-apple-ios-sim
+    brew install xcodegen
+    xcodegen generate --spec mobile/ios/project.yml
+    xcodebuild -project mobile/ios/Linden.xcodeproj -scheme Linden -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+
+CI publishes the simulator app as a ZIP. This is for the iOS Simulator, not an IPA for a physical iPhone.
+
+A device IPA needs an Apple Developer signing certificate, matching provisioning profile and Team ID. The mobile workflow uses these GitHub Actions secrets:
+
+- IOS_CERTIFICATE_P12_BASE64
+- IOS_CERTIFICATE_PASSWORD
+- IOS_PROVISIONING_PROFILE_BASE64
+- IOS_TEAM_ID
+
+When all four are configured, CI builds and exports Linden-iOS.ipa. Without them, the signing job is skipped rather than producing an IPA that cannot be installed.
 
 ## Rust core
 
-The C ABI in `mobile/rust` is intentionally small so Swift and Kotlin use the same resolver. Add shared browser behavior here rather than reimplementing it independently in each platform UI.
+The C/JNI bridge in mobile/rust is the shared place for URL handling and navigation rules. Keep the platform views native and keep shared behavior in Rust.
