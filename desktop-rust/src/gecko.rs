@@ -57,7 +57,7 @@ impl GeckoRuntime {
 
         Err(
             "No se encontró el runtime Gecko de Linden ni una instalación compatible de Firefox. \
-             Instala Firefox por separado durante esta etapa o define LINDEN_GECKO_BIN."
+             Reinstala Linden para recuperar los archivos del runtime o define LINDEN_GECKO_BIN."
                 .into(),
         )
     }
