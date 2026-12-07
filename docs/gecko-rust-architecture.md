@@ -1,6 +1,6 @@
 # Linden desktop and Gecko architecture
 
-Linden is a desktop browser that ships a Linden-configured Gecko runtime. The application that surrounds Gecko belongs to Linden; the page engine remains Mozilla Gecko.
+Linden is being developed as a desktop browser around Mozilla Gecko. The current desktop packages contain the Rust launcher and OS integration only; they still use a separately installed Firefox runtime. The application logic around Gecko belongs to Linden, while the rendering engine remains Mozilla Gecko.
 
 ## Ownership boundary
 
