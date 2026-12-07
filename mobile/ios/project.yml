@@ -1,0 +1,29 @@
+name: Linden
+options:
+  bundleIdPrefix: io.linden
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+
+targets:
+  Linden:
+    type: application
+    platform: iOS
+    sources:
+      - path: Linden
+      - path: Frameworks/linden_mobile_core.h
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.linden.browser.mobile
+        PRODUCT_NAME: Linden
+        INFOPLIST_KEY_CFBundleDisplayName: Linden
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        SWIFT_VERSION: 5.0
+        SWIFT_OBJC_BRIDGING_HEADER: Linden/Supporting/Linden-Bridging-Header.h
+        HEADER_SEARCH_PATHS: $(inherited) $(SRCROOT)/Frameworks
+        LIBRARY_SEARCH_PATHS: $(inherited) $(SRCROOT)/Frameworks
+        OTHER_LDFLAGS: $(inherited) -llinden_mobile_core
+        TARGETED_DEVICE_FAMILY: "1,2"
+    dependencies:
+      - sdk: WebKit.framework
