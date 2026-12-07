@@ -74,3 +74,5 @@ A maintainer can start it from the Actions tab, or push a tag named `launcher-vX
 - Linden is an independent project, not an official Mozilla product.
 
 The longer notes for the Mozilla source build are in [firefox/build/README.md](firefox/build/README.md). The desktop packaging details are in [desktop-rust/packaging/README.md](desktop-rust/packaging/README.md).
+
+Design and code conventions live in the [Linden project notes](.agents/skills/linden-product/SKILL.md).
