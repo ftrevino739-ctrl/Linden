@@ -15,7 +15,7 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
     private let webView = WKWebView(frame: .zero)
     private let background = UIColor(red: 16.0 / 255.0, green: 17.0 / 255.0, blue: 19.0 / 255.0, alpha: 1)
     private let surface = UIColor(red: 28.0 / 255.0, green: 30.0 / 255.0, blue: 33.0 / 255.0, alpha: 1)
-    private let brass = UIColor(red: 214.0 / 255.0, green: 196 / 255, blue: 155.0 / 255.0, alpha: 1)
+    private let brass = UIColor(red: 214.0 / 255.0, green: 196.0 / 255.0, blue: 155.0 / 255.0, alpha: 1)
 
     override func viewDidLoad() {
         super.viewDidLoad()
