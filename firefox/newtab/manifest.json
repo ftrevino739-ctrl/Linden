@@ -20,7 +20,7 @@
     }
   },
   "sidebar_action": {
-    "default_title": "Linden Assistant",
+    "default_title": "Panel de proveedores",
     "default_panel": "sidebar.html",
     "open_at_install": false
   },
