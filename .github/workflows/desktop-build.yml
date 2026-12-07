@@ -152,7 +152,13 @@ jobs:
           document_types="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDocumentTypes:0:CFBundleTypeExtensions' "$plist")"
           grep -Fq 'html' <<<"$document_types"
           grep -Fq 'xhtml' <<<"$document_types"
-          architectures="$(lipo -archs dist/Linden.app/Contents/MacOS/linden)"
+          test -x dist/Linden.app/Contents/MacOS/LindenLaunch
+          test -x dist/Linden.app/Contents/MacOS/linden-core
+          launcher_architectures="$(lipo -archs dist/Linden.app/Contents/MacOS/LindenLaunch)"
+          printf 'Launch Services bridge architectures: %s\n' "$launcher_architectures"
+          grep -q arm64 <<<"$launcher_architectures"
+          grep -q x86_64 <<<"$launcher_architectures"
+          architectures="$(lipo -archs dist/Linden.app/Contents/MacOS/linden-core)"
           printf 'Universal architectures: %s\n' "$architectures"
           grep -q arm64 <<<"$architectures"
           grep -q x86_64 <<<"$architectures"
@@ -160,7 +166,7 @@ jobs:
           test -s dist/Linden-macos-universal.dmg
           hdiutil verify dist/Linden-macos-universal.dmg
           config_home="$(mktemp -d)"
-          HOME="$config_home" dist/Linden.app/Contents/MacOS/linden --print-config | grep -F '"theme": "dark-glass'
+          HOME="$config_home" dist/Linden.app/Contents/MacOS/linden-core --print-config | grep -F '"theme": "dark-glass'
           rm -rf "$config_home"
       - name: Install Linux package tools
         if: runner.os == 'Linux'
