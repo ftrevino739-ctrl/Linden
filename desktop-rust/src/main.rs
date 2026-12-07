@@ -1,5 +1,6 @@
 pub mod address;
 pub mod gecko;
+pub mod search;
 pub mod settings;
 pub mod storage;
 
