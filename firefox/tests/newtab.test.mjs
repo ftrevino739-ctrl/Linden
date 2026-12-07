@@ -663,7 +663,7 @@ test("RSS news cards escape feed content and ignore invalid publication dates", 
   assert.ok(helperStart >= 0);
   assert.ok(helperEnd > helperStart);
 
-  const renderSource = js.slice(helperStart, helperEnd) + "\\nrenderNews();";
+  const renderSource = js.slice(helperStart, helperEnd) + "\nrenderNews();";
   const grid = { innerHTML: "" };
   const context = {
     Date,
@@ -679,9 +679,9 @@ test("RSS news cards escape feed content and ignore invalid publication dates", 
     }],
     selected: "all",
     grid,
-    safeUrl: value => /^https:\\/\\//.test(value) ? value : "",
+    safeUrl: value => String(value).startsWith("https://") ? value : "",
     externalLinkAttributes: value => {
-      const url = /^https:\\/\\//.test(value) ? value : "";
+      const url = String(value).startsWith("https://") ? value : "";
       return url
         ? 'href="' + url + '" target="_blank" rel="noopener noreferrer"'
         : 'aria-disabled="true" tabindex="-1"';
