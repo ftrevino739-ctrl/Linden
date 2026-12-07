@@ -4,6 +4,9 @@
 #ifndef BinaryPath
 #error BinaryPath must point to the compiled linden.exe
 #endif
+#ifndef SearchBinaryPath
+#error SearchBinaryPath must point to the compiled linden-search.exe
+#endif
 
 [Setup]
 AppId={{B184C3D6-53AF-4D41-87A1-2C2BB5B6A2B1}
@@ -28,6 +31,7 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 
 [Files]
 Source: "{#BinaryPath}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SearchBinaryPath}"; DestDir: "{app}"; DestName: "linden-search.exe"; Flags: ignoreversion
 #ifdef GeckoDirectory
 Source: "{#GeckoDirectory}\*"; DestDir: "{app}\gecko"; Flags: ignoreversion recursesubdirs createallsubdirs
 #endif
