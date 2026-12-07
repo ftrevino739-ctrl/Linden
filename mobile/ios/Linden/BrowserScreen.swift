@@ -1,0 +1,164 @@
+import SwiftUI
+import UIKit
+import WebKit
+
+struct BrowserScreen: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> LindenBrowserController {
+        LindenBrowserController()
+    }
+
+    func updateUIViewController(_ controller: LindenBrowserController, context: Context) {}
+}
+
+final class LindenBrowserController: UIViewController, UITextFieldDelegate {
+    private let addressField = UITextField()
+    private let webView = WKWebView(frame: .zero)
+    private let background = UIColor(red: 16 / 255, green: 17 / 255, blue: 19 / 255, alpha: 1)
+    private let surface = UIColor(red: 28 / 255, green: 30 / 255, blue: 33 / 255, alpha: 1)
+    private let brass = UIColor(red: 214 / 255, green: 196 / 255, blue: 155 / 255, alpha: 1)
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = background
+        buildBrowserChrome()
+        webView.allowsBackForwardNavigationGestures = true
+        webView.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(webView)
+
+        NSLayoutConstraint.activate([
+            webView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 112),
+            webView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            webView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            webView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -54)
+        ])
+
+        addressField.text = "https://search.brave.com/"
+        loadAddress()
+    }
+
+    private func buildBrowserChrome() {
+        let brand = UILabel()
+        brand.text = "LINDEN"
+        brand.font = .systemFont(ofSize: 12, weight: .semibold)
+        brand.textColor = brass
+        brand.translatesAutoresizingMaskIntoConstraints = false
+
+        addressField.delegate = self
+        addressField.autocapitalizationType = .none
+        addressField.autocorrectionType = .no
+        addressField.spellCheckingType = .no
+        addressField.keyboardType = .URL
+        addressField.returnKeyType = .go
+        addressField.textColor = .white
+        addressField.tintColor = brass
+        addressField.font = .systemFont(ofSize: 15)
+        addressField.placeholder = "Buscar o escribir dirección"
+        addressField.backgroundColor = surface
+        addressField.layer.cornerRadius = 10
+        addressField.layer.borderWidth = 1
+        addressField.layer.borderColor = UIColor(white: 1, alpha: 0.10).cgColor
+        addressField.clearButtonMode = .whileEditing
+        addressField.translatesAutoresizingMaskIntoConstraints = false
+        addressField.setLeftPadding(12)
+
+        let go = makeButton("Ir", action: #selector(loadAddress))
+        let row = UIStackView(arrangedSubviews: [addressField, go])
+        row.axis = .horizontal
+        row.spacing = 8
+        row.translatesAutoresizingMaskIntoConstraints = false
+
+        let header = UIView()
+        header.backgroundColor = UIColor(red: 21 / 255, green: 22 / 255, blue: 25 / 255, alpha: 1)
+        header.translatesAutoresizingMaskIntoConstraints = false
+        header.addSubview(brand)
+        header.addSubview(row)
+        view.addSubview(header)
+
+        NSLayoutConstraint.activate([
+            header.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            header.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            header.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            header.heightAnchor.constraint(equalToConstant: 112),
+            brand.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 18),
+            brand.topAnchor.constraint(equalTo: header.topAnchor, constant: 12),
+            row.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 16),
+            row.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -16),
+            row.topAnchor.constraint(equalTo: brand.bottomAnchor, constant: 10),
+            row.heightAnchor.constraint(equalToConstant: 48),
+            go.widthAnchor.constraint(equalToConstant: 58)
+        ])
+
+        let back = makeButton("‹", action: #selector(goBack))
+        let forward = makeButton("›", action: #selector(goForward))
+        let refresh = makeButton("↻", action: #selector(reloadPage))
+        let controls = UIStackView(arrangedSubviews: [back, forward, refresh])
+        controls.axis = .horizontal
+        controls.distribution = .fillEqually
+        controls.spacing = 14
+        controls.backgroundColor = UIColor(red: 21 / 255, green: 22 / 255, blue: 25 / 255, alpha: 1)
+        controls.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(controls)
+
+        NSLayoutConstraint.activate([
+            controls.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
+            controls.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16),
+            controls.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -6),
+            controls.heightAnchor.constraint(equalToConstant: 44)
+        ])
+    }
+
+    private func makeButton(_ title: String, action: Selector) -> UIButton {
+        let button = UIButton(type: .system)
+        button.setTitle(title, for: .normal)
+        button.setTitleColor(brass, for: .normal)
+        button.titleLabel?.font = .systemFont(ofSize: title == "Ir" ? 15 : 24, weight: .medium)
+        button.backgroundColor = surface
+        button.layer.cornerRadius = 9
+        button.layer.borderWidth = 1
+        button.layer.borderColor = UIColor(white: 1, alpha: 0.10).cgColor
+        button.addTarget(self, action: action, for: .touchUpInside)
+        return button
+    }
+
+    @objc private func loadAddress() {
+        guard let text = addressField.text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return
+        }
+
+        let resolved = text.withCString { input -> String in
+            guard let value = linden_resolve_input(input) else { return "https://search.brave.com/" }
+            defer { linden_string_free(value) }
+            return String(cString: value)
+        }
+
+        guard let url = URL(string: resolved) else { return }
+        addressField.text = resolved
+        webView.load(URLRequest(url: url))
+        addressField.resignFirstResponder()
+    }
+
+    @objc private func goBack() {
+        if webView.canGoBack { webView.goBack() }
+    }
+
+    @objc private func goForward() {
+        if webView.canGoForward { webView.goForward() }
+    }
+
+    @objc private func reloadPage() {
+        webView.reload()
+    }
+
+    func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+        loadAddress()
+        return true
+    }
+}
+
+private extension UITextField {
+    func setLeftPadding(_ value: CGFloat) {
+        let spacer = UIView(frame: CGRect(x: 0, y: 0, width: value, height: 1))
+        leftView = spacer
+        leftViewMode = .always
+    }
+}
