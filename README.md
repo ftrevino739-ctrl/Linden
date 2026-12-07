@@ -2,7 +2,7 @@
 
 Linden is an independent desktop browser project built around Mozilla Gecko. The desktop application and browser-owned services are written in Rust where they belong to Linden. Gecko remains Mozilla's rendering engine.
 
-Linden's interface uses the existing gold-drop mark, dark graphite surfaces and restrained brass accents. The browser should feel like a working desktop application: clear navigation, useful controls, readable content and quiet visual effects. Evita la composición de panel de analítica: la búsqueda y la navegación van primero.
+Linden's interface uses the existing gold-drop mark, dark graphite surfaces and restrained brass accents. The browser should feel like a working desktop application: clear navigation, useful controls, readable content and quiet visual effects. The Start page should feel like a browser: search and recent sites come first, with news below.
 
 ## Current state
 
@@ -90,6 +90,19 @@ A release can also be started by pushing a tag in the form `launcher-v0.2.0`. Th
 The macOS package is currently unsigned and unnotarized. Windows code signing and signed Linux repository metadata are not configured yet.
 
 The [Rust and Gecko architecture guide](docs/gecko-rust-architecture.md) records the runtime lookup order, bundle paths, source-build process and staged Rust migration.
+
+## Test the Start page in Firefox
+
+The browser UI tests open Linden Start in Firefox with local history, feed and search fixtures. They cover the desktop and mobile layouts, the history dialog, bookmarklet creation and rejected external links.
+
+```sh
+cd firefox/tests/ui
+npm install
+npx playwright install firefox
+npx playwright test
+```
+
+GitHub Actions stores the screenshots and HTML report in the `linden-start-firefox-ui` artifact for 14 days. Firefox is used for UI verification; Playwright does not add a browser engine to Linden's installers.
 
 ## Build and test the Rust code
 
