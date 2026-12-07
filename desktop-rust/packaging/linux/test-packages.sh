@@ -88,7 +88,7 @@ HOME="$home" "$portable/install.sh"
 installed="$home/.local/bin/linden"
 desktop_file="$home/.local/share/applications/linden.desktop"
 [[ -x "$installed" && -f "$desktop_file" && -f "$home/.local/share/icons/hicolor/scalable/apps/linden.svg" ]]
-grep -Fq "Exec=\"$installed\" %U" "$desktop_file"
+grep -Fq "Exec=\"$installed\" %u" "$desktop_file"
 grep -Fq 'MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;' "$desktop_file"
 
 "$installed" --open https://example.org/package-smoke-test
