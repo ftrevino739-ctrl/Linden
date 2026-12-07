@@ -1,0 +1,11 @@
+**/build/
+**/.gradle/
+**/.idea/
+android/local.properties
+android/app/build/
+android/app/src/main/jniLibs/
+ios/Frameworks/liblinden_mobile_core.a
+ios/Linden.xcodeproj/
+ios/DerivedData/
+ios/ExportOptions.plist
+ios/signing/
