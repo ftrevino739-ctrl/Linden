@@ -46,6 +46,10 @@ jobs:
         with:
           components: clippy
 
+      - name: Check Rust formatting
+        working-directory: desktop-rust
+        run: cargo fmt --all -- --check
+
       - name: Run Rust tests
         working-directory: desktop-rust
         run: cargo test --all-targets
