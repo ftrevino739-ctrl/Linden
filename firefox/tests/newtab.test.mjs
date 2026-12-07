@@ -668,6 +668,9 @@ test("RSS news cards escape feed content and ignore invalid publication dates", 
   const context = {
     Date,
     Intl,
+    escapeHTML: value => String(value).replace(/[&<>"']/g, character => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[character]),
     stories: [{
       category: "world",
       label: '<img src=x onerror="alert(1)">',
