@@ -1,8 +1,15 @@
-FROM node:22-alpine
-WORKDIR /app
-COPY --chown=node:node server.mjs crawler.mjs search-ranking.mjs crawl-safety.mjs crawl-discovery.mjs seeds.txt redirect-hosts.txt ./
-RUN mkdir -p /data && chown -R node:node /data
-ENV NODE_ENV=production
+FROM rust:1-bookworm AS build
+WORKDIR /src
+COPY desktop-rust ./desktop-rust
+COPY firefox/search-engine/gateway/search.html ./firefox/search-engine/gateway/search.html
+RUN cargo build --manifest-path desktop-rust/Cargo.toml --release --bin linden-search
+
+FROM debian:bookworm-slim
+RUN useradd --system --home /nonexistent --shell /usr/sbin/nologin linden \
+    && mkdir -p /data \
+    && chown -R linden:linden /data
+COPY --from=build /src/desktop-rust/target/release/linden-search /usr/local/bin/linden-search
+ENV PORT=8787 HOST=0.0.0.0
 EXPOSE 8787
-USER node
-CMD ["node", "server.mjs"]
+USER linden
+CMD ["linden-search"]
