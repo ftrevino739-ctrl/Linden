@@ -26,7 +26,7 @@ Lookup order:
 4. `LINDEN_FIREFOX_BIN`: compatibility override during migration.
 5. A system Firefox installation, also a temporary compatibility fallback.
 
-The launcher creates a separate Linden profile and starts Gecko with `-no-remote -profile`. It does not use or change the user's normal Firefox profile. Gecko is started as a detached child process with standard streams disconnected, so URL launches return control to the calling OS application immediately. The profile and application data directories are restricted to the current user on Unix systems.
+The launcher creates a separate Linden profile and starts Gecko with `-profile`. It does not use or change the user's normal Firefox profile. Gecko is started as a detached child process with standard streams disconnected, so URL launches return control to the calling OS application immediately. The `-no-remote` flag is intentionally omitted: Gecko can forward later URL launches to the already-running Linden instance that owns this dedicated profile. The profile and application data directories are restricted to the current user on Unix systems.
 
 ### Bundle layout
 
