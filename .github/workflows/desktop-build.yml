@@ -72,7 +72,7 @@ jobs:
           $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (!(Test-Path $compiler)) { throw "Inno Setup compiler not found: $compiler" }
           $binary = (Resolve-Path desktop-rust/target/release/linden.exe).Path
-          & $compiler "/DMyAppVersion=0.2.0" "/DBinaryPath=$binary" "/O$((Resolve-Path desktop-rust/dist).Path)" desktop-rust/packaging/windows/linden.iss
+          & $compiler "/DMyAppVersion=0.3.0" "/DBinaryPath=$binary" "/O$((Resolve-Path desktop-rust/dist).Path)" desktop-rust/packaging/windows/linden.iss
 
       - name: Smoke test Windows installer and uninstaller
         if: runner.os == 'Windows'
@@ -136,7 +136,7 @@ jobs:
         if: runner.os == 'macOS'
         working-directory: desktop-rust
         run: |
-          bash packaging/macos/build-app.sh dist/linden dist/Linden.app 0.2.0
+          bash packaging/macos/build-app.sh dist/linden dist/Linden.app 0.3.0
           ditto -c -k --sequesterRsrc --keepParent dist/Linden.app dist/Linden-macos-universal.zip
           hdiutil create -volname Linden -srcfolder dist/Linden.app -ov -format UDZO dist/Linden-macos-universal.dmg
 
@@ -177,7 +177,7 @@ jobs:
         working-directory: desktop-rust
         run: |
           cargo build --release
-          bash packaging/linux/build-packages.sh target/release/linden dist 0.2.0
+          bash packaging/linux/build-packages.sh target/release/linden dist 0.3.0
           bash packaging/linux/test-packages.sh dist
 
       - name: Upload Windows installer
