@@ -210,6 +210,43 @@ test("Linden product guidance describes its actual interface and Gecko boundarie
   assert.equal(fs.existsSync(path.join(root, "docs", "unslop-workflow.md")), false);
 });
 
+test("Linden Start omits the unfinished assistant entry and labels browser history accurately", () => {
+  const page = fs.readFileSync(path.join(base, "index.html"), "utf8");
+  const script = fs.readFileSync(path.join(base, "app.js"), "utf8");
+  const manifest = JSON.parse(fs.readFileSync(path.join(base, "manifest.json"), "utf8"));
+
+  assert.doesNotMatch(page, /Linden AI|ai-button|ai-dialog/);
+  assert.doesNotMatch(script, /aiDialog|#ai-button|#ai-dialog/);
+  assert.match(page, /<h2>Historial<\\/h2>/);
+  assert.equal(manifest.sidebar_action.default_title, "Panel de proveedores");
+});
+
+test("external result links are disabled when their URL is not HTTP or HTTPS", () => {
+  const helperStart = js.indexOf("function safeUrl(");
+  const helperEnd = js.indexOf("function safeMapEmbed", helperStart);
+  assert.ok(helperStart >= 0);
+  assert.ok(helperEnd > helperStart);
+
+  const helpers = js.slice(helperStart, helperEnd);
+  const linkAttributes = new Function(
+    "escapeHTML",
+    helpers + "\\nreturn externalLinkAttributes;"
+  )(value => value);
+
+  assert.equal(
+    linkAttributes("https://example.org/path"),
+    'href="https://example.org/path" target="_blank" rel="noopener noreferrer"'
+  );
+  assert.equal(
+    linkAttributes("javascript:alert(1)"),
+    'aria-disabled="true" tabindex="-1"'
+  );
+  assert.equal(
+    linkAttributes("https://user:password@example.org/"),
+    'aria-disabled="true" tabindex="-1"'
+  );
+});
+
 test("Linden Start uses its dark graphite palette with restrained brass accents", () => {
   assert.match(css, /--gold:\s*#b69a61/);
   assert.match(css, /#101113/);
