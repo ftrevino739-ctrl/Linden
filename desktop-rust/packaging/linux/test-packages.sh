@@ -30,7 +30,8 @@ if grep -Fq './usr/lib/linden/gecko/firefox' <<<"$deb_contents"; then
 fi
 
 rpm_metadata="$(rpm -qp --qf '%{NAME} %{VERSION} %{ARCH}' "$rpm_file")"
-[[ "$rpm_metadata" == "linden 0.2.0 x86_64" ]] || {
+expected_version="$(dpkg-deb -f "$deb" Version)"
+[[ "$rpm_metadata" == "linden $expected_version x86_64" ]] || {
   echo "Unexpected RPM metadata: $rpm_metadata" >&2
   exit 1
 }
