@@ -184,7 +184,7 @@ jobs:
           trap restore_core EXIT
           cat > "$core" <<SHIM
           #!/bin/sh
-          printf '%s\\n' "\$@" >> "$launch_log"
+          printf '%s\n' "\$@" >> "$launch_log"
           exit 0
           SHIM
           chmod 755 "$core"
