@@ -56,3 +56,5 @@ The mobile workflow is separate. Android's debug APK is for testing, not a Play 
 The macOS app is not yet notarized and the Windows installer is not code-signed. Linden is an independent project, not an official Mozilla product.
 
 Further details: [Firefox/Gecko build notes](firefox/build/README.md) · [Desktop packaging](desktop-rust/packaging/README.md) · [Mobile builds](mobile/README.md).
+
+Project implementation notes: [.agents/skills/linden-product/SKILL.md](.agents/skills/linden-product/SKILL.md).
