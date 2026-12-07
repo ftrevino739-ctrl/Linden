@@ -1,6 +1,6 @@
 # Linden desktop and Gecko architecture
 
-Linden is being developed as a desktop browser around Mozilla Gecko. The current desktop packages contain the Rust launcher and OS integration only; they still use a separately installed Firefox runtime. The application logic around Gecko belongs to Linden, while the rendering engine remains Mozilla Gecko.
+Linden is being developed as a desktop browser around Mozilla Gecko. The current desktop packages contain the Rust launcher, its local `linden-search` service and OS integration; they still use a separately installed Firefox runtime. The application logic around Gecko belongs to Linden, while the rendering engine remains Mozilla Gecko.
 
 ## Ownership boundary
 
@@ -75,9 +75,9 @@ The migration should preserve current behavior and fixtures at each boundary.
 
 ### Search
 
-`desktop-rust/src/search.rs` now contains the first Rust implementation of Linden's local BM25 ranking. It preserves title/description/content weights, phrase boosts, relevance floor, image-label matching, Spanish accent folding and canonical URL de-duplication.
+`desktop-rust/src/search.rs` contains Linden's Rust implementation of local BM25 ranking. It preserves title/description/content weights, phrase boosts, relevance floor, image-label matching, Spanish accent folding and canonical URL de-duplication. The `linden-search` Rust companion exposes the search, shopping, maps and index-stat routes through the browser-facing HTTP contract. The desktop launcher starts this service on loopback when its health endpoint is not already available.
 
-The production gateway remains Node.js. The next search migration is to make the Rust index reader and ranking service callable from the local gateway, then move the HTTP routes and provider adapters behind typed Rust interfaces. Keep the JSON contract stable while Firefox Start is migrated.
+The companion defaults its index and crawl-queue files to Linden's private per-user data directory, while `LINDEN_INDEX_PATH` and `LINDEN_QUEUE_PATH` remain explicit overrides. This is a local gateway and data-path integration step, not a claim that the full crawler or all remote providers have migrated: crawler scheduling, robots policy, sitemap processing, DNS pinning and broader index ingestion remain separate work.
 
 ### Crawler and index
 
