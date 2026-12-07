@@ -168,6 +168,45 @@ jobs:
           config_home="$(mktemp -d)"
           HOME="$config_home" dist/Linden.app/Contents/MacOS/linden-core --print-config | grep -F '"theme": "dark-glass'
           rm -rf "$config_home"
+
+          # Exercise real Launch Services URL and HTML-open callbacks with a
+          # disposable Rust-core stub. Restore the real core before uploading.
+          app="$PWD/dist/Linden.app"
+          core="$app/Contents/MacOS/linden-core"
+          core_backup="$RUNNER_TEMP/linden-core-real"
+          launch_log="$RUNNER_TEMP/linden-launch-events.log"
+          html_file="$RUNNER_TEMP/Linden open test.html"
+          file_url="$(python3 -c 'from pathlib import Path; import sys; print(Path(sys.argv[1]).as_uri())' "$html_file")"
+          mv "$core" "$core_backup"
+          restore_core() {
+            if [[ -f "$core_backup" ]]; then mv "$core_backup" "$core"; fi
+          }
+          trap restore_core EXIT
+          cat > "$core" <<SHIM
+          #!/bin/sh
+          printf '%s\\n' "\$@" >> "$launch_log"
+          exit 0
+          SHIM
+          chmod 755 "$core"
+          printf '%s\\n' '<!doctype html><title>Linden OS open test</title>' > "$html_file"
+          open -a "$app" "https://example.org/linden-first-open"
+          sleep 0.15
+          open -a "$app" "https://example.org/linden-second-open"
+          sleep 0.15
+          open -a "$app" "$html_file"
+          for attempt in $(seq 1 50); do
+            if grep -Fq 'https://example.org/linden-first-open' "$launch_log" \\
+              && grep -Fq 'https://example.org/linden-second-open' "$launch_log" \\
+              && grep -Fq "$file_url" "$launch_log"; then
+              break
+            fi
+            sleep 0.1
+          done
+          grep -Fq 'https://example.org/linden-first-open' "$launch_log"
+          grep -Fq 'https://example.org/linden-second-open' "$launch_log"
+          grep -Fq "$file_url" "$launch_log"
+          restore_core
+          trap - EXIT
       - name: Install Linux package tools
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y rpm
