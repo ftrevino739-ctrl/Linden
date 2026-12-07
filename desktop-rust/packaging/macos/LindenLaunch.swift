@@ -6,10 +6,12 @@ import Foundation
 final class LindenAppDelegate: NSObject, NSApplicationDelegate {
     private var handledRequest = false
     private var fallbackTimer: Timer?
+    private var terminationTimer: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Finder launches have no URL event. Give Launch Services a moment to
         // deliver an open-URL/open-file event before falling back to the home page.
+        guard !handledRequest else { return }
         fallbackTimer = Timer.scheduledTimer(
             timeInterval: 0.5,
             target: self,
@@ -20,7 +22,7 @@ final class LindenAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
-        dispatch(urls.map(\.absoluteString))
+        dispatch(urls.map(\\.absoluteString))
     }
 
     func application(_ sender: NSApplication, openFiles filenames: [String]) {
@@ -33,15 +35,22 @@ final class LindenAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func openHomeWhenNoRequestArrives() {
+        guard !handledRequest else { return }
         dispatch(["about:home"])
+    }
+
+    @objc private func terminateAfterIdle() {
+        NSApp.terminate(nil)
     }
 
     @discardableResult
     private func dispatch(_ targets: [String]) -> Bool {
-        guard !handledRequest, !targets.isEmpty else { return false }
+        guard !targets.isEmpty else { return false }
         handledRequest = true
         fallbackTimer?.invalidate()
         fallbackTimer = nil
+        terminationTimer?.invalidate()
+        terminationTimer = nil
 
         let rustCore = Bundle.main.bundleURL
             .appendingPathComponent("Contents/MacOS/linden-core", isDirectory: false)
@@ -70,7 +79,15 @@ final class LindenAppDelegate: NSObject, NSApplicationDelegate {
             allRequestsStarted = false
         }
 
-        NSApp.terminate(nil)
+        // Keep this lightweight bridge alive briefly so Launch Services can send
+        // consecutive URL/file opens to the same application instance.
+        terminationTimer = Timer.scheduledTimer(
+            timeInterval: 0.75,
+            target: self,
+            selector: #selector(terminateAfterIdle),
+            userInfo: nil,
+            repeats: false
+        )
         return allRequestsStarted
     }
 }
