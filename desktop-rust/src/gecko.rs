@@ -174,6 +174,9 @@ fn bundled_candidates() -> Vec<PathBuf> {
             for &name in gecko_names() {
                 candidates.push(gecko_directory.join(name));
             }
+            candidates.push(
+                gecko_directory.join("Firefox.app/Contents/MacOS/firefox"),
+            );
         }
     } else if cfg!(target_os = "linux") {
         // /usr/bin/linden -> /usr/lib/linden/gecko/linden
