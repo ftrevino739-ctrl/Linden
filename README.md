@@ -1,175 +1,76 @@
 # Linden
 
-Linden is an independent desktop browser project built around Mozilla Gecko. The desktop application and browser-owned services are written in Rust where they belong to Linden. Gecko remains Mozilla's rendering engine.
+Linden is a browser project built on Mozilla Gecko. The launcher, profile handling and search service are written in Rust. Gecko is still Mozilla's engine; this project does not reimplement it.
 
-Linden's interface uses the existing gold-drop mark, dark graphite surfaces and restrained brass accents. The browser should feel like a working desktop application: clear navigation, useful controls, readable content and quiet visual effects. The Start page should feel like a browser: search and recent sites come first, with news below.
+The interface keeps to charcoal, warm grey and a small brass accent. The gold drop is the mark. Most of the screen is for the page being viewed, not browser decoration.
 
-## Current state
+## Where things stand
 
-The repository contains:
+- `desktop-rust/` contains the desktop launcher, profile and settings code, address handling, local search ranking and the Rust search gateway.
+- `firefox/newtab/` is Linden Start, loaded as a Firefox WebExtension. Its JavaScript is tied to Firefox's extension APIs.
+- `firefox/search-engine/` contains the Rust gateway, SearXNG configuration and the crawler. The crawler and its safety checks are still JavaScript and need their own Rust port.
+- `firefox/build/` contains the scripts for preparing a branded Mozilla source tree.
 
-- `desktop-rust/`: Rust desktop controller, Gecko runtime discovery, isolated profile setup, settings and local search ranking.
-- `firefox/build/`: Mozilla source preparation, Linden branding, extension packaging and Gecko distribution staging.
-- `firefox/newtab/`: Firefox WebExtension for Linden Start and the provider sidebar. Firefox WebExtensions still use JavaScript for their extension API.
-- `firefox/search-engine/`: the existing Node.js search gateway, crawler and SearXNG integration. This is still a migration target; the first local BM25 ranking implementation has been ported to Rust, but production search is not yet wired to that Rust module.
-- `desktop-rust/packaging/`: Windows, macOS and Linux launcher packaging. The scripts can accept a future built Gecko directory, but the current release workflow does not supply one.
+Linden is not yet a self-contained browser. The launcher currently opens an installed Firefox with a separate Linden profile. Tabs, rendering, downloads and the browser window still come from Firefox. A bundled, branded Gecko build and native browser chrome are not part of the installers yet.
 
-The Rust launcher now looks for a bundled runtime first. It supports `LINDEN_GECKO_BIN` and `LINDEN_GECKO_DIR`, then checks the platform's application bundle locations. During this transition it can still fall back to a separately installed Firefox. That fallback is temporary compatibility behavior, not the final distribution design.
+## Get a build
 
-**The current installer is a Linden launcher, not yet a self-contained Gecko browser.** It still needs a full branded Firefox build, signed Linden Start extension, browser UI integration and visual testing on Windows, macOS and Linux.
+Open [Linden Releases](https://github.com/ftrevino739-ctrl/Linden/releases). Windows setup files and Debian packages are attached to published releases. The latest release page will be empty until the first release has passed its build and package checks.
 
-## Install a published build
-
-Releases are published from the [Linden Releases page](https://github.com/ftrevino739-ctrl/Linden/releases). The cross-platform release workflow is now in the repository, but the first release has not been published yet. The download commands below will work after a maintainer runs the workflow and the release assets appear.
-
-### Windows 10/11
-
-Open PowerShell:
-
-```powershell
-$installer = Join-Path $env:TEMP "Linden-Setup-x64.exe"
-Invoke-WebRequest "https://github.com/ftrevino739-ctrl/Linden/releases/latest/download/Linden-Setup-x64.exe" -OutFile $installer
-Start-Process -FilePath $installer
-```
-
-The setup is per-user and does not require administrator privileges. Until Linden ships its own Gecko build, install Mozilla Firefox separately.
-
-### macOS
-
-Open Terminal:
+The Windows installer is per-user. On Debian or Ubuntu, install the `.deb` with:
 
 ```sh
-curl -fL "https://github.com/ftrevino739-ctrl/Linden/releases/latest/download/Linden-macos-universal.dmg" -o "$TMPDIR/Linden-macos-universal.dmg"
-mkdir -p "$TMPDIR/linden-mount"
-hdiutil attach "$TMPDIR/Linden-macos-universal.dmg" -mountpoint "$TMPDIR/linden-mount"
-ditto "$TMPDIR/linden-mount/Linden.app" "/Applications/Linden.app"
-hdiutil detach "$TMPDIR/linden-mount"
+sudo apt install ./Linden-Launcher-linux-x86_64.deb
 ```
 
-The initial package is unsigned and not notarized. macOS may block it until a signed and notarized release is available. The app still needs a separate Firefox installation until the branded Gecko runtime is included.
+Firefox must be installed separately until Linden ships its own Gecko runtime.
 
-### Ubuntu and Debian
+## Build the desktop app
 
-```sh
-curl -fL "https://github.com/ftrevino739-ctrl/Linden/releases/latest/download/Linden-Launcher-linux-x86_64.deb" -o /tmp/Linden-Launcher-linux-x86_64.deb
-sudo apt install /tmp/Linden-Launcher-linux-x86_64.deb
-```
-
-### Fedora
-
-```sh
-curl -fL "https://github.com/ftrevino739-ctrl/Linden/releases/latest/download/Linden-Launcher-linux-x86_64.rpm" -o /tmp/Linden-Launcher-linux-x86_64.rpm
-sudo dnf install /tmp/Linden-Launcher-linux-x86_64.rpm
-```
-
-### Other Linux distributions
-
-```sh
-curl -fL "https://github.com/ftrevino739-ctrl/Linden/releases/latest/download/Linden-Launcher-linux-x86_64.tar.gz" -o /tmp/Linden-Launcher-linux-x86_64.tar.gz
-mkdir -p "$HOME/Applications"
-tar -xzf /tmp/Linden-Launcher-linux-x86_64.tar.gz -C "$HOME/Applications"
-cd "$HOME/Applications/linden-linux-x64"
-./install.sh
-```
-
-The portable install writes the launcher under `~/.local/bin`. It keeps Linden's browser profile and settings under the normal per-user data directory. The uninstaller leaves that personal data in place.
-
-## Publish a release
-
-The workflow is [Publish Linden Launcher](.github/workflows/publish-launcher.yml).
-
-A maintainer can publish the first launcher release from GitHub:
-
-1. Open the repository's Actions tab and select **Publish Linden Launcher**.
-2. Select **Run workflow** on the `main` branch.
-3. Enter a version such as `0.2.0`.
-4. Wait for the Windows, macOS and Linux jobs to finish. The publish job creates a GitHub Release and uploads the installer files.
-
-A release can also be started by pushing a tag in the form `launcher-v0.2.0`. The workflow builds the Rust launcher, not the standalone Gecko browser. Do not describe that release as the completed Linden browser.
-
-The macOS package is currently unsigned and unnotarized. Windows code signing and signed Linux repository metadata are not configured yet.
-
-The [Rust and Gecko architecture guide](docs/gecko-rust-architecture.md) records the runtime lookup order, bundle paths, source-build process and staged Rust migration.
-
-## Test the Start page in Firefox
-
-The browser UI tests open Linden Start in Firefox with local history, feed and search fixtures. They cover the desktop and mobile layouts, the history dialog, bookmarklet creation and rejected external links.
-
-```sh
-cd firefox/tests/ui
-npm install
-npx playwright install firefox
-npx playwright test
-```
-
-GitHub Actions stores the screenshots and HTML report in the `linden-start-firefox-ui` artifact for 14 days. Firefox is used for UI verification; Playwright does not add a browser engine to Linden's installers.
-
-## Build and test the Rust code
-
-Install the stable Rust toolchain. From the repository root:
+Install stable Rust, then run these commands from the repository root:
 
 ```sh
 cd desktop-rust
-cargo test
+cargo test --all-targets
+cargo clippy --all-targets
 cargo build --release
 ```
 
-The executable is written to:
+The launcher is written to `target/release/linden` (or `linden.exe` on Windows).
 
-- Windows: `desktop-rust/target/release/linden.exe`
-- macOS/Linux: `desktop-rust/target/release/linden`
-
-To point the launcher at a non-standard Gecko or Firefox executable:
-
-PowerShell:
-
-```powershell
-$env:LINDEN_GECKO_BIN = "C:\path\to\gecko\firefox.exe"
-```
-
-macOS/Linux:
-
-```sh
-export LINDEN_GECKO_BIN="/path/to/gecko/firefox"
-```
-
-Alternatively, set `LINDEN_GECKO_DIR` to a directory containing `linden` or `firefox`. The current launcher retains `LINDEN_FIREFOX_BIN` as a compatibility override.
-
-Run the launcher:
+To start it with an installed Firefox, run:
 
 ```sh
 ./target/release/linden
 ./target/release/linden https://example.com
 ./target/release/linden --search "privacy browser"
-./target/release/linden --print-config
 ```
 
-The desktop build tests also cover the Rust Gecko profile controller and the Rust BM25 ranking module. The production search gateway still uses Node.js, so the Rust ranking port is not yet the active search path.
+Set `LINDEN_GECKO_BIN` to use a Firefox or Gecko executable outside the usual install locations.
 
-## Build the Firefox/Gecko source
+## Run Linden Search
 
-The cross-platform preparation scripts and Mozilla build notes are in [firefox/build/README.md](firefox/build/README.md). They bootstrap a Firefox source checkout, create the Linden branding directory and write the platform `mozconfig`.
+The search gateway is a Rust binary. It serves the same routes used by Linden Start and talks to the configured SearXNG instance. The local index is read from `/data/index.json`.
 
-Mozilla Artifact Mode is the intended first build for browser chrome, extension and asset integration. It uses prebuilt native components; it cannot validate changes to the compiled Gecko backend. A full Gecko source build is required when Linden changes native C/C++/Rust components. See [Mozilla's build configuration guide](https://firefox-source-docs.mozilla.org/setup/configuring_build_options.html). 
+Start the search services from the repository root:
 
-Do not copy a Gecko runtime into a release installer until the actual build has been packaged and launched successfully on that operating system. The packaging scripts accept an optional Gecko directory, but the release workflow currently omits it.
+```sh
+docker compose -f firefox/search-engine/docker-compose.yml up -d --build
+```
 
-## Search service and crawler
+The compose file exposes the gateway on `127.0.0.1:8787`. Set `SEARXNG_SECRET` in the environment before starting the stack. The crawler is not started by this command.
 
-The existing search service still uses Node.js, SearXNG and a local Docker setup. The Rust BM25 module is an initial migration step and does not replace the HTTP gateway, provider adapters or crawler.
+## Make a release
 
-The crawler remains paused. Do not start it against the existing `linden-index` Docker volume or delete that volume. The sitemap fixture tests do not replace checking a disposable copy of the current index and queue.
+The [Publish Linden Launcher](.github/workflows/publish-launcher.yml) workflow builds the Windows installer, universal macOS app and Linux packages. It attaches the files to a GitHub Release after all platform jobs pass.
 
-## Product and interface rules
+A maintainer can start it from the Actions tab, or push a tag named `launcher-vX.Y.Z`. The release contains the launcher packages; it does not contain a bundled Gecko runtime.
 
-The repository's Linden-specific design and engineering instructions are in [`.agents/skills/linden-product/SKILL.md`](.agents/skills/linden-product/SKILL.md). Read them before changing screens, UI copy, product naming, Rust desktop behavior or release packaging.
+## Notes
 
-The skill keeps the original drop mark, graphite/brass palette, restrained use of glass and the browser's actual tasks at the center of design decisions. It also sets the Rust/Gecko boundary and requires tests plus real platform review before a change is called complete.
+- Firefox WebExtensions use JavaScript because that is the extension API Firefox provides.
+- The crawler remains separate from the Rust gateway while its URL validation, redirect handling and crawl limits are being ported and tested.
+- The macOS app is not signed or notarized yet.
+- Linden is an independent project, not an official Mozilla product.
 
-## Architecture boundary
-
-Linden's own application logic, profile management, settings, local services and platform integration belong in Rust. Gecko itself is Mozilla's browser engine and is not being rewritten in Rust. Firefox WebExtensions continue to use JavaScript where their APIs require it.
-
-Linden does not use Electron, Chromium, CEF or WebView2. The goal is a branded Gecko runtime with Linden's browser chrome and Rust-owned desktop services.
-
-Linden is an independent project and is not an official Mozilla product.
+The longer notes for the Mozilla source build are in [firefox/build/README.md](firefox/build/README.md). The desktop packaging details are in [desktop-rust/packaging/README.md](desktop-rust/packaging/README.md).
