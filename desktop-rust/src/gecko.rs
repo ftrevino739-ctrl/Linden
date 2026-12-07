@@ -2,7 +2,8 @@ use crate::{settings::BrowserSettings, storage};
 use std::{
     env, fs,
     path::{Path, PathBuf},
-    process::Command,
+    ffi::OsString,
+    process::{Command, Stdio},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -66,25 +67,23 @@ impl GeckoRuntime {
         &self.executable
     }
 
+    /// Starts Gecko as a detached application process. OS protocol handlers and
+    /// desktop launchers must return as soon as the browser has started, not when
+    /// the user closes the browser window.
     pub fn open(&self, profile: &Path, target: &str) -> Result<(), String> {
-        let status = Command::new(&self.executable)
-            .arg("-no-remote")
-            .arg("-profile")
-            .arg(profile)
-            .arg(target)
-            .status()
+        Command::new(&self.executable)
+            .args(launch_arguments(profile, target))
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .map(|_| ())
             .map_err(|error| {
                 format!(
                     "No se pudo iniciar Gecko desde {}: {error}",
                     self.executable.display()
                 )
-            })?;
-
-        if status.success() {
-            Ok(())
-        } else {
-            Err(format!("Gecko terminó con {status}"))
-        }
+            })
     }
 }
 
@@ -92,7 +91,7 @@ pub fn profile_dir() -> Result<PathBuf, String> {
     let profile = storage::data_dir()
         .map_err(|error| error.to_string())?
         .join("GeckoProfile");
-    fs::create_dir_all(&profile).map_err(|error| error.to_string())?;
+    storage::ensure_private_dir(&profile).map_err(|error| error.to_string())?;
     Ok(profile)
 }
 
@@ -138,6 +137,15 @@ user_pref("browser.contentblocking.category", {tracking_protection});
     .map_err(|error| error.to_string())?;
 
     Ok(())
+}
+
+fn launch_arguments(profile: &Path, target: &str) -> [OsString; 4] {
+    [
+        OsString::from("-no-remote"),
+        OsString::from("-profile"),
+        profile.as_os_str().to_os_string(),
+        OsString::from(target),
+    ]
 }
 
 fn gecko_names() -> &'static [&'static str] {
@@ -261,6 +269,18 @@ mod tests {
             first_existing([missing, existing.clone()]),
             Some(existing)
         );
+    }
+
+    #[test]
+    fn launch_arguments_keep_paths_with_spaces_as_single_arguments() {
+        let profile = Path::new("/home/test user/.local/share/linden/GeckoProfile");
+        let arguments = launch_arguments(profile, "https://example.org/a path?q=hello world");
+
+        assert_eq!(arguments[0], "-no-remote");
+        assert_eq!(arguments[1], "-profile");
+        assert_eq!(arguments[2], profile.as_os_str());
+        assert_eq!(arguments[3], "https://example.org/a path?q=hello world");
+        assert_eq!(arguments.len(), 4);
     }
 
     #[test]
