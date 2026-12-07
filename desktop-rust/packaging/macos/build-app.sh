@@ -40,9 +40,14 @@ command -v swiftc >/dev/null 2>&1 || {
   echo "swiftc is required to build the macOS Launch Services bridge" >&2
   exit 1
 }
-swiftc -O -framework AppKit -framework Foundation \
-  "$script_directory/LindenLaunch.swift" \
-  -o "$contents/MacOS/LindenLaunch"
+launcher_arm64="$contents/MacOS/LindenLaunch-arm64"
+launcher_x86_64="$contents/MacOS/LindenLaunch-x86_64"
+swiftc -target arm64-apple-macosx12.0 -O -framework AppKit -framework Foundation \
+  "$script_directory/LindenLaunch.swift" -o "$launcher_arm64"
+swiftc -target x86_64-apple-macosx12.0 -O -framework AppKit -framework Foundation \
+  "$script_directory/LindenLaunch.swift" -o "$launcher_x86_64"
+lipo -create "$launcher_arm64" "$launcher_x86_64" -output "$contents/MacOS/LindenLaunch"
+rm "$launcher_arm64" "$launcher_x86_64"
 
 icon_plist=""
 if [[ -n "$icon_path" ]]; then
