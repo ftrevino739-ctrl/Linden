@@ -11,6 +11,7 @@ app="$2"
 version="${3:-0.2.0}"
 icon_path="${4:-}"
 gecko_directory="${5:-}"
+script_directory="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
 if [[ ! -f "$binary" ]]; then
   echo "Linden binary not found: $binary" >&2
@@ -34,7 +35,14 @@ fi
 contents="$app/Contents"
 resources="$contents/Resources"
 mkdir -p "$contents/MacOS" "$resources"
-install -m 755 "$binary" "$contents/MacOS/linden"
+install -m 755 "$binary" "$contents/MacOS/linden-core"
+command -v swiftc >/dev/null 2>&1 || {
+  echo "swiftc is required to build the macOS Launch Services bridge" >&2
+  exit 1
+}
+swiftc -O -framework AppKit -framework Foundation \
+  "$script_directory/LindenLaunch.swift" \
+  -o "$contents/MacOS/LindenLaunch"
 
 icon_plist=""
 if [[ -n "$icon_path" ]]; then
@@ -55,7 +63,7 @@ cat > "$contents/Info.plist" <<PLIST
   <key>CFBundleName</key><string>Linden</string>
   <key>CFBundleDisplayName</key><string>Linden</string>
   <key>CFBundleIdentifier</key><string>io.linden.browser</string>
-  <key>CFBundleExecutable</key><string>linden</string>
+  <key>CFBundleExecutable</key><string>LindenLaunch</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$version</string>
   <key>CFBundleVersion</key><string>$version</string>
