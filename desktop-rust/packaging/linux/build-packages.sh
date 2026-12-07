@@ -9,6 +9,7 @@ fi
 binary="$1"
 out="$2"
 version="${3:-0.2.0}"
+gecko_directory="${4:-${LINDEN_GECKO_DIR:-}}"
 repo_root="$(cd "$(dirname "$0")/../../.." && pwd)"
 desktop_file="$repo_root/desktop-rust/packaging/linux/linden.desktop"
 icon_file="$repo_root/firefox/branding/linden-drop.svg"
@@ -25,6 +26,16 @@ if ! command -v dpkg-deb >/dev/null 2>&1; then
   echo "dpkg-deb is required to build the Debian package" >&2
   exit 1
 fi
+if [[ -n "$gecko_directory" ]]; then
+  if [[ ! -d "$gecko_directory" ]]; then
+    echo "Gecko runtime directory not found: $gecko_directory" >&2
+    exit 1
+  fi
+  if [[ ! -x "$gecko_directory/linden" && ! -x "$gecko_directory/firefox" ]]; then
+    echo "Gecko runtime directory has no linden or firefox executable: $gecko_directory" >&2
+    exit 1
+  fi
+fi
 if ! command -v rpmbuild >/dev/null 2>&1; then
   echo "rpmbuild is required to build the Fedora/RPM package" >&2
   exit 1
@@ -38,6 +49,10 @@ stage="$work/stage"
 install -D -m 755 "$binary" "$stage/usr/bin/linden"
 install -D -m 644 "$desktop_file" "$stage/usr/share/applications/linden.desktop"
 install -D -m 644 "$icon_file" "$stage/usr/share/icons/hicolor/scalable/apps/linden.svg"
+if [[ -n "$gecko_directory" ]]; then
+  install -d "$stage/usr/lib/linden/gecko"
+  cp -a "$gecko_directory/." "$stage/usr/lib/linden/gecko/"
+fi
 portable="$work/portable/linden-linux-x64"
 mkdir -p "$portable"
 install -m 755 "$binary" "$portable/linden"
@@ -45,6 +60,10 @@ install -m 644 "$desktop_file" "$portable/linden.desktop"
 install -m 644 "$icon_file" "$portable/linden.svg"
 install -m 755 "$portable_install" "$portable/install.sh"
 install -m 755 "$portable_uninstall" "$portable/uninstall.sh"
+if [[ -n "$gecko_directory" ]]; then
+  mkdir -p "$portable/gecko"
+  cp -a "$gecko_directory/." "$portable/gecko/"
+fi
 tar -czf "$out/linden-${version}-linux-x86_64.tar.gz" -C "$work/portable" linden-linux-x64
 
 deb="$work/deb"
@@ -59,7 +78,18 @@ Architecture: amd64
 Maintainer: Linden Project
 Recommends: firefox | firefox-esr
 Description: Linden Gecko browser launcher
- Linden starts Mozilla Gecko with an isolated Linden profile.
+ Linden starts Gecko with an isolated Linden profile.
+CONTROL
+if [[ -n "$gecko_directory" ]]; then
+  cat >> "$deb/DEBIAN/control" <<CONTROL
+ Provides: linden-gecko-runtime
+CONTROL
+else
+  cat >> "$deb/DEBIAN/control" <<CONTROL
+ Recommends: firefox | firefox-esr
+CONTROL
+fi
+cat >> "$deb/DEBIAN/control" <<CONTROL
 CONTROL
 dpkg-deb --build --root-owner-group "$deb" "$out/linden_${version}_amd64.deb"
 
@@ -78,8 +108,6 @@ Source2: linden.svg
 Summary: Linden Gecko browser launcher
 License: MPL-2.0
 BuildArch: x86_64
-Recommends: firefox
-
 %description
 Linden starts Mozilla Gecko with an isolated Linden profile.
 
@@ -97,6 +125,13 @@ install -m 644 %{SOURCE2} %{buildroot}/usr/share/icons/hicolor/scalable/apps/lin
 /usr/bin/linden
 /usr/share/applications/linden.desktop
 /usr/share/icons/hicolor/scalable/apps/linden.svg
+SPEC
+if [[ -n "$gecko_directory" ]]; then
+  cat >> "$rpm_top/SPECS/linden.spec" <<SPEC
+/usr/lib/linden/gecko
+SPEC
+fi
+cat >> "$rpm_top/SPECS/linden.spec" <<SPEC
 
 %changelog
 * Sun Dec 06 2026 Linden Project <maintainers@linden.browser> - $version-1
