@@ -8,7 +8,7 @@ fi
 
 binary="$1"
 app="$2"
-version="${3:-0.2.0}"
+version="${3:-0.3.0}"
 icon_path="${4:-}"
 gecko_directory="${5:-}"
 script_directory="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
