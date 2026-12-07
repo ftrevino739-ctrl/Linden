@@ -25,7 +25,7 @@ impl GeckoRuntime {
 
         if let Some(directory) = env::var_os("LINDEN_GECKO_DIR") {
             let directory = PathBuf::from(directory);
-            if let Some(executable) = first_existing(gecko_names().map(|name| directory.join(name))) {
+            if let Some(executable) = first_existing(gecko_names().iter().map(|name| directory.join(*name))) {
                 return Ok(Self { executable });
             }
             return Err(format!(
