@@ -271,14 +271,18 @@ impl Gateway {
                         let code = item["code"].as_str()?;
                         Some(format!("https://world.openfoodfacts.org/product/{code}"))
                     })?;
+                let condition = [item["brands"].as_str(), item["quantity"].as_str()]
+                    .into_iter()
+                    .flatten()
+                    .collect::<Vec<_>>()
+                    .join(" · ");
                 Some(json!({
                     "title": item["product_name"].as_str().unwrap_or("Producto sin nombre"),
                     "url": product_url,
                     "image": https_url(item["image_front_small_url"].as_str().unwrap_or("")),
                     "price": Value::Null,
                     "currency": "MXN",
-                    "condition": [item["brands"].as_str(), item["quantity"].as_str()]
-                        .into_iter().flatten().collect::<Vec<_>>().join(" · "),
+                    "condition": condition,
                     "seller": "",
                     "freeShipping": false,
                     "store": "Open Food Facts"
