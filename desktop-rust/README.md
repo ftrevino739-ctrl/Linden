@@ -32,7 +32,7 @@ The installers register Linden as an available handler for HTTP/HTTPS links and 
 
 ## Runtime prerequisite and limitations
 
-Install Mozilla Firefox before launching Linden. Firefox supplies Gecko, the actual window, tabs, address bar, web rendering, downloads and extension host. Linden creates a separate Firefox profile and does not alter the normal Firefox profile. The packages above install the Rust launcher and OS shortcuts; they do not bundle Gecko or create a standalone browser UI. Install Mozilla Firefox separately until a complete, launch-tested Gecko payload is included in each platform package.
+Install Mozilla Firefox before launching Linden. Firefox supplies Gecko, the actual window, tabs, address bar, web rendering, downloads and extension host. Linden creates a separate Firefox profile and does not alter the normal Firefox profile. The packages above install the Rust launcher and OS shortcuts; they do not bundle Gecko or create a standalone browser UI.
 
 Public releases still need Windows code signing, Apple Developer ID signing/notarization, and signed Linux repository metadata. Browser QA and a branded Gecko runtime are still release blockers.
 
