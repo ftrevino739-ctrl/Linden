@@ -1,0 +1,229 @@
+name: Publish Linden Launcher
+
+on:
+  push:
+    tags:
+      - "launcher-v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version, for example 0.2.0"
+        required: true
+        default: "0.2.0"
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: linden-launcher-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Validate release version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.value }}
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - name: Read version
+        id: version
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            version="$INPUT_VERSION"
+          else
+            version="${REF_NAME#launcher-v}"
+          fi
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.]+)?$ ]]; then
+            echo "Invalid release version: $version" >&2
+            exit 1
+          fi
+          echo "value=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=launcher-v$version" >> "$GITHUB_OUTPUT"
+
+  windows:
+    name: Build Windows setup
+    needs: prepare
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test and build Linden
+        working-directory: desktop-rust
+        run: |
+          cargo test
+          cargo build --release
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $compiler)) {
+            choco install innosetup --yes --no-progress
+          }
+          if (-not (Test-Path $compiler)) {
+            throw "Inno Setup 6 was not found."
+          }
+      - name: Create installer
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          $destination = Join-Path $env:GITHUB_WORKSPACE "release-assets"
+          New-Item -ItemType Directory -Path $destination -Force | Out-Null
+          $binary = (Resolve-Path "desktop-rust\target\release\linden.exe").Path
+          $script = (Resolve-Path "desktop-rust\packaging\windows\linden.iss").Path
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          & $compiler "/DMyAppVersion=$env:RELEASE_VERSION" "/DBinaryPath=$binary" "/O$destination" $script
+          if ($LASTEXITCODE -ne 0) {
+            throw "Inno Setup failed with exit code $LASTEXITCODE."
+          }
+          if (-not (Test-Path (Join-Path $destination "Linden-Setup-x64.exe"))) {
+            throw "The Windows setup file was not created."
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: launcher-windows
+          path: release-assets/Linden-Setup-x64.exe
+          if-no-files-found: error
+
+  macos:
+    name: Build universal macOS app
+    needs: prepare
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - name: Build both CPU architectures
+        working-directory: desktop-rust
+        run: |
+          cargo test
+          cargo build --release --target aarch64-apple-darwin
+          cargo build --release --target x86_64-apple-darwin
+      - name: Create Linden app, icon and disk image
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          output="$GITHUB_WORKSPACE/release-assets"
+          mkdir -p "$output"
+          lipo -create \
+            desktop-rust/target/aarch64-apple-darwin/release/linden \
+            desktop-rust/target/x86_64-apple-darwin/release/linden \
+            -output "$output/linden"
+
+          iconset="$RUNNER_TEMP/Linden.iconset"
+          mkdir -p "$iconset"
+          for size in 16 32 128 256 512; do
+            for scale in 1 2; do
+              pixels=$((size * scale))
+              suffix=""
+              if [[ "$scale" == "2" ]]; then suffix="@2x"; fi
+              magick -background none -density 600 \
+                "$GITHUB_WORKSPACE/firefox/branding/linden-drop.svg" \
+                -resize "${pixels}x${pixels}" -gravity center \
+                -extent "${pixels}x${pixels}" \
+                "$iconset/icon_${size}x${size}${suffix}.png"
+            done
+          done
+          icon="$output/linden.icns"
+          iconutil -c icns -o "$icon" "$iconset"
+
+          bash desktop-rust/packaging/macos/build-app.sh \
+            "$output/linden" "$output/Linden.app" "$RELEASE_VERSION" "$icon"
+          hdiutil create -volname "Linden" -srcfolder "$output/Linden.app" \
+            -ov -format UDZO "$output/Linden-macos-universal.dmg"
+          ditto -c -k --sequesterRsrc --keepParent \
+            "$output/Linden.app" "$output/Linden-macos-universal.zip"
+          lipo -archs "$output/Linden.app/Contents/MacOS/linden"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: launcher-macos
+          path: |
+            release-assets/Linden-macos-universal.dmg
+            release-assets/Linden-macos-universal.zip
+          if-no-files-found: error
+
+  linux:
+    name: Build Linux packages
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install package tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dpkg-dev rpm
+      - name: Test and build Linden
+        working-directory: desktop-rust
+        run: |
+          cargo test
+          cargo build --release
+      - name: Create Debian, RPM and portable packages
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          output="$GITHUB_WORKSPACE/release-assets"
+          mkdir -p "$output"
+          bash desktop-rust/packaging/linux/build-packages.sh \
+            desktop-rust/target/release/linden "$output" "$RELEASE_VERSION"
+          cp "$output/linden_${RELEASE_VERSION}_amd64.deb" \
+            "$output/Linden-Launcher-linux-x86_64.deb"
+          rpm_file="$(find "$output" -maxdepth 1 -type f -name '*.rpm' -print -quit)"
+          test -n "$rpm_file"
+          cp "$rpm_file" "$output/Linden-Launcher-linux-x86_64.rpm"
+          cp "$output/linden-${RELEASE_VERSION}-linux-x86_64.tar.gz" \
+            "$output/Linden-Launcher-linux-x86_64.tar.gz"
+          dpkg-deb --info "$output/Linden-Launcher-linux-x86_64.deb"
+          rpm -qpl "$output/Linden-Launcher-linux-x86_64.rpm"
+          tar -tzf "$output/Linden-Launcher-linux-x86_64.tar.gz"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: launcher-linux
+          path: |
+            release-assets/Linden-Launcher-linux-x86_64.deb
+            release-assets/Linden-Launcher-linux-x86_64.rpm
+            release-assets/Linden-Launcher-linux-x86_64.tar.gz
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: [prepare, windows, macos, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download platform installers
+        uses: actions/download-artifact@v4
+        with:
+          pattern: launcher-*
+          path: release-assets
+          merge-multiple: true
+      - name: Publish launcher release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Linden Launcher ${{ needs.prepare.outputs.version }}
+          draft: false
+          prerelease: false
+          make_latest: true
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            release-assets/Linden-Setup-x64.exe
+            release-assets/Linden-macos-universal.dmg
+            release-assets/Linden-macos-universal.zip
+            release-assets/Linden-Launcher-linux-x86_64.deb
+            release-assets/Linden-Launcher-linux-x86_64.rpm
+            release-assets/Linden-Launcher-linux-x86_64.tar.gz
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
