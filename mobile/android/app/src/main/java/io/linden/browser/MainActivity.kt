@@ -68,7 +68,7 @@ class MainActivity : Activity() {
                 } else false
             }
         }
-        val navigate = Button(this).apply {
+        val goButton = Button(this).apply {
             text = "Ir"
             isAllCaps = false
             setTextColor(Color.rgb(231, 216, 183))
@@ -78,7 +78,7 @@ class MainActivity : Activity() {
         addressRow.addView(address, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
             marginEnd = dp(8)
         })
-        addressRow.addView(navigate, LinearLayout.LayoutParams(dp(58), dp(48)))
+        addressRow.addView(goButton, LinearLayout.LayoutParams(dp(58), dp(48)))
         header.addView(brand, LinearLayout.LayoutParams(-1, dp(22)))
         header.addView(addressRow)
 
