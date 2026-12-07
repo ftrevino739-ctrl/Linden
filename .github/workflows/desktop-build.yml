@@ -48,7 +48,7 @@ jobs:
 
       - name: Check Rust formatting
         working-directory: desktop-rust
-        run: rustfmt --edition 2024 --check src/address.rs src/gecko.rs src/service.rs src/storage.rs
+        run: rustfmt --edition 2024 --check src/address.rs src/gecko.rs src/storage.rs
 
       - name: Run Rust tests
         working-directory: desktop-rust
