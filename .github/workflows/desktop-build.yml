@@ -48,7 +48,7 @@ jobs:
 
       - name: Check Rust formatting
         working-directory: desktop-rust
-        run: rustfmt --edition 2024 --check src/address.rs src/gecko.rs src/storage.rs
+        run: rustfmt --edition 2024 --check src/address.rs src/gecko.rs src/service.rs src/storage.rs
 
       - name: Run Rust tests
         working-directory: desktop-rust
@@ -61,7 +61,7 @@ jobs:
       - name: Build Windows executable
         if: runner.os == 'Windows'
         working-directory: desktop-rust
-        run: cargo build --release
+        run: cargo build --release --bins
 
       - name: Build Windows installer
         if: runner.os == 'Windows'
@@ -72,7 +72,8 @@ jobs:
           $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (!(Test-Path $compiler)) { throw "Inno Setup compiler not found: $compiler" }
           $binary = (Resolve-Path desktop-rust/target/release/linden.exe).Path
-          & $compiler "/DMyAppVersion=0.3.0" "/DBinaryPath=$binary" "/O$((Resolve-Path desktop-rust/dist).Path)" desktop-rust/packaging/windows/linden.iss
+          $searchBinary = (Resolve-Path desktop-rust/target/release/linden-search.exe).Path
+          & $compiler "/DMyAppVersion=0.3.0" "/DBinaryPath=$binary" "/DSearchBinaryPath=$searchBinary" "/O$((Resolve-Path desktop-rust/dist).Path)" desktop-rust/packaging/windows/linden.iss
 
       - name: Smoke test Windows installer and uninstaller
         if: runner.os == 'Windows'
@@ -85,8 +86,9 @@ jobs:
           $installDir = Join-Path $env:LOCALAPPDATA 'Programs/Linden'
           $binary = Join-Path $installDir 'linden.exe'
           $uninstaller = Join-Path $installDir 'unins000.exe'
+          $searchService = Join-Path $installDir 'linden-search.exe'
           $shortcut = Join-Path $env:APPDATA 'Microsoft/Windows/Start Menu/Programs/Linden.lnk'
-          if (!(Test-Path $binary) -or !(Test-Path $uninstaller) -or !(Test-Path $shortcut)) {
+          if (!(Test-Path $binary) -or !(Test-Path $searchService) -or !(Test-Path $uninstaller) -or !(Test-Path $shortcut)) {
             throw "Installer did not create the expected executable, uninstaller and Start menu shortcut"
           }
           $registered = Get-ItemPropertyValue -Path 'HKCU:\Software\RegisteredApplications' -Name 'Linden'
@@ -111,6 +113,7 @@ jobs:
           $remove = Start-Process -FilePath $uninstaller -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -Wait -PassThru
           if ($remove.ExitCode -ne 0) { throw "Uninstaller failed with exit code $($remove.ExitCode)" }
           if (Test-Path $binary) { throw "Uninstaller left the Linden executable behind" }
+          if (Test-Path $searchService) { throw "Uninstaller left the Linden Search companion behind" }
           if (!(Test-Path $userData)) { throw "Uninstaller removed user settings; browsing data must be preserved" }
           if (Test-Path $shortcut) { throw "Uninstaller left the Start menu shortcut behind" }
           $registeredAfterRemoval = Get-ItemProperty -Path 'HKCU:\Software\RegisteredApplications' -Name 'Linden' -ErrorAction SilentlyContinue
@@ -127,16 +130,17 @@ jobs:
         if: runner.os == 'macOS'
         working-directory: desktop-rust
         run: |
-          cargo build --release --target aarch64-apple-darwin
-          cargo build --release --target x86_64-apple-darwin
+          cargo build --release --bins --target aarch64-apple-darwin
+          cargo build --release --bins --target x86_64-apple-darwin
           mkdir -p dist
           lipo -create target/aarch64-apple-darwin/release/linden target/x86_64-apple-darwin/release/linden -output dist/linden
+          lipo -create target/aarch64-apple-darwin/release/linden-search target/x86_64-apple-darwin/release/linden-search -output dist/linden-search
 
       - name: Create macOS application and disk image
         if: runner.os == 'macOS'
         working-directory: desktop-rust
         run: |
-          bash packaging/macos/build-app.sh dist/linden dist/Linden.app 0.3.0
+          LINDEN_SEARCH_BINARY="$PWD/dist/linden-search" bash packaging/macos/build-app.sh dist/linden dist/Linden.app 0.3.0
           ditto -c -k --sequesterRsrc --keepParent dist/Linden.app dist/Linden-macos-universal.zip
           hdiutil create -volname Linden -srcfolder dist/Linden.app -ov -format UDZO dist/Linden-macos-universal.dmg
 
@@ -154,10 +158,14 @@ jobs:
           grep -Fq 'xhtml' <<<"$document_types"
           test -x dist/Linden.app/Contents/MacOS/LindenLaunch
           test -x dist/Linden.app/Contents/MacOS/linden-core
+          test -x dist/Linden.app/Contents/MacOS/linden-search
           launcher_architectures="$(lipo -archs dist/Linden.app/Contents/MacOS/LindenLaunch)"
           printf 'Launch Services bridge architectures: %s\n' "$launcher_architectures"
           grep -q arm64 <<<"$launcher_architectures"
           grep -q x86_64 <<<"$launcher_architectures"
+          search_architectures="$(lipo -archs dist/Linden.app/Contents/MacOS/linden-search)"
+          grep -q arm64 <<<"$search_architectures"
+          grep -q x86_64 <<<"$search_architectures"
           architectures="$(lipo -archs dist/Linden.app/Contents/MacOS/linden-core)"
           printf 'Universal architectures: %s\n' "$architectures"
           grep -q arm64 <<<"$architectures"
@@ -213,8 +221,8 @@ jobs:
         if: runner.os == 'Linux'
         working-directory: desktop-rust
         run: |
-          cargo build --release
-          bash packaging/linux/build-packages.sh target/release/linden dist 0.3.0
+          cargo build --release --bins
+          LINDEN_SEARCH_BINARY="$PWD/target/release/linden-search" bash packaging/linux/build-packages.sh target/release/linden dist 0.3.0
           bash packaging/linux/test-packages.sh dist
 
       - name: Upload Windows installer
