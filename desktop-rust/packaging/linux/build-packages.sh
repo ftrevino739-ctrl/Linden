@@ -8,6 +8,7 @@ fi
 
 binary="$1"
 out="$2"
+search_binary="${LINDEN_SEARCH_BINARY:-$(dirname "$binary")/linden-search}"
 version="${3:-0.3.0}"
 gecko_directory="${4:-${LINDEN_GECKO_DIR:-}}"
 repo_root="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -16,7 +17,7 @@ icon_file="$repo_root/firefox/branding/linden-drop.svg"
 portable_install="$repo_root/packaging/linux/install.sh"
 portable_uninstall="$repo_root/packaging/linux/uninstall.sh"
 
-for required in "$binary" "$desktop_file" "$icon_file" "$portable_install" "$portable_uninstall"; do
+for required in "$binary" "$search_binary" "$desktop_file" "$icon_file" "$portable_install" "$portable_uninstall"; do
   if [[ ! -f "$required" ]]; then
     echo "Required packaging input not found: $required" >&2
     exit 1
@@ -49,12 +50,14 @@ trap 'rm -rf "$work"' EXIT
 
 stage="$work/stage"
 install -D -m 755 "$binary" "$stage/usr/bin/linden"
+install -D -m 755 "$search_binary" "$stage/usr/bin/linden-search"
 install -D -m 644 "$desktop_file" "$stage/usr/share/applications/linden.desktop"
 install -D -m 644 "$icon_file" "$stage/usr/share/icons/hicolor/scalable/apps/linden.svg"
 
 portable="$work/portable/linden-linux-x64"
 mkdir -p "$portable"
 install -m 755 "$binary" "$portable/linden"
+install -m 755 "$search_binary" "$portable/linden-search"
 install -m 644 "$desktop_file" "$portable/linden.desktop"
 install -m 644 "$icon_file" "$portable/linden.svg"
 install -m 755 "$portable_install" "$portable/install.sh"
@@ -90,6 +93,7 @@ dpkg-deb --build --root-owner-group "$deb" "$out/linden_${version}_amd64.deb"
 rpm_top="$work/rpmbuild"
 mkdir -p "$rpm_top/BUILD" "$rpm_top/RPMS" "$rpm_top/SOURCES" "$rpm_top/SPECS" "$rpm_top/SRPMS"
 cp "$binary" "$rpm_top/SOURCES/linden"
+cp "$search_binary" "$rpm_top/SOURCES/linden-search"
 cp "$desktop_file" "$rpm_top/SOURCES/linden.desktop"
 cp "$icon_file" "$rpm_top/SOURCES/linden.svg"
 
@@ -110,8 +114,9 @@ Name: linden
 Version: $version
 Release: 1%{?dist}
 Source0: linden
-Source1: linden.desktop
-Source2: linden.svg
+Source1: linden-search
+Source2: linden.desktop
+Source3: linden.svg
 Summary: Linden Gecko browser
 License: MPL-2.0
 BuildArch: x86_64
@@ -127,12 +132,14 @@ Linden starts Gecko with an isolated Linden profile.
 %install
 mkdir -p %{buildroot}/usr/bin %{buildroot}/usr/share/applications %{buildroot}/usr/share/icons/hicolor/scalable/apps
 install -m 755 %{SOURCE0} %{buildroot}/usr/bin/linden
-install -m 644 %{SOURCE1} %{buildroot}/usr/share/applications/linden.desktop
-install -m 644 %{SOURCE2} %{buildroot}/usr/share/icons/hicolor/scalable/apps/linden.svg
+install -m 755 %{SOURCE1} %{buildroot}/usr/bin/linden-search
+install -m 644 %{SOURCE2} %{buildroot}/usr/share/applications/linden.desktop
+install -m 644 %{SOURCE3} %{buildroot}/usr/share/icons/hicolor/scalable/apps/linden.svg
 $rpm_gecko_install
 
 %files
 /usr/bin/linden
+/usr/bin/linden-search
 /usr/share/applications/linden.desktop
 /usr/share/icons/hicolor/scalable/apps/linden.svg
 $rpm_gecko_files
