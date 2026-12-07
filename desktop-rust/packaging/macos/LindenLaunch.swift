@@ -20,7 +20,7 @@ final class LindenAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
-        dispatch(urls.map(\\.absoluteString))
+        dispatch(urls.map(\.absoluteString))
     }
 
     func application(_ sender: NSApplication, openFiles filenames: [String]) {
