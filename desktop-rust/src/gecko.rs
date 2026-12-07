@@ -188,6 +188,11 @@ fn bundled_candidates() -> Vec<PathBuf> {
                     .join("../lib64/linden/gecko")
                     .join(name),
             );
+            candidates.push(
+                application_directory
+                    .join("../share/linden/gecko")
+                    .join(name),
+            );
         }
     }
 
