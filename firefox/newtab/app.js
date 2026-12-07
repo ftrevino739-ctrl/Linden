@@ -17,7 +17,6 @@ const queryInput = document.querySelector("#query");
 const newsSection = document.querySelector(".news");
 const homeButton = document.querySelector("#home-button");
 const historyDialog = document.querySelector("#history-dialog");
-const aiDialog = document.querySelector("#ai-dialog");
 const bookmarkletsDialog = document.querySelector("#bookmarklets-dialog");
 const bookmarkletList = document.querySelector("#bookmarklet-list");
 const bookmarkletStatus = document.querySelector("#bookmarklet-status");
@@ -64,8 +63,6 @@ document.querySelectorAll(".filter").forEach(button => button.addEventListener("
 
 document.querySelector("#history-button").addEventListener("click", openHistory);
 document.querySelector("#history-close").addEventListener("click", () => historyDialog.close());
-document.querySelector("#ai-button").addEventListener("click", () => aiDialog.showModal());
-document.querySelector("#ai-close").addEventListener("click", () => aiDialog.close());
 document.querySelector("#bookmarklets-button").addEventListener("click", openBookmarklets);
 document.querySelector("#bookmarklets-close").addEventListener("click", () => bookmarkletsDialog.close());
 document.querySelector("#bookmarklet-form").addEventListener("submit", saveBookmarklet);
@@ -190,7 +187,7 @@ function renderResults(payload) {
 function renderAlternatives(alternatives) {
   if (!Array.isArray(alternatives) || !alternatives.length) return "";
   return '<div class="marketplace-links"><h3>Explorar otras tiendas</h3>' + alternatives.map(item =>
-    '<a href="' + safeUrl(item.url) + '" target="_blank" rel="noopener noreferrer">' + escapeHTML(item.name) + ' ↗</a>'
+    '<a href="' + externalLinkAttributes(item.url) + '" target="_blank" rel="noopener noreferrer">' + escapeHTML(item.name) + ' ↗</a>'
   ).join("") + '</div>';
 }
 
@@ -209,6 +206,13 @@ function safeUrl(value) {
   } catch {
     return "";
   }
+}
+
+function externalLinkAttributes(value) {
+  const url = safeUrl(value);
+  return url
+    ? 'href="' + url + '" target="_blank" rel="noopener noreferrer"'
+    : 'aria-disabled="true" tabindex="-1"';
 }
 
 function safeMapEmbed(value) {
@@ -257,7 +261,7 @@ async function openHistory() {
       const title = escapeHTML(entry.title || entry.url);
       const url = safeUrl(entry.url);
       const date = entry.lastVisitTime ? new Intl.DateTimeFormat("es-MX", { dateStyle: "short", timeStyle: "short" }).format(new Date(entry.lastVisitTime)) : "";
-      return '<a class="history-entry" href="' + url + '" target="_blank" rel="noopener noreferrer"><span>' + title + '</span><small>' + escapeHTML(date) + '</small></a>';
+      return '<a class="history-entry" href="' + externalLinkAttributes(entry.url) + '" target="_blank" rel="noopener noreferrer"><span>' + title + '</span><small>' + escapeHTML(date) + '</small></a>';
     }).join("") : '<p class="dialog-muted">Todavía no hay páginas en el historial.</p>';
   } catch (error) {
     console.error("Linden history:", error);
@@ -422,8 +426,8 @@ function renderNews() {
       : '<div class="story-visual fallback-visual" aria-hidden="true"></div>';
     return '<article class="story">' + visual +
       '<div class="story-meta"><span>' + escapeHTML(item.label) + '</span><time>' + date + '</time></div>' +
-      '<h3><a href="' + safeUrl(item.link) + '" target="_blank" rel="noopener noreferrer">' + title + '</a></h3>' +
-      '<p>' + summary + '</p><a class="read" href="' + safeUrl(item.link) + '" target="_blank" rel="noopener noreferrer">Leer noticia <span aria-hidden="true">↗</span></a></article>';
+      '<h3><a href="' + externalLinkAttributes(item.link) + '" target="_blank" rel="noopener noreferrer">' + title + '</a></h3>' +
+      '<p>' + summary + '</p><a class="read" href="' + externalLinkAttributes(item.link) + '" target="_blank" rel="noopener noreferrer">Leer noticia <span aria-hidden="true">↗</span></a></article>';
   }).join("");
 }
 
