@@ -8,7 +8,7 @@ fi
 
 binary="$1"
 out="$2"
-version="${3:-0.2.0}"
+version="${3:-0.3.0}"
 gecko_directory="${4:-${LINDEN_GECKO_DIR:-}}"
 repo_root="$(cd "$(dirname "$0")/../../.." && pwd)"
 desktop_file="$repo_root/desktop-rust/packaging/linux/linden.desktop"
