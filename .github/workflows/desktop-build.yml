@@ -85,6 +85,19 @@ jobs:
           if (!(Test-Path $binary) -or !(Test-Path $uninstaller) -or !(Test-Path $shortcut)) {
             throw "Installer did not create the expected executable, uninstaller and Start menu shortcut"
           }
+          $registered = Get-ItemPropertyValue -Path 'HKCU:\Software\RegisteredApplications' -Name 'Linden'
+          if ($registered -ne 'Software\Linden\Linden\Capabilities') {
+            throw "Linden was not registered in Windows Default Apps capabilities"
+          }
+          $capabilities = 'HKCU:\Software\Linden\Linden\Capabilities'
+          $urls = Get-ItemProperty -Path (Join-Path $capabilities 'URLAssociations')
+          $files = Get-ItemProperty -Path (Join-Path $capabilities 'FileAssociations')
+          if ($urls.http -ne 'LindenHTTP' -or $urls.https -ne 'LindenHTTPS') {
+            throw "Linden URL protocol associations were not registered"
+          }
+          if ($files.'.html' -ne 'LindenHTML' -or $files.'.htm' -ne 'LindenHTML') {
+            throw "Linden HTML document associations were not registered"
+          }
           $config = & $binary --print-config 2>&1
           if ($LASTEXITCODE -ne 0 -or ($config -join "`n") -notmatch '"theme": "dark-glass"') {
             throw "Installed Linden launcher failed its config smoke test: $config"
@@ -96,6 +109,11 @@ jobs:
           if (Test-Path $binary) { throw "Uninstaller left the Linden executable behind" }
           if (!(Test-Path $userData)) { throw "Uninstaller removed user settings; browsing data must be preserved" }
           if (Test-Path $shortcut) { throw "Uninstaller left the Start menu shortcut behind" }
+          $registeredAfterRemoval = Get-ItemProperty -Path 'HKCU:\Software\RegisteredApplications' -Name 'Linden' -ErrorAction SilentlyContinue
+          if ($null -ne $registeredAfterRemoval) { throw "Uninstaller left Linden registered in Windows Default Apps" }
+          if (Test-Path 'HKCU:\Software\Classes\LindenHTTP' -or Test-Path 'HKCU:\Software\Classes\LindenHTTPS') {
+            throw "Uninstaller left Linden URL protocol registrations behind"
+          }
 
       - name: Install macOS Rust targets
         if: runner.os == 'macOS'
@@ -123,6 +141,13 @@ jobs:
         working-directory: desktop-rust
         run: |
           plutil -lint dist/Linden.app/Contents/Info.plist
+          plist="dist/Linden.app/Contents/Info.plist"
+          url_schemes="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes:0:CFBundleURLSchemes' "$plist")"
+          grep -Fq 'http' <<<"$url_schemes"
+          grep -Fq 'https' <<<"$url_schemes"
+          document_types="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDocumentTypes:0:CFBundleTypeExtensions' "$plist")"
+          grep -Fq 'html' <<<"$document_types"
+          grep -Fq 'xhtml' <<<"$document_types"
           architectures="$(lipo -archs dist/Linden.app/Contents/MacOS/linden)"
           printf 'Universal architectures: %s\n' "$architectures"
           grep -q arm64 <<<"$architectures"
