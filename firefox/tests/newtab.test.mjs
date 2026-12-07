@@ -145,11 +145,13 @@ test("bookmarklet manager stores user scripts without executing them in the exte
   assert.match(css, /\.bookmarklet-item/);
 });
 
-test("Linden visual system uses a dark glass base with restrained gold accents", () => {
+test("Linden Start uses a matte dark palette and a quiet brass accent", () => {
   assert.match(css, /color-scheme:\s*dark/);
-  assert.match(css, /backdrop-filter:\s*blur\(24px\)/);
+  assert.doesNotMatch(css, /backdrop-filter\s*:/);
+  assert.doesNotMatch(css, /radial-gradient|linear-gradient/);
   assert.match(css, /--gold:\s*#b69a61/);
   assert.match(css, /#101113/);
+  assert.match(css, /#191a1c/);
 });
 
 
@@ -172,11 +174,11 @@ test("Firefox sidebar exposes provider selection and safe page-context sharing",
   assert.match(sidebarJs, /navigator\.clipboard\.writeText/);
 });
 
-test("Linden Start has neutral dark glass surfaces without gold or neon styling", () => {
-  assert.match(css, /backdrop-filter:\s*blur\(24px\)/);
-  assert.match(css, /rgba\(255, 255, 255, \.055\)/);
+test("Linden Start keeps surfaces flat and avoids decorative glow effects", () => {
+  assert.doesNotMatch(css, /backdrop-filter\s*:/);
+  assert.doesNotMatch(css, /radial-gradient|linear-gradient|#[0-9a-f]*(?:ff00ff|00ffff|39ff14)/i);
   assert.match(css, /#101113/);
-  assert.doesNotMatch(css, /#[0-9a-f]*(?:ff00ff|00ffff|39ff14)/i);
+  assert.match(css, /border-bottom:\s*1px solid #303238/);
 });
 
 
