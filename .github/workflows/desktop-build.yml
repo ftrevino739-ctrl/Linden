@@ -188,16 +188,14 @@ jobs:
           exit 0
           SHIM
           chmod 755 "$core"
-          printf '%s\\n' '<!doctype html><title>Linden OS open test</title>' > "$html_file"
+          printf '%s\n' '<!doctype html><title>Linden OS open test</title>' > "$html_file"
           open -a "$app" "https://example.org/linden-first-open"
           sleep 0.15
           open -a "$app" "https://example.org/linden-second-open"
           sleep 0.15
           open -a "$app" "$html_file"
           for attempt in $(seq 1 50); do
-            if grep -Fq 'https://example.org/linden-first-open' "$launch_log" \\
-              && grep -Fq 'https://example.org/linden-second-open' "$launch_log" \\
-              && grep -Fq "$file_url" "$launch_log"; then
+            if grep -Fq 'https://example.org/linden-first-open' "$launch_log" && grep -Fq 'https://example.org/linden-second-open' "$launch_log" && grep -Fq "$file_url" "$launch_log"; then
               break
             fi
             sleep 0.1
