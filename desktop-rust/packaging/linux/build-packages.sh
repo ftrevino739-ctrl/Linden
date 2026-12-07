@@ -65,7 +65,8 @@ if [[ -n "$gecko_directory" ]]; then
   install -d "$stage/usr/lib/linden/gecko" "$portable/gecko"
   cp -a "$gecko_directory/." "$stage/usr/lib/linden/gecko/"
   cp -a "$gecko_directory/." "$portable/gecko/"
-  runtime_dependency="Provides: linden-gecko-runtime"
+  runtime_dependency="Provides: linden-gecko-runtime
+Depends: libc6 (>= 2.17), libstdc++6, libgtk-3-0, libdbus-glib-1-2, libasound2, libxt6, libnss3, libx11-xcb1, libxcomposite1, libxdamage1, libxrandr2, libgbm1, libpango-1.0-0, libxfixes3, libxrender1, libxext6"
 fi
 
 tar -czf "$out/linden-${version}-linux-x86_64.tar.gz" -C "$work/portable" linden-linux-x64
@@ -98,7 +99,7 @@ rpm_gecko_files=""
 if [[ -n "$gecko_directory" ]]; then
   mkdir -p "$rpm_top/SOURCES/gecko"
   cp -a "$gecko_directory/." "$rpm_top/SOURCES/gecko/"
-  rpm_recommends=""
+  rpm_recommends="Requires: gtk3, dbus-glib, alsa-lib, libXt, nss, libX11-xcb, libXcomposite, libXdamage, libXrandr, mesa-libgbm, pango, libXfixes, libXrender, libXext"
   rpm_gecko_install="install -d %{buildroot}/usr/lib/linden/gecko
 cp -a \"$rpm_top/SOURCES/gecko/.\" %{buildroot}/usr/lib/linden/gecko/"
   rpm_gecko_files="/usr/lib/linden/gecko"
