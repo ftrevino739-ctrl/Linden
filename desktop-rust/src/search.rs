@@ -470,15 +470,21 @@ mod tests {
     #[test]
     fn image_search_matches_image_alt_text() {
         let mut source = document(
-            "Fotografía de naturaleza",
+            "Galería de gato naranja",
             "https://example.test/page",
-            "Galería",
+            "Fotografía de naturaleza",
             "",
         );
-        source.images.push(IndexedImage {
-            alt: "gato naranja".into(),
-            image_url: "https://images.example.test/cat.webp".into(),
-        });
+        source.images.extend([
+            IndexedImage {
+                alt: "gato naranja".into(),
+                image_url: "https://images.example.test/cat.webp".into(),
+            },
+            IndexedImage {
+                alt: "perro".into(),
+                image_url: "https://images.example.test/dog.webp".into(),
+            },
+        ]);
 
         let results = rank_local_documents("gato naranja", &[source], true, 8);
 
