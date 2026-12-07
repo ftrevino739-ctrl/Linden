@@ -26,7 +26,7 @@ Lookup order:
 4. `LINDEN_FIREFOX_BIN`: compatibility override during migration.
 5. A system Firefox installation, also a temporary compatibility fallback.
 
-The launcher creates a separate Linden profile and starts Gecko with `-no-remote -profile`. It does not use or change the user's normal Firefox profile.
+The launcher creates a separate Linden profile and starts Gecko with `-no-remote -profile`. It does not use or change the user's normal Firefox profile. Gecko is started as a detached child process with standard streams disconnected, so URL launches return control to the calling OS application immediately. The profile and application data directories are restricted to the current user on Unix systems.
 
 ### Bundle layout
 
@@ -82,6 +82,10 @@ The production gateway remains Node.js. The next search migration is to make the
 ### Crawler and index
 
 The crawler, sitemap queue, robots policy and DNS pinning are still in Node.js. Port those modules separately with the existing fixture tests as the compatibility contract. Do not enable a Rust or Node crawl against the existing `linden-index` volume until a disposable copy has been validated, the queue size has been compared and a rollback copy has been preserved.
+
+### Operating-system registration
+
+The Windows installer adds per-user HTTP/HTTPS and HTML/XHTML ProgIDs and registers the corresponding Default Apps capabilities. It never writes Windows' protected user-choice defaults. The macOS app bundle declares HTTP/HTTPS URL schemes and HTML/XHTML document types for Launch Services. Linux desktop entries declare the equivalent MIME and URL handlers. In each case the user remains in control of choosing Linden as the default browser.
 
 ### Browser chrome
 
