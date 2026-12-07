@@ -3,6 +3,7 @@ pub mod gecko;
 pub mod search;
 pub mod settings;
 pub mod storage;
+pub mod service;
 
 use std::{env, process::ExitCode};
 
@@ -165,6 +166,10 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+
+    if let Err(error) = service::ensure_started(&data_directory) {
+        eprintln!("Búsqueda local de Linden no disponible: {error}");
+    }
 
     let profile = match profile_dir() {
         Ok(path) => path,
