@@ -1,4 +1,4 @@
-name: Publish Linden Launcher
+name: Publish Linden Browser
 
 on:
   push:
@@ -49,7 +49,7 @@ jobs:
           echo "tag=launcher-v$version" >> "$GITHUB_OUTPUT"
 
   windows:
-    name: Build Windows setup
+    name: Build Windows browser setup
     needs: prepare
     runs-on: windows-latest
     steps:
@@ -70,6 +70,21 @@ jobs:
           if (-not (Test-Path $compiler)) {
             throw "Inno Setup 6 was not found."
           }
+      - name: Install the Gecko runtime
+        shell: pwsh
+        run: |
+          choco install firefox --yes --no-progress
+          $source = Join-Path $env:ProgramFiles "Mozilla Firefox"
+          $runtime = Join-Path $env:GITHUB_WORKSPACE "release-assets\\gecko"
+          if (!(Test-Path (Join-Path $source "firefox.exe"))) {
+            throw "Mozilla Firefox runtime was not found after installation."
+          }
+          New-Item -ItemType Directory -Path $runtime -Force | Out-Null
+          Copy-Item -Path (Join-Path $source "*") -Destination $runtime -Recurse -Force
+          if (!(Test-Path (Join-Path $runtime "firefox.exe"))) {
+            throw "Firefox executable was not copied into the Linden package."
+          }
+
       - name: Create installer
         shell: pwsh
         env:
@@ -94,7 +109,7 @@ jobs:
           if-no-files-found: error
 
   macos:
-    name: Build universal macOS app
+    name: Build universal macOS browser
     needs: prepare
     runs-on: macos-latest
     steps:
@@ -139,8 +154,19 @@ jobs:
           icon="$output/linden.icns"
           iconutil -c icns -o "$icon" "$iconset"
 
+          firefox_dmg="$RUNNER_TEMP/firefox.dmg"
+          mountpoint="$RUNNER_TEMP/firefox-volume"
+          mkdir -p "$mountpoint" "$output/gecko"
+          curl --fail --location --retry 3 \
+            "https://download.mozilla.org/?product=firefox-latest-ssl&os=osx&lang=en-US" \
+            --output "$firefox_dmg"
+          hdiutil attach "$firefox_dmg" -readonly -nobrowse -mountpoint "$mountpoint"
+          ditto "$mountpoint/Firefox.app" "$output/gecko/Firefox.app"
+          hdiutil detach "$mountpoint" -quiet
+          test -x "$output/gecko/Firefox.app/Contents/MacOS/firefox"
+
           bash desktop-rust/packaging/macos/build-app.sh \
-            "$output/linden" "$output/Linden.app" "$RELEASE_VERSION" "$icon"
+            "$output/linden" "$output/Linden.app" "$RELEASE_VERSION" "$icon" "$output/gecko"
           hdiutil create -volname "Linden" -srcfolder "$output/Linden.app" \
             -ov -format UDZO "$output/Linden-macos-universal.dmg"
           ditto -c -k --sequesterRsrc --keepParent \
@@ -155,7 +181,7 @@ jobs:
           if-no-files-found: error
 
   linux:
-    name: Build Linux packages
+    name: Build Linux browser packages
     needs: prepare
     runs-on: ubuntu-latest
     steps:
@@ -177,16 +203,22 @@ jobs:
           set -euo pipefail
           output="$GITHUB_WORKSPACE/release-assets"
           mkdir -p "$output"
+          mkdir -p "$output/gecko"
+          curl --fail --location --retry 3 \
+            "https://download.mozilla.org/?product=firefox-latest-ssl&os=linux64&lang=en-US" \
+            --output "$RUNNER_TEMP/firefox-linux.tar.xz"
+          tar -xf "$RUNNER_TEMP/firefox-linux.tar.xz" -C "$output/gecko"
+          test -x "$output/gecko/firefox/firefox"
           bash desktop-rust/packaging/linux/build-packages.sh \
-            desktop-rust/target/release/linden "$output" "$RELEASE_VERSION"
+            desktop-rust/target/release/linden "$output" "$RELEASE_VERSION" "$output/gecko/firefox"
           cp "$output/linden_${RELEASE_VERSION}_amd64.deb" \
-            "$output/Linden-Launcher-linux-x86_64.deb"
+            "$output/Linden-linux-x86_64.deb"
           rpm_file="$(find "$output" -maxdepth 1 -type f -name '*.rpm' -print -quit)"
           test -n "$rpm_file"
-          cp "$rpm_file" "$output/Linden-Launcher-linux-x86_64.rpm"
+          cp "$rpm_file" "$output/Linden-linux-x86_64.rpm"
           cp "$output/linden-${RELEASE_VERSION}-linux-x86_64.tar.gz" \
-            "$output/Linden-Launcher-linux-x86_64.tar.gz"
-          dpkg-deb --info "$output/Linden-Launcher-linux-x86_64.deb"
+            "$output/Linden-linux-x86_64.tar.gz"
+          dpkg-deb --info "$output/Linden-linux-x86_64.deb"
           rpm -qpl "$output/Linden-Launcher-linux-x86_64.rpm"
           tar -tzf "$output/Linden-Launcher-linux-x86_64.tar.gz"
       - uses: actions/upload-artifact@v4
@@ -199,7 +231,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    name: Publish GitHub Release
+    name: Publish GitHub browser release
     needs: [prepare, windows, macos, linux]
     runs-on: ubuntu-latest
     steps:
@@ -214,7 +246,7 @@ jobs:
         with:
           tag_name: ${{ needs.prepare.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          name: Linden Launcher ${{ needs.prepare.outputs.version }}
+          name: Linden Browser ${{ needs.prepare.outputs.version }}
           draft: false
           prerelease: false
           make_latest: true
