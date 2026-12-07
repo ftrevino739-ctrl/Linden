@@ -1,0 +1,16 @@
+[package]
+name = "linden-mobile-core"
+version = "0.1.0"
+edition = "2024"
+license = "MPL-2.0"
+description = "Shared Rust navigation logic for Linden mobile apps"
+
+[lib]
+name = "linden_mobile_core"
+crate-type = ["staticlib", "cdylib"]
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+
+[dependencies]
+url = "2"
