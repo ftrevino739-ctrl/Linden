@@ -14,4 +14,7 @@ if [ -d "$source_dir/gecko" ]; then
   install -d "$HOME/.local/share/linden/gecko"
   cp -R "$source_dir/gecko/." "$HOME/.local/share/linden/gecko/"
 fi
+if command -v update-desktop-database >/dev/null 2>&1; then
+  update-desktop-database "$app_dir" >/dev/null 2>&1 || true
+fi
 printf '%s\n' 'Linden launcher installed in ~/.local. Mozilla Firefox must be installed separately until Linden ships its own Gecko build.'
