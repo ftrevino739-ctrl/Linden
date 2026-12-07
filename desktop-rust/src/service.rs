@@ -70,13 +70,17 @@ pub fn ensure_started(data_directory: &Path) -> Result<(), String> {
 
 fn configured_port() -> Result<u16, String> {
     match env::var("LINDEN_SEARCH_PORT") {
-        Ok(value) => value
-            .parse::<u16>()
-            .ok()
-            .filter(|port| *port != 0)
-            .ok_or_else(|| "LINDEN_SEARCH_PORT debe ser un puerto TCP entre 1 y 65535.".into()),
+        Ok(value) => parse_port(&value),
         Err(_) => Ok(DEFAULT_PORT),
     }
+}
+
+fn parse_port(value: &str) -> Result<u16, String> {
+    value
+        .parse::<u16>()
+        .ok()
+        .filter(|port| *port != 0)
+        .ok_or_else(|| "LINDEN_SEARCH_PORT debe ser un puerto TCP entre 1 y 65535.".into())
 }
 
 fn search_executable() -> Result<PathBuf, String> {
@@ -162,8 +166,9 @@ mod tests {
 
     #[test]
     fn invalid_search_ports_are_rejected() {
-        assert!("0".parse::<u16>().ok().filter(|port| *port != 0).is_none());
-        assert!("not-a-port".parse::<u16>().is_err());
-        assert!("8787".parse::<u16>().is_ok());
+        assert!(parse_port("0").is_err());
+        assert!(parse_port("65536").is_err());
+        assert!(parse_port("not-a-port").is_err());
+        assert_eq!(parse_port("8787").unwrap(), 8787);
     }
 }
