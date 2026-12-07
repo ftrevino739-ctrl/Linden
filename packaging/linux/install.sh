@@ -8,7 +8,7 @@ install -d "$bin_dir" "$app_dir" "$icon_dir"
 install -m 0755 "$source_dir/linden" "$bin_dir/linden"
 # Desktop Entry Exec values must quote executable paths containing spaces.
 escaped_bin_dir=$(printf '%s' "$bin_dir" | sed 's/[\\&|]/\\&/g')
-sed "s|^Exec=.*|Exec=\"$escaped_bin_dir/linden\" %U|" "$source_dir/linden.desktop" > "$app_dir/linden.desktop"
+sed "s|^Exec=.*|Exec=\"$escaped_bin_dir/linden\" %u|" "$source_dir/linden.desktop" > "$app_dir/linden.desktop"
 install -m 0644 "$source_dir/linden.svg" "$icon_dir/linden.svg"
 if [ -d "$source_dir/gecko" ]; then
   install -d "$HOME/.local/share/linden/gecko"
