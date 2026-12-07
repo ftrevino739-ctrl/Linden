@@ -133,7 +133,7 @@ function renderResults(payload) {
     resultsGrid.innerHTML = items.map(item => {
       const image = safeUrl(item.img_src || item.thumbnail);
       const link = safeUrl(item.url);
-      return '<a class="image-result" href="' + link + '" target="_blank" rel="noopener noreferrer">' +
+      return '<a class="image-result" ' + externalLinkAttributes(item.url) + '>' +
         (image ? '<img src="' + image + '" alt="' + escapeHTML(item.title) + '" loading="lazy" referrerpolicy="no-referrer">' : '<span class="image-placeholder"></span>') +
         '<span>' + escapeHTML(item.title) + '</span><small>' + escapeHTML(item.engine || hostOf(link)) + '</small></a>';
     }).join("");
@@ -143,16 +143,16 @@ function renderResults(payload) {
   if (searchType === "shopping") {
     resultsGrid.className = "results-grid shopping-results";
     resultsGrid.innerHTML = items.map(item => {
-      const link = safeUrl(item.url);
+      const linkAttributes = externalLinkAttributes(item.url);
       const image = safeUrl(item.image);
       const price = item.price === null || item.price === undefined
         ? '<span class="no-price">Consultar precio</span>'
         : '<strong>' + formatPrice(item.price, item.currency || "MXN") + '</strong>';
-      return '<article class="product-result"><a class="product-picture" href="' + link + '" target="_blank" rel="noopener noreferrer">' +
+      return '<article class="product-result"><a class="product-picture" ' + linkAttributes + '>' +
         (image ? '<img src="' + image + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="image-placeholder"></span>') +
-        '</a><div class="product-info"><h3><a href="' + link + '" target="_blank" rel="noopener noreferrer">' + escapeHTML(item.title) + '</a></h3>' +
+        '</a><div class="product-info"><h3><a ' + linkAttributes + '>' + escapeHTML(item.title) + '</a></h3>' +
         price + '<small>' + escapeHTML([item.store, item.condition, item.freeShipping ? "Envío gratis" : ""].filter(Boolean).join(" · ")) + '</small>' +
-        '<a class="result-action" href="' + link + '" target="_blank" rel="noopener noreferrer">Ver oferta ↗</a></div></article>';
+        '<a class="result-action" ' + linkAttributes + '>Ver oferta ↗</a></div></article>';
     }).join("") + renderAlternatives(payload.alternatives);
     return;
   }
@@ -162,8 +162,8 @@ function renderResults(payload) {
     const firstMap = items.find(item => safeMapEmbed(item.embed));
     const map = firstMap ? '<div class="map-frame"><iframe title="Mapa de OpenStreetMap" loading="lazy" src="' + escapeHTML(safeMapEmbed(firstMap.embed)) + '" referrerpolicy="no-referrer"></iframe><small>© OpenStreetMap contributors</small></div>' : "";
     resultsGrid.innerHTML = map + '<div class="map-list">' + items.map(item => {
-      const link = safeUrl(item.url);
-      return '<a class="map-result" href="' + link + '" target="_blank" rel="noopener noreferrer"><span class="map-pin">⌖</span><span><b>' + escapeHTML(item.title) + '</b><small>' + escapeHTML(item.address || "") + '</small><em>' + escapeHTML(item.type || "Lugar") + '</em></span><strong>↗</strong></a>';
+      const linkAttributes = externalLinkAttributes(item.url);
+      return '<a class="map-result" ' + linkAttributes + '><span class="map-pin">⌖</span><span><b>' + escapeHTML(item.title) + '</b><small>' + escapeHTML(item.address || "") + '</small><em>' + escapeHTML(item.type || "Lugar") + '</em></span><strong>↗</strong></a>';
     }).join("") + '</div><p class="map-attribution">' + escapeHTML(payload.attribution || "© OpenStreetMap contributors") + '</p>';
     return;
   }
@@ -174,11 +174,11 @@ function renderResults(payload) {
     const date = item.publishedDate ? '<time>' + escapeHTML(formatDate(item.publishedDate)) + '</time>' : "";
     const image = safeUrl(item.thumbnail || item.img_src);
     const visual = searchType === "videos" && image
-      ? '<a class="video-thumb" href="' + link + '" target="_blank" rel="noopener noreferrer"><img src="' + image + '" alt="" loading="lazy" referrerpolicy="no-referrer"><span>▶</span></a>'
+      ? '<a class="video-thumb" ' + externalLinkAttributes(item.url) + '><img src="' + image + '" alt="" loading="lazy" referrerpolicy="no-referrer"><span>▶</span></a>'
       : "";
     return '<article class="web-result">' + visual +
       '<div class="result-domain">' + escapeHTML(hostOf(link)) + (item.engine ? ' · ' + escapeHTML(item.engine) : '') + '</div>' +
-      '<h3><a href="' + link + '" target="_blank" rel="noopener noreferrer">' + escapeHTML(item.title) + '</a></h3>' +
+      '<h3><a ' + externalLinkAttributes(item.url) + '>' + escapeHTML(item.title) + '</a></h3>' +
       (date ? '<div class="result-date">' + date + '</div>' : '') +
       '<p>' + escapeHTML(item.content || "") + '</p></article>';
   }).join("");
@@ -187,7 +187,7 @@ function renderResults(payload) {
 function renderAlternatives(alternatives) {
   if (!Array.isArray(alternatives) || !alternatives.length) return "";
   return '<div class="marketplace-links"><h3>Explorar otras tiendas</h3>' + alternatives.map(item =>
-    '<a href="' + externalLinkAttributes(item.url) + '" target="_blank" rel="noopener noreferrer">' + escapeHTML(item.name) + ' ↗</a>'
+    '<a ' + externalLinkAttributes(item.url) + '>' + escapeHTML(item.name) + ' ↗</a>'
   ).join("") + '</div>';
 }
 
@@ -259,9 +259,8 @@ async function openHistory() {
     const entries = await browser.history.search({ text: "", startTime: 0, maxResults: 30 });
     list.innerHTML = entries.length ? entries.map(entry => {
       const title = escapeHTML(entry.title || entry.url);
-      const url = safeUrl(entry.url);
-      const date = entry.lastVisitTime ? new Intl.DateTimeFormat("es-MX", { dateStyle: "short", timeStyle: "short" }).format(new Date(entry.lastVisitTime)) : "";
-      return '<a class="history-entry" href="' + externalLinkAttributes(entry.url) + '" target="_blank" rel="noopener noreferrer"><span>' + title + '</span><small>' + escapeHTML(date) + '</small></a>';
+       const date = entry.lastVisitTime ? new Intl.DateTimeFormat("es-MX", { dateStyle: "short", timeStyle: "short" }).format(new Date(entry.lastVisitTime)) : "";
+      return '<a class="history-entry" ' + externalLinkAttributes(entry.url) + '><span>' + title + '</span><small>' + escapeHTML(date) + '</small></a>';
     }).join("") : '<p class="dialog-muted">Todavía no hay páginas en el historial.</p>';
   } catch (error) {
     console.error("Linden history:", error);
@@ -426,8 +425,8 @@ function renderNews() {
       : '<div class="story-visual fallback-visual" aria-hidden="true"></div>';
     return '<article class="story">' + visual +
       '<div class="story-meta"><span>' + escapeHTML(item.label) + '</span><time>' + date + '</time></div>' +
-      '<h3><a href="' + externalLinkAttributes(item.link) + '" target="_blank" rel="noopener noreferrer">' + title + '</a></h3>' +
-      '<p>' + summary + '</p><a class="read" href="' + externalLinkAttributes(item.link) + '" target="_blank" rel="noopener noreferrer">Leer noticia <span aria-hidden="true">↗</span></a></article>';
+      '<h3><a ' + externalLinkAttributes(item.link) + '>' + title + '</a></h3>' +
+      '<p>' + summary + '</p><a class="read" ' + externalLinkAttributes(item.link) + '>Leer noticia <span aria-hidden="true">↗</span></a></article>';
   }).join("");
 }
 
