@@ -11,10 +11,15 @@ app="$2"
 version="${3:-0.3.0}"
 icon_path="${4:-}"
 gecko_directory="${5:-}"
+search_binary="${LINDEN_SEARCH_BINARY:-$(dirname "$binary")/linden-search}"
 script_directory="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
 if [[ ! -f "$binary" ]]; then
   echo "Linden binary not found: $binary" >&2
+  exit 1
+fi
+if [[ ! -x "$search_binary" ]]; then
+  echo "Linden Search companion binary not found or not executable: $search_binary" >&2
   exit 1
 fi
 if [[ -n "$icon_path" && ! -f "$icon_path" ]]; then
@@ -36,6 +41,7 @@ contents="$app/Contents"
 resources="$contents/Resources"
 mkdir -p "$contents/MacOS" "$resources"
 install -m 755 "$binary" "$contents/MacOS/linden-core"
+install -m 755 "$search_binary" "$contents/MacOS/linden-search"
 command -v swiftc >/dev/null 2>&1 || {
   echo "swiftc is required to build the macOS Launch Services bridge" >&2
   exit 1
