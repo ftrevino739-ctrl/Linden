@@ -1,6 +1,6 @@
 [package]
 name = "linden-desktop"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 description = "Linden's Rust browser controller and Gecko profile manager"
 license = "MPL-2.0"
