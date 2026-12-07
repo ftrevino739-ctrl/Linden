@@ -1,0 +1,49 @@
+name: Linden Start UI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "firefox/newtab/**"
+      - "firefox/tests/ui/**"
+      - ".agents/skills/linden-product/**"
+      - ".github/workflows/firefox-ui.yml"
+  pull_request:
+    paths:
+      - "firefox/newtab/**"
+      - "firefox/tests/ui/**"
+      - ".agents/skills/linden-product/**"
+      - ".github/workflows/firefox-ui.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  firefox:
+    name: Render and test Linden Start in Firefox
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Install UI test tools
+        working-directory: firefox/tests/ui
+        run: npm install --no-audit --no-fund
+      - name: Install Firefox for Playwright
+        working-directory: firefox/tests/ui
+        run: npx playwright install --with-deps firefox
+      - name: Run desktop and mobile checks
+        working-directory: firefox/tests/ui
+        run: npx playwright test
+      - name: Save screenshots and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linden-start-firefox-ui
+          path: |
+            firefox/tests/ui/test-results/
+            firefox/tests/ui/playwright-report/
+          if-no-files-found: warn
+          retention-days: 14
