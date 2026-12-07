@@ -1,3 +1,4 @@
+use std::path::Path;
 use url::Url;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -31,6 +32,15 @@ pub fn resolve_input(input: &str, template: &str) -> AddressAction {
 
     if value.starts_with("about:") || value.starts_with("file:") {
         return AddressAction::Navigate(value.into());
+    }
+
+    // File associations on Windows pass a native path; Linux and macOS may
+    // pass a file:// URL. Accept only paths that already exist on disk.
+    let local_file = Path::new(value);
+    if local_file.is_file() {
+        if let Ok(url) = Url::from_file_path(local_file) {
+            return AddressAction::Navigate(url.to_string());
+        }
     }
 
     if let Ok(url) = Url::parse(value) {
@@ -83,6 +93,20 @@ mod tests {
         assert_eq!(
             search_url("cats & dogs", "https://search.invalid/?q={query}"),
             "https://search.invalid/?q=cats%20%26%20dogs"
+        );
+    }
+
+    #[test]
+    fn existing_html_file_paths_open_as_file_urls() {
+        let directory = tempfile::tempdir().unwrap();
+        let page = directory.path().join("local page.html");
+        std::fs::write(&page, "<h1>Linden</h1>").unwrap();
+        let input = page.to_str().unwrap();
+
+        let expected = Url::from_file_path(&page).unwrap().to_string();
+        assert_eq!(
+            resolve_input(input, "https://search.invalid/?q={query}"),
+            AddressAction::Navigate(expected)
         );
     }
 
