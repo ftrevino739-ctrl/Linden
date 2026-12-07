@@ -22,6 +22,8 @@ class MainActivity : Activity() {
     private lateinit var address: EditText
     private var goBack: Button? = null
     private var goForward: Button? = null
+    private var canGoBack = false
+    private var canGoForward = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -92,8 +94,8 @@ class MainActivity : Activity() {
             setPadding(dp(12), dp(6), dp(12), dp(8))
             setBackgroundColor(Color.rgb(21, 22, 25))
         }
-        goBack = controlButton("‹") { if (session.canGoBack) session.goBack() }
-        goForward = controlButton("›") { if (session.canGoForward) session.goForward() }
+        goBack = controlButton("‹") { if (canGoBack) session.goBack() }.apply { isEnabled = false }
+        goForward = controlButton("›") { if (canGoForward) session.goForward() }.apply { isEnabled = false }
         val reload = controlButton("↻") { session.reload() }
         controls.addView(goBack, LinearLayout.LayoutParams(0, dp(42), 1f))
         controls.addView(goForward, LinearLayout.LayoutParams(0, dp(42), 1f))
@@ -103,12 +105,35 @@ class MainActivity : Activity() {
 
         session = GeckoSession()
         session.setContentDelegate(object : GeckoSession.ContentDelegate {})
+        session.navigationDelegate = object : GeckoSession.NavigationDelegate {
+            override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) {
+                this@MainActivity.canGoBack = canGoBack
+                runOnUiThread { goBack?.isEnabled = canGoBack }
+            }
+
+            override fun onCanGoForward(session: GeckoSession, canGoForward: Boolean) {
+                this@MainActivity.canGoForward = canGoForward
+                runOnUiThread { goForward?.isEnabled = canGoForward }
+            }
+
+            override fun onLocationChange(
+                session: GeckoSession,
+                url: String,
+                perms: MutableList<GeckoSession.PermissionDelegate.ContentPermission>,
+                hasUserGesture: Boolean?
+            ) {
+                runOnUiThread {
+                    if (!address.hasFocus()) address.setText(url)
+                }
+            }
+        }
         val runtime = runtimeInstance ?: GeckoRuntime.create(this.applicationContext).also {
             runtimeInstance = it
         }
         session.open(runtime)
         geckoView.setSession(session)
-        val initialUrl = intent?.dataString ?: "https://search.brave.com/"
+        val initialInput = intent?.dataString ?: "https://search.brave.com/"
+        val initialUrl = NativeBridge.resolveInputNative(initialInput)
         address.setText(initialUrl)
         session.loadUri(initialUrl)
     }
@@ -142,7 +167,7 @@ class MainActivity : Activity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     override fun onBackPressed() {
-        if (::session.isInitialized && session.canGoBack) {
+        if (::session.isInitialized && canGoBack) {
             session.goBack()
         } else {
             super.onBackPressed()
