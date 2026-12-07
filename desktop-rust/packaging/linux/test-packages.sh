@@ -106,8 +106,8 @@ for attempt in $(seq 1 50); do
   fi
   sleep 0.1
 done
-curl -fsS "http://127.0.0.1:$LINDEN_SEARCH_PORT/health" | grep -Fq '"runtime":"rust"'
 search_pid="$(pgrep -n -x linden-search || true)"
+curl -fsS "http://127.0.0.1:$LINDEN_SEARCH_PORT/health" | grep -Fq '"runtime":"rust"'
 unset LINDEN_SEARCH_PORT
 if [[ -n "$search_pid" ]]; then kill "$search_pid" || true; search_pid=""; fi
 # Gecko starts asynchronously; wait for the fake runtime to receive the request.
