@@ -139,9 +139,8 @@ user_pref("browser.contentblocking.category", {tracking_protection});
     Ok(())
 }
 
-fn launch_arguments(profile: &Path, target: &str) -> [OsString; 4] {
+fn launch_arguments(profile: &Path, target: &str) -> [OsString; 3] {
     [
-        OsString::from("-no-remote"),
         OsString::from("-profile"),
         profile.as_os_str().to_os_string(),
         OsString::from(target),
@@ -276,11 +275,10 @@ mod tests {
         let profile = Path::new("/home/test user/.local/share/linden/GeckoProfile");
         let arguments = launch_arguments(profile, "https://example.org/a path?q=hello world");
 
-        assert_eq!(arguments[0], "-no-remote");
-        assert_eq!(arguments[1], "-profile");
-        assert_eq!(arguments[2], profile.as_os_str());
-        assert_eq!(arguments[3], "https://example.org/a path?q=hello world");
-        assert_eq!(arguments.len(), 4);
+        assert_eq!(arguments[0], "-profile");
+        assert_eq!(arguments[1], profile.as_os_str());
+        assert_eq!(arguments[2], "https://example.org/a path?q=hello world");
+        assert_eq!(arguments.len(), 3);
     }
 
     #[test]
