@@ -23,7 +23,6 @@
       <div class="quick-actions">
         <button id="history-button" class="quiet-button" type="button">Historial</button>
         <button id="bookmarklets-button" class="quiet-button" type="button">Bookmarklets</button>
-        <button id="ai-button" class="quiet-button ai-button" type="button">Linden AI</button>
         <button id="home-button" class="quiet-button" type="button" hidden>Inicio</button>
       </div>
     </section>
@@ -66,7 +65,7 @@
   </main>
 
   <dialog id="history-dialog" class="linden-dialog">
-    <div class="dialog-head"><h2>Historial de búsqueda</h2><button id="history-close" class="close-button" aria-label="Cerrar">×</button></div>
+    <div class="dialog-head"><h2>Historial</h2><button id="history-close" class="close-button" aria-label="Cerrar">×</button></div>
     <div id="history-list" class="history-list"></div>
   </dialog>
   <dialog id="bookmarklets-dialog" class="linden-dialog bookmarklets-dialog">
@@ -79,10 +78,6 @@
     </form>
     <div id="bookmarklet-list" class="bookmarklet-list"></div>
     <p id="bookmarklet-status" class="dialog-muted" role="status"></p>
-  </dialog>
-  <dialog id="ai-dialog" class="linden-dialog ai-dialog">
-    <div class="dialog-head"><h2>Linden AI</h2><button id="ai-close" class="close-button" aria-label="Cerrar">×</button></div>
-    <p class="dialog-muted">Linden AI todavía no está conectada a un modelo. La interfaz está preparada; falta elegir e integrar un proveedor de IA.</p>
   </dialog>
   <script src="app.js"></script>
 </body>
