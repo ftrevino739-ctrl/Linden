@@ -1,6 +1,8 @@
-# Linden Search — first crawler + metasearch layer
+# Linden Search
 
-Linden Search currently combines two complementary sources:
+The service is written in Rust. Its local ranking, API routes and provider calls share the desktop Rust workspace. The crawler is a separate process written in JavaScript while its network and redirect checks are being ported and tested.
+
+Linden Search combines two sources:
 
 1. **Linden Index:** a small first-party crawler and a locally stored index owned by this project.
 2. **Independent discovery:** a self-hosted SearXNG service configured to query Brave and Wikimedia sources, without Google or Bing.
@@ -16,13 +18,13 @@ The first-party index is real but deliberately small. It does not represent the 
 - **Shopping:** Mercado Libre México listings; Open Food Facts is a fallback limited to food and related products.
 - **Maps:** OpenStreetMap/Nominatim search, cache and attribution.
 - **No Google or Bing:** SearXNG's `keep_only` list includes Brave and Wikimedia engines only.
-- **Local search UI:** the gateway serves a minimal results page at `http://127.0.0.1:8787/search`, backed by the JSON search API.
-- **No public search server:** the gateway binds to `127.0.0.1:8787` on the user's machine.
+- **Rust gateway:** `desktop-rust/src/bin/search.rs` serves the results page and JSON API at `http://127.0.0.1:8787`. The same binary powers the Docker service.
+- **Local access only:** Docker publishes the gateway on `127.0.0.1:8787`, not on the public network.
 - **Safe result rendering:** the results page rejects non-HTTP(S) links and image sources, rejects URLs containing embedded credentials, and only permits the exact OpenStreetMap export iframe host and path for map embeds.
 
 ## First-party crawler
 
-The crawler is `gateway/crawler.mjs`. It currently:
+The crawler is `gateway/crawler.mjs`. It is not part of the Rust gateway container and is not started by `docker compose up`. Its network controls remain in place while that port is being developed. It currently:
 
 - Starts with HTTPS URLs from `gateway/seeds.txt`.
 - Checks the domain's `robots.txt` and honors matching Allow/Disallow rules.
@@ -57,11 +59,11 @@ The first seed set covers selected Mozilla and MDN pages. Edit `gateway/seeds.tx
 In PowerShell:
 
 ```powershell
-cd $HOME\Linden-Firefox-Test
-git pull origin firefox
-cd firefox\search-engine
+cd path\to\Linden\firefox\search-engine
 powershell -ExecutionPolicy Bypass -File .\start.ps1
 ```
+
+The script creates a local `.env` file if needed, then builds the Rust gateway image and starts it with SearXNG.
 
 Check the API:
 
@@ -79,11 +81,16 @@ Invoke-RestMethod http://127.0.0.1:8787/api/index/stats
 From the repository root:
 
 ```powershell
-node --test firefox/tests/search-ranking.test.mjs
+cd desktop-rust
+cargo test --all-targets
+cargo clippy --all-targets
+cd ..
 node --test firefox/tests/crawler-safety.test.mjs
 node --test firefox/tests/crawl-discovery.test.mjs
 node --test firefox/tests/newtab.test.mjs
 ```
+
+The ranking tests now live with the Rust implementation in `desktop-rust/src/search.rs`.
 
 These tests cover ranking, redirect safety, sitemap parsing/queue behavior and new-tab behavior. They do not replace a live Firefox browser test.
 
