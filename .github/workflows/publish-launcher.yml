@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version, for example 0.2.0"
+        description: "Release version, for example 0.3.0"
         required: true
-        default: "0.2.0"
+        default: "0.3.0"
         type: string
 
 permissions:
@@ -94,8 +94,9 @@ jobs:
           New-Item -ItemType Directory -Path $destination -Force | Out-Null
           $binary = (Resolve-Path "desktop-rust\target\release\linden.exe").Path
           $script = (Resolve-Path "desktop-rust\packaging\windows\linden.iss").Path
+          $runtime = (Resolve-Path "release-assets\\gecko").Path
           $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          & $compiler "/DMyAppVersion=$env:RELEASE_VERSION" "/DBinaryPath=$binary" "/O$destination" $script
+          & $compiler "/DMyAppVersion=$env:RELEASE_VERSION" "/DBinaryPath=$binary" "/DGeckoDirectory=$runtime" "/O$destination" $script
           if ($LASTEXITCODE -ne 0) {
             throw "Inno Setup failed with exit code $LASTEXITCODE."
           }
