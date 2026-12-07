@@ -21,7 +21,7 @@ Uso:
   linden --version
   linden --help
 
-Linden inicia Firefox con un perfil separado. Firefox/Gecko debe estar instalado.
+Linden inicia Firefox con un perfil separado y el servicio local de búsqueda cuando está empaquetado. Firefox/Gecko debe estar instalado.
 ";
 
 #[derive(Debug, PartialEq, Eq)]
