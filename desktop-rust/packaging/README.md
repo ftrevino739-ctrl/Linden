@@ -28,7 +28,7 @@ The desktop release workflow does not yet sign Windows installers or notarize th
 Linden declares HTTP/HTTPS URL and HTML/XHTML document handling without silently taking over the user's defaults:
 
 - Windows installs per-user protocol/file ProgIDs and registers its browser capabilities with Windows Default Apps. The user chooses Linden in Windows Settings.
-- macOS declares HTTP/HTTPS URL schemes and HTML/XHTML document types in the app bundle so Launch Services can offer Linden.
+- macOS declares HTTP/HTTPS URL schemes and HTML/XHTML document types in the app bundle. A small universal Swift/AppKit delegate receives Launch Services open events and forwards the targets to the Rust core; it contains no browser policy or navigation logic.
 - Linux desktop entries advertise the MIME types and URL schemes. The portable installer refreshes the desktop application cache when `update-desktop-database` is available.
 
 On Linux, a user may explicitly select Linden as the handler with:
