@@ -115,7 +115,7 @@ jobs:
           if (Test-Path $shortcut) { throw "Uninstaller left the Start menu shortcut behind" }
           $registeredAfterRemoval = Get-ItemProperty -Path 'HKCU:\Software\RegisteredApplications' -Name 'Linden' -ErrorAction SilentlyContinue
           if ($null -ne $registeredAfterRemoval) { throw "Uninstaller left Linden registered in Windows Default Apps" }
-          if (Test-Path 'HKCU:\Software\Classes\LindenHTTP' -or Test-Path 'HKCU:\Software\Classes\LindenHTTPS') {
+          if ((Test-Path 'HKCU:\Software\Classes\LindenHTTP') -or (Test-Path 'HKCU:\Software\Classes\LindenHTTPS')) {
             throw "Uninstaller left Linden URL protocol registrations behind"
           }
 
