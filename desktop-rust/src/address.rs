@@ -51,7 +51,9 @@ pub fn resolve_input(input: &str, template: &str) -> AddressAction {
 
     let candidate = format!("https://{value}");
     if let Ok(url) = Url::parse(&candidate) {
-        if value.contains('.') && !value.chars().any(char::is_whitespace) && url.host_str().is_some()
+        if value.contains('.')
+            && !value.chars().any(char::is_whitespace)
+            && url.host_str().is_some()
         {
             return AddressAction::Navigate(url.to_string());
         }
