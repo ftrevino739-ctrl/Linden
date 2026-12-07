@@ -137,6 +137,7 @@ mod tests {
     use super::*;
     use tempfile::tempdir;
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn linux_data_directory_ignores_relative_xdg_override() {
         assert_eq!(
@@ -149,6 +150,7 @@ mod tests {
         );
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn linux_data_directory_prefers_absolute_xdg_override() {
         assert_eq!(
