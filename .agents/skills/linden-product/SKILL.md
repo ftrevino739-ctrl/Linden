@@ -25,6 +25,18 @@ Keep the existing Linden mark, `firefox/branding/linden-drop.svg`, as the source
 
 The current visual direction is dark graphite with a restrained brass/gold accent drawn from the drop mark. Use the existing palette and assets before adding new colors. A warm accent identifies a selected control or a real action; it is not a background color for every surface.
 
+## Linden's visual character
+
+Use this direction as a starting point, not a component template.
+
+- **Product:** a practical desktop browser for people who want the web, their tools and their privacy controls in one place.
+- **Character:** quiet, capable and a little editorial. Avoid startup language and decorative futurism.
+- **Material:** graphite, smoked glass only over real content, brushed brass and warm paper-like text tones. The browser frame stays calm.
+- **Color moments:** let web content and search results carry most of the color. Use brass for the active tab, the primary search action and the small brand mark, not as a wash over the whole page.
+- **Signature:** the existing gold drop. Use it sparingly and consistently; do not add a second motif.
+
+A screen should make sense before its decoration is noticed. Start with the browser task, then choose the smallest visual treatment that makes that task clearer. Keep the existing section order unless testing shows a real problem.
+
 ## Interface decisions
 
 - Design around actual browser tasks: tabs, navigation, address/search, bookmarks, downloads, history, permissions, settings and a provider side panel.
@@ -36,6 +48,19 @@ The current visual direction is dark graphite with a restrained brass/gold accen
 - Keep the interface fast on an 8 GB RAM machine with integrated graphics. Avoid decorative WebGL, large canvas effects, animated backgrounds and unnecessary dependencies.
 - Support keyboard navigation, visible focus, reduced motion, readable contrast, screen readers and system text scaling.
 - Use actual empty, loading, error and disabled states. Do not fill screens with sample activity, fake metrics, invented recent sites or placeholder results.
+
+## Writing and naming
+
+Write like a product team documenting a real tool, not a launch campaign.
+
+- Name controls by the action they perform: "Historial", "Descargas", "Buscar", "Nueva pestaña".
+- Prefer concrete nouns and verbs. Remove words such as "revolutionary", "seamless", "powerful", "intelligent", "next-generation" and "experience" when they add no information.
+- Do not repeat the product name in every heading or button.
+- Do not use fake urgency, celebratory badges, decorative emoji, generic welcome paragraphs or feature claims without an implementation behind them.
+- Keep a sentence short when the interface is compact. Explain an error in plain language and give the next useful action.
+- Vary sentence structure naturally. Do not force every section into the same three bullets, every heading into a slogan or every description into a two-part contrast.
+- Comments should explain a non-obvious reason or constraint, not narrate the next line of code.
+- Names should describe the domain concept. Avoid generic names such as `handleThing`, `data2`, `magicHelper` or placeholder labels that survive into production.
 
 ## Product language
 
