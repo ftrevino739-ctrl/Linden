@@ -24,7 +24,7 @@ GitHub Actions creates:
 - Fedora/RHEL: `.rpm`.
 - Other Linux distributions: portable `.tar.gz`.
 
-To download them, open the [latest verified package workflow run](https://github.com/ftrevino739-ctrl/Linden/actions/runs/47686611001) and use its Artifacts section. CI artifacts expire after 14 days. CI checks Linux package metadata and portable install/launch/uninstall, installs and uninstalls the Windows package while confirming user settings survive, and validates the macOS universal app and disk image. These tests do not replace manual GUI QA.
+To download them, open the latest successful **Linden desktop packages** run in GitHub Actions and use its Artifacts section. CI artifacts expire after 14 days. CI checks Linux package metadata and portable install/launch/uninstall, installs and uninstalls the Windows package while confirming user settings survive, and validates the macOS universal app and disk image. These tests do not replace manual GUI QA.
 
 ## Operating-system integration
 
@@ -32,7 +32,7 @@ The installers register Linden as an available handler for HTTP/HTTPS links and 
 
 ## Runtime prerequisite and limitations
 
-Install Mozilla Firefox before launching Linden. Firefox supplies Gecko, the actual window, tabs, address bar, web rendering, downloads and extension host. Linden creates a separate Firefox profile and does not alter the normal Firefox profile. The packages above install the Rust launcher and OS shortcuts; they do not bundle Gecko or create a standalone browser UI.
+Install Mozilla Firefox before launching Linden. Firefox supplies Gecko, the actual window, tabs, address bar, web rendering, downloads and extension host. Linden creates a separate Firefox profile and does not alter the normal Firefox profile. The packages above install the Rust launcher and OS shortcuts; they do not bundle Gecko or create a standalone browser UI. Install Mozilla Firefox separately until a complete, launch-tested Gecko payload is included in each platform package.
 
 Public releases still need Windows code signing, Apple Developer ID signing/notarization, and signed Linux repository metadata. Browser QA and a branded Gecko runtime are still release blockers.
 
