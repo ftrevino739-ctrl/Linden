@@ -168,6 +168,14 @@ jobs:
 
           bash desktop-rust/packaging/macos/build-app.sh \
             "$output/linden" "$output/Linden.app" "$RELEASE_VERSION" "$icon" "$output/gecko"
+          mkdir -p "$output/pkgroot/Applications"
+          ditto "$output/Linden.app" "$output/pkgroot/Applications/Linden.app"
+          pkgbuild --root "$output/pkgroot" \
+            --identifier io.linden.browser.pkg \
+            --version "$RELEASE_VERSION" \
+            --install-location / \
+            "$output/Linden-macos-universal.pkg"
+
           hdiutil create -volname "Linden" -srcfolder "$output/Linden.app" \
             -ov -format UDZO "$output/Linden-macos-universal.dmg"
           ditto -c -k --sequesterRsrc --keepParent \
@@ -179,6 +187,7 @@ jobs:
           path: |
             release-assets/Linden-macos-universal.dmg
             release-assets/Linden-macos-universal.zip
+            release-assets/Linden-macos-universal.pkg
           if-no-files-found: error
 
   linux:
@@ -257,6 +266,7 @@ jobs:
             release-assets/Linden-Setup-x64.exe
             release-assets/Linden-macos-universal.dmg
             release-assets/Linden-macos-universal.zip
+            release-assets/Linden-macos-universal.pkg
             release-assets/Linden-linux-x86_64.deb
             release-assets/Linden-linux-x86_64.rpm
             release-assets/Linden-linux-x86_64.tar.gz
