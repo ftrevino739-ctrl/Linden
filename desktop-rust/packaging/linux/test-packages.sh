@@ -25,6 +25,9 @@ deb_contents="$(dpkg-deb --contents "$deb")"
 grep -Fq './usr/bin/linden' <<<"$deb_contents"
 grep -Fq './usr/share/applications/linden.desktop' <<<"$deb_contents"
 grep -Fq './usr/share/icons/hicolor/scalable/apps/linden.svg' <<<"$deb_contents"
+if grep -Fq './usr/lib/linden/gecko/firefox' <<<"$deb_contents"; then
+  echo "Bundled Gecko runtime is present in the DEB."
+fi
 
 rpm_metadata="$(rpm -qp --qf '%{NAME} %{VERSION} %{ARCH}' "$rpm_file")"
 [[ "$rpm_metadata" == "linden 0.2.0 x86_64" ]] || {
@@ -35,6 +38,9 @@ rpm_contents="$(rpm -qlp "$rpm_file")"
 grep -Fxq '/usr/bin/linden' <<<"$rpm_contents"
 grep -Fxq '/usr/share/applications/linden.desktop' <<<"$rpm_contents"
 grep -Fxq '/usr/share/icons/hicolor/scalable/apps/linden.svg' <<<"$rpm_contents"
+if grep -Fxq '/usr/lib/linden/gecko/firefox' <<<"$rpm_contents"; then
+  echo "Bundled Gecko runtime is present in the RPM."
+fi
 
 # Verify the portable bundle and exercise install, launch and uninstall using
 # an isolated HOME with spaces. No system paths or the real user profile change.
@@ -51,6 +57,12 @@ for required in linden linden.desktop linden.svg install.sh uninstall.sh; do
   }
 done
 [[ -x "$portable/linden" && -x "$portable/install.sh" && -x "$portable/uninstall.sh" ]]
+if [[ -d "$portable/gecko" ]]; then
+  [[ -x "$portable/gecko/firefox" ]] || {
+    echo "Portable Gecko runtime is missing its Firefox executable" >&2
+    exit 1
+  }
+fi
 
 home="$work/home with spaces"
 mkdir -p "$home"
