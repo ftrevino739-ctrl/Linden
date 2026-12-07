@@ -25,6 +25,14 @@ deb_contents="$(dpkg-deb --contents "$deb")"
 grep -Fq './usr/bin/linden' <<<"$deb_contents"
 grep -Fq './usr/share/applications/linden.desktop' <<<"$deb_contents"
 grep -Fq './usr/share/icons/hicolor/scalable/apps/linden.svg' <<<"$deb_contents"
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+deb_root="$work/deb-root"
+mkdir -p "$deb_root"
+dpkg-deb -x "$deb" "$deb_root"
+deb_desktop="$deb_root/usr/share/applications/linden.desktop"
+grep -Fq 'MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;' "$deb_desktop"
 if grep -Fq './usr/lib/linden/gecko/firefox' <<<"$deb_contents"; then
   echo "Bundled Gecko runtime is present in the DEB."
 fi
@@ -45,8 +53,6 @@ fi
 
 # Verify the portable bundle and exercise install, launch and uninstall using
 # an isolated HOME with spaces. No system paths or the real user profile change.
-work="$(mktemp -d)"
-trap 'rm -rf "$work"' EXIT
 bundle="$work/extracted"
 mkdir -p "$bundle"
 tar -xzf "$archive" -C "$bundle"
@@ -83,6 +89,7 @@ installed="$home/.local/bin/linden"
 desktop_file="$home/.local/share/applications/linden.desktop"
 [[ -x "$installed" && -f "$desktop_file" && -f "$home/.local/share/icons/hicolor/scalable/apps/linden.svg" ]]
 grep -Fq "Exec=\"$installed\" %U" "$desktop_file"
+grep -Fq 'MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;' "$desktop_file"
 
 "$installed" --open https://example.org/package-smoke-test
 grep -Fxq -- '-no-remote' "$LINDEN_TEST_ARG_LOG"
