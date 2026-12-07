@@ -13,9 +13,9 @@ struct BrowserScreen: UIViewControllerRepresentable {
 final class LindenBrowserController: UIViewController, UITextFieldDelegate {
     private let addressField = UITextField()
     private let webView = WKWebView(frame: .zero)
-    private let background = UIColor(red: 16 / 255, green: 17 / 255, blue: 19 / 255, alpha: 1)
-    private let surface = UIColor(red: 28 / 255, green: 30 / 255, blue: 33 / 255, alpha: 1)
-    private let brass = UIColor(red: 214 / 255, green: 196 / 255, blue: 155 / 255, alpha: 1)
+    private let background = UIColor(red: 16.0 / 255.0, green: 17.0 / 255.0, blue: 19.0 / 255.0, alpha: 1)
+    private let surface = UIColor(red: 28.0 / 255.0, green: 30.0 / 255.0, blue: 33.0 / 255.0, alpha: 1)
+    private let brass = UIColor(red: 214.0 / 255.0, green: 196 / 255, blue: 155.0 / 255.0, alpha: 1)
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -68,7 +68,7 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
         row.translatesAutoresizingMaskIntoConstraints = false
 
         let header = UIView()
-        header.backgroundColor = UIColor(red: 21 / 255, green: 22 / 255, blue: 25 / 255, alpha: 1)
+        header.backgroundColor = UIColor(red: 21.0 / 255.0, green: 22.0 / 255.0, blue: 25.0 / 255.0, alpha: 1)
         header.translatesAutoresizingMaskIntoConstraints = false
         header.addSubview(brand)
         header.addSubview(row)
@@ -95,7 +95,7 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
         controls.axis = .horizontal
         controls.distribution = .fillEqually
         controls.spacing = 14
-        controls.backgroundColor = UIColor(red: 21 / 255, green: 22 / 255, blue: 25 / 255, alpha: 1)
+        controls.backgroundColor = UIColor(red: 21.0 / 255.0, green: 22.0 / 255.0, blue: 25.0 / 255.0, alpha: 1)
         controls.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(controls)
 
