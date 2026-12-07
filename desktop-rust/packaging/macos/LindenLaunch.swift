@@ -1,0 +1,78 @@
+import AppKit
+import Foundation
+
+/// Minimal Launch Services bridge. Browser behavior stays in the Rust core;
+/// AppKit is used only because macOS delivers URL and document opens as app events.
+final class LindenAppDelegate: NSObject, NSApplicationDelegate {
+    private var handledRequest = false
+    private var fallbackTimer: Timer?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // Finder launches have no URL event. Give Launch Services a moment to
+        // deliver an open-URL/open-file event before falling back to the home page.
+        fallbackTimer = Timer.scheduledTimer(
+            timeInterval: 0.5,
+            target: self,
+            selector: #selector(openHomeWhenNoRequestArrives),
+            userInfo: nil,
+            repeats: false
+        )
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        dispatch(urls.map(\\.absoluteString))
+    }
+
+    func application(_ sender: NSApplication, openFiles filenames: [String]) {
+        dispatch(filenames.map { URL(fileURLWithPath: $0).absoluteString })
+        sender.reply(toOpenOrPrint: .success)
+    }
+
+    func application(_ sender: NSApplication, openFile filename: String) -> Bool {
+        dispatch([URL(fileURLWithPath: filename).absoluteString])
+        return true
+    }
+
+    @objc private func openHomeWhenNoRequestArrives() {
+        dispatch(["about:home"])
+    }
+
+    private func dispatch(_ targets: [String]) {
+        guard !handledRequest, !targets.isEmpty else { return }
+        handledRequest = true
+        fallbackTimer?.invalidate()
+        fallbackTimer = nil
+
+        let rustCore = Bundle.main.bundleURL
+            .appendingPathComponent("Contents/MacOS/linden-core", isDirectory: false)
+
+        do {
+            for target in targets {
+                let process = Process()
+                process.executableURL = rustCore
+                process.arguments = ["--open", target]
+                process.standardInput = FileHandle.nullDevice
+                process.standardOutput = FileHandle.nullDevice
+                process.standardError = FileHandle.nullDevice
+
+                try process.run()
+                // The Rust core starts Gecko asynchronously and exits promptly.
+                process.waitUntilExit()
+                guard process.terminationStatus == 0 else {
+                    NSLog("Linden could not hand off an OS-open request to Gecko.")
+                    break
+                }
+            }
+        } catch {
+            NSLog("Linden could not start its Rust browser core: %@", error.localizedDescription)
+        }
+
+        NSApp.terminate(nil)
+    }
+}
+
+let application = NSApplication.shared
+application.setActivationPolicy(.accessory)
+let delegate = LindenAppDelegate()
+application.delegate = delegate
+application.run()
