@@ -1,14 +1,12 @@
 pub mod address;
+pub mod gecko;
 pub mod settings;
 pub mod storage;
 
-use std::{
-    env, fs,
-    path::{Path, PathBuf},
-    process::{Command, ExitCode},
-};
+use std::{env, process::ExitCode};
 
 use address::{resolve_input, search_url, AddressAction};
+use gecko::{GeckoRuntime, profile_dir, write_profile};
 use settings::BrowserSettings;
 
 const HELP_TEXT: &str = "Linden
@@ -30,120 +28,6 @@ enum CliAction {
     Version,
     PrintConfig,
     Open(String),
-}
-
-fn firefox_candidates() -> Vec<PathBuf> {
-    let mut candidates = Vec::new();
-
-    if cfg!(target_os = "windows") {
-        for root in [
-            env::var_os("PROGRAMFILES"),
-            env::var_os("PROGRAMFILES(X86)"),
-            env::var_os("LOCALAPPDATA"),
-        ]
-        .into_iter()
-        .flatten()
-        {
-            let base = PathBuf::from(root);
-            candidates.push(base.join("Mozilla Firefox/firefox.exe"));
-            candidates.push(base.join("Programs/Firefox/firefox.exe"));
-        }
-    } else if cfg!(target_os = "macos") {
-        candidates.push(PathBuf::from(
-            "/Applications/Firefox.app/Contents/MacOS/firefox",
-        ));
-        if let Some(home) = env::var_os("HOME") {
-            candidates.push(
-                PathBuf::from(home).join("Applications/Firefox.app/Contents/MacOS/firefox"),
-            );
-        }
-    } else {
-        candidates.extend(
-            ["/usr/bin/firefox", "/usr/bin/firefox-esr", "/snap/bin/firefox"]
-                .map(PathBuf::from),
-        );
-    }
-
-    candidates
-}
-
-fn firefox_from_path() -> Option<PathBuf> {
-    let executable = if cfg!(target_os = "windows") {
-        "firefox.exe"
-    } else {
-        "firefox"
-    };
-    let search_path = env::var_os("PATH")?;
-
-    env::split_paths(&search_path)
-        .map(|directory| directory.join(executable))
-        .find(|candidate| candidate.is_file())
-}
-
-fn locate_firefox() -> Option<PathBuf> {
-    if let Some(path) = env::var_os("LINDEN_FIREFOX_BIN") {
-        let candidate = PathBuf::from(path);
-        if candidate.is_file() {
-            return Some(candidate);
-        }
-    }
-
-    firefox_candidates()
-        .into_iter()
-        .chain(firefox_from_path())
-        .find(|candidate| candidate.is_file())
-}
-
-fn profile_dir() -> Result<PathBuf, String> {
-    let profile = storage::data_dir()
-        .map_err(|error| error.to_string())?
-        .join("GeckoProfile");
-    fs::create_dir_all(&profile).map_err(|error| error.to_string())?;
-    Ok(profile)
-}
-
-fn write_profile(profile: &Path, settings: &BrowserSettings) -> Result<(), String> {
-    let homepage =
-        serde_json::to_string(&settings.homepage).map_err(|error| error.to_string())?;
-    let tracking_protection = serde_json::to_string(&settings.tracking_protection)
-        .map_err(|error| error.to_string())?;
-
-    let preferences = format!(
-        r#"// Linden profile defaults
-user_pref("browser.startup.homepage", {homepage});
-user_pref("browser.newtabpage.enabled", true);
-user_pref("browser.urlbar.suggest.searches", true);
-user_pref("browser.urlbar.suggest.bookmark", true);
-user_pref("browser.urlbar.suggest.history", true);
-user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
-user_pref("browser.shell.checkDefaultBrowser", false);
-user_pref("browser.sessionstore.resume_session_once", {});
-user_pref("browser.toolbars.bookmarks.visibility", "{}");
-user_pref("devtools.chrome.enabled", {});
-user_pref("devtools.debugger.remote-enabled", {});
-user_pref("browser.contentblocking.category", {tracking_protection});
-"#,
-        settings.restore_session,
-        if settings.show_bookmarks_bar {
-            "always"
-        } else {
-            "never"
-        },
-        settings.developer_tools,
-        settings.developer_tools,
-    );
-
-    fs::write(profile.join("user.js"), preferences).map_err(|error| error.to_string())?;
-
-    let chrome_directory = profile.join("chrome");
-    fs::create_dir_all(&chrome_directory).map_err(|error| error.to_string())?;
-    fs::write(
-        chrome_directory.join("userChrome.css"),
-        include_str!("../assets/userChrome.css"),
-    )
-    .map_err(|error| error.to_string())?;
-
-    Ok(())
 }
 
 fn parse_arguments(
@@ -273,12 +157,10 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     };
 
-    let firefox = match locate_firefox() {
-        Some(path) => path,
-        None => {
-            eprintln!(
-                "Linden necesita Mozilla Firefox/Gecko. Instala Firefox o define LINDEN_FIREFOX_BIN."
-            );
+    let runtime = match GeckoRuntime::locate() {
+        Ok(runtime) => runtime,
+        Err(error) => {
+            eprintln!("{error}");
             return ExitCode::FAILURE;
         }
     };
@@ -296,20 +178,10 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
-    match Command::new(firefox)
-        .arg("-no-remote")
-        .arg("-profile")
-        .arg(profile)
-        .arg(target)
-        .status()
-    {
-        Ok(status) if status.success() => ExitCode::SUCCESS,
-        Ok(status) => {
-            eprintln!("Gecko terminó con {status}");
-            ExitCode::FAILURE
-        }
+    match runtime.open(&profile, &target) {
+        Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("No se pudo iniciar Gecko: {error}");
+            eprintln!("{error}");
             ExitCode::FAILURE
         }
     }
@@ -318,7 +190,6 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tempfile::tempdir;
 
     fn test_settings() -> BrowserSettings {
         BrowserSettings {
@@ -392,20 +263,4 @@ mod tests {
         assert!(parse_arguments(&["--unknown".into()], &test_settings()).is_err());
     }
 
-    #[test]
-    fn profile_settings_are_written_as_escaped_javascript_strings() {
-        let directory = tempdir().unwrap();
-        let mut settings = test_settings();
-        settings.homepage = r#"https://example.test/"); user_pref("browser.startup.homepage", "about:config");//"#.into();
-
-        write_profile(directory.path(), &settings).unwrap();
-
-        let preferences = fs::read_to_string(directory.path().join("user.js")).unwrap();
-        assert!(preferences.contains(
-            r#"user_pref(\"browser.startup.homepage\", \"about:config\")"#
-        ));
-        assert!(!preferences.contains(
-            r#"user_pref("browser.startup.homepage", "about:config")"#
-        ));
-    }
 }
