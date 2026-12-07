@@ -140,18 +140,12 @@ impl Gateway {
             Err(error) => (None, Some(error)),
         };
 
-        let Some(payload) = payload.as_ref().or_else(|| {
-            if local.is_empty() {
-                None
-            } else {
-                Some(&Value::Null)
-            }
-        }) else {
+        if payload.is_none() && local.is_empty() {
             return Err(remote_error.unwrap_or_else(|| "No hay resultados disponibles.".into()));
-        };
-
-        let remote_results = payload["results"]
-            .as_array()
+        }
+        let remote_payload = payload.as_ref();
+        let remote_results = remote_payload
+            .and_then(|value| value["results"].as_array())
             .into_iter()
             .flatten()
             .filter_map(normalize_search_result)
@@ -163,9 +157,13 @@ impl Gateway {
             remote_results.clone()
         };
 
-        let remote_total = payload["number_of_results"]
-            .as_u64()
-            .unwrap_or(remote_results.len() as u64) as usize;
+        let remote_total = remote_payload
+            .map(|value| {
+                value["number_of_results"]
+                    .as_u64()
+                    .unwrap_or(remote_results.len() as u64) as usize
+            })
+            .unwrap_or(0);
         let mut response = json!({
             "query": query,
             "category": category,
@@ -427,12 +425,12 @@ fn merge_results(primary: &[Value], secondary: &[Value], include_image: bool) ->
         for list in [primary, secondary] {
             let Some(item) = list.get(index) else { continue };
             let Some(url) = item["url"].as_str() else { continue };
-            let key = normalized_url(url)
-                + if include_image {
-                    &format!("|{}", normalized_url(item["img_src"].as_str().unwrap_or("")))
-                } else {
-                    ""
-                };
+            let image_key = if include_image {
+                format!("|{}", normalized_url(item["img_src"].as_str().unwrap_or("")))
+            } else {
+                String::new()
+            };
+            let key = format!("{}{image_key}", normalized_url(url));
             if seen.insert(key) {
                 output.push(item.clone());
             }
