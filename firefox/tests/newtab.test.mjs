@@ -218,6 +218,7 @@ test("Linden product guidance records the current interface and runtime boundari
   assert.match(skill, /Linden-owned desktop logic in Rust/);
   assert.match(skill, /Gecko remains the web rendering engine/);
   assert.match(readme, /\.agents\/skills\/linden-product\/SKILL\.md/);
+  assert.match(readme, /Project implementation notes:\s*\[\.agents\/skills\/linden-product\/SKILL\.md\]\(\.agents\/skills\/linden-product\/SKILL\.md\)/);
   for (const file of guideFiles) {
     assert.ok(fs.existsSync(path.join(root, ".agents", "skills", "linden-product", "references", file)));
   }

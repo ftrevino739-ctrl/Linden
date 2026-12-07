@@ -58,3 +58,5 @@ The macOS app is not yet notarized and the Windows installer is not code-signed.
 Further details: [Firefox/Gecko build notes](firefox/build/README.md) · [Desktop packaging](desktop-rust/packaging/README.md) · [Mobile builds](mobile/README.md).
 
 Project implementation notes: [.agents/skills/linden-product/SKILL.md](.agents/skills/linden-product/SKILL.md).
+
+Project implementation notes: [.agents/skills/linden-product/SKILL.md](.agents/skills/linden-product/SKILL.md).
