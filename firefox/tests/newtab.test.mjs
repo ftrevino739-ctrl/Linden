@@ -217,7 +217,7 @@ test("Linden Start omits the unfinished assistant entry and labels browser histo
 
   assert.doesNotMatch(page, /Linden AI|ai-button|ai-dialog/);
   assert.doesNotMatch(script, /aiDialog|#ai-button|#ai-dialog/);
-  assert.match(page, /<h2>Historial<\\/h2>/);
+  assert.match(page, /<h2>Historial<\/h2>/);
   assert.equal(manifest.sidebar_action.default_title, "Panel de proveedores");
 });
 
@@ -230,7 +230,7 @@ test("external result links are disabled when their URL is not HTTP or HTTPS", (
   const helpers = js.slice(helperStart, helperEnd);
   const linkAttributes = new Function(
     "escapeHTML",
-    helpers + "\\nreturn externalLinkAttributes;"
+    helpers + "\nreturn externalLinkAttributes;"
   )(value => value);
 
   assert.equal(
