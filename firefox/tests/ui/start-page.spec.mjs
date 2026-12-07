@@ -88,7 +88,7 @@ test("portada de escritorio muestra historial y titulares reales de prueba", asy
   await expect(page.getByRole("button", { name: "Historial" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Bookmarklets" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Linden AI" })).toHaveCount(0);
-  await expect(page.locator(".story h3")).toContainText("Firefox añade una mejora de privacidad");
+  await expect(page.locator(".story h3").first()).toContainText("Firefox añade una mejora de privacidad");
 
   const dimensions = await page.evaluate(() => ({
     viewport: window.innerWidth,
