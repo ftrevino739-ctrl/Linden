@@ -21,3 +21,22 @@ For Windows, pass the full staged Firefox directory to Inno Setup using the Geck
 The launcher checks explicit runtime overrides first, then the packaged app runtime, then the compatibility override and system Firefox. Uninstalling Linden removes application files but preserves the user's profile and settings.
 
 The desktop release workflow does not yet sign Windows installers or notarize the macOS app.
+
+
+## Operating-system browser integration
+
+Linden declares HTTP/HTTPS URL and HTML/XHTML document handling without silently taking over the user's defaults:
+
+- Windows installs per-user protocol/file ProgIDs and registers its browser capabilities with Windows Default Apps. The user chooses Linden in Windows Settings.
+- macOS declares HTTP/HTTPS URL schemes and HTML/XHTML document types in the app bundle so Launch Services can offer Linden.
+- Linux desktop entries advertise the MIME types and URL schemes. The portable installer refreshes the desktop application cache when `update-desktop-database` is available.
+
+On Linux, a user may explicitly select Linden as the handler with:
+
+```sh
+xdg-mime default linden.desktop x-scheme-handler/http
+xdg-mime default linden.desktop x-scheme-handler/https
+xdg-mime default linden.desktop text/html
+```
+
+The Rust launcher starts Gecko without waiting for the browser window to close, which lets desktop environments return control to the calling application promptly. The user's normal browser remains the default until the user changes it.
