@@ -1,9 +1,7 @@
-use serde::{de::DeserializeOwned, Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{
     error::Error,
-    fmt,
-    fs,
-    io,
+    fmt, fs, io,
     path::{Path, PathBuf},
 };
 
@@ -69,13 +67,18 @@ pub fn load<T: DeserializeOwned>(path: &Path) -> Result<Option<T>, StorageError>
 /// same filesystem allows the tempfile crate to use an atomic replacement.
 pub fn save<T: Serialize>(path: &Path, value: &T) -> Result<(), StorageError> {
     let bytes = serde_json::to_vec_pretty(value).map_err(StorageError::InvalidData)?;
-    let parent = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    let parent = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
     fs::create_dir_all(parent)?;
     let mut temporary = tempfile::NamedTempFile::new_in(parent)?;
     use io::Write;
     temporary.write_all(&bytes)?;
     temporary.as_file().sync_all()?;
-    temporary.persist(path).map_err(|error| StorageError::Io(error.error))?;
+    temporary
+        .persist(path)
+        .map_err(|error| StorageError::Io(error.error))?;
     Ok(())
 }
 
@@ -203,8 +206,16 @@ mod tests {
     fn save_creates_parent_and_replaces_existing_file() {
         let directory = tempdir().unwrap();
         let path = directory.path().join("nested").join("settings.json");
-        let first = Visit { url: "https://first.example".into(), title: "First".into(), visited_at: 1 };
-        let second = Visit { url: "https://second.example".into(), title: "Second".into(), visited_at: 2 };
+        let first = Visit {
+            url: "https://first.example".into(),
+            title: "First".into(),
+            visited_at: 1,
+        };
+        let second = Visit {
+            url: "https://second.example".into(),
+            title: "Second".into(),
+            visited_at: 2,
+        };
 
         save(&path, &first).unwrap();
         save(&path, &second).unwrap();
