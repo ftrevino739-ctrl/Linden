@@ -27,5 +27,5 @@ android {
 }
 
 dependencies {
-    implementation("org.mozilla.geckoview:geckoview:164.0.20261207185055")
+    implementation("org.mozilla.geckoview:geckoview:161.0.20261130185826")
 }
