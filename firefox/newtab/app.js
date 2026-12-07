@@ -259,7 +259,7 @@ async function openHistory() {
     const entries = await browser.history.search({ text: "", startTime: 0, maxResults: 30 });
     list.innerHTML = entries.length ? entries.map(entry => {
       const title = escapeHTML(entry.title || entry.url);
-       const date = entry.lastVisitTime ? new Intl.DateTimeFormat("es-MX", { dateStyle: "short", timeStyle: "short" }).format(new Date(entry.lastVisitTime)) : "";
+      const date = entry.lastVisitTime ? new Intl.DateTimeFormat("es-MX", { dateStyle: "short", timeStyle: "short" }).format(new Date(entry.lastVisitTime)) : "";
       return '<a class="history-entry" ' + externalLinkAttributes(entry.url) + '><span>' + title + '</span><small>' + escapeHTML(date) + '</small></a>';
     }).join("") : '<p class="dialog-muted">Todavía no hay páginas en el historial.</p>';
   } catch (error) {
