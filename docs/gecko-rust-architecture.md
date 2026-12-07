@@ -85,7 +85,7 @@ The crawler, sitemap queue, robots policy and DNS pinning are still in Node.js. 
 
 ### Operating-system registration
 
-The Windows installer adds per-user HTTP/HTTPS and HTML/XHTML ProgIDs and registers the corresponding Default Apps capabilities. It never writes Windows' protected user-choice defaults. The macOS app bundle declares HTTP/HTTPS URL schemes and HTML/XHTML document types for Launch Services. Linux desktop entries declare the equivalent MIME and URL handlers. In each case the user remains in control of choosing Linden as the default browser.
+The Windows installer adds per-user HTTP/HTTPS and HTML/XHTML ProgIDs and registers the corresponding Default Apps capabilities. It never writes Windows' protected user-choice defaults. The macOS app bundle declares HTTP/HTTPS URL schemes and HTML/XHTML document types for Launch Services, with a universal Swift/AppKit delegate that forwards open events to the Rust core. Linux desktop entries declare the equivalent MIME and URL handlers. In each case the user remains in control of choosing Linden as the default browser.
 
 ### Browser chrome
 
