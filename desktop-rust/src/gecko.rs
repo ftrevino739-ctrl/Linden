@@ -161,7 +161,7 @@ fn bundled_candidates() -> Vec<PathBuf> {
         return candidates;
     };
 
-    for name in gecko_names() {
+    for &name in gecko_names() {
         candidates.push(application_directory.join("gecko").join(name));
         candidates.push(application_directory.join("Gecko").join(name));
         candidates.push(application_directory.join("resources").join("gecko").join(name));
@@ -171,13 +171,13 @@ fn bundled_candidates() -> Vec<PathBuf> {
         // Linden.app/Contents/MacOS/linden -> Contents/Resources/Gecko/linden
         if let Some(contents_directory) = application_directory.parent() {
             let gecko_directory = contents_directory.join("Resources/Gecko");
-            for name in gecko_names() {
+            for &name in gecko_names() {
                 candidates.push(gecko_directory.join(name));
             }
         }
     } else if cfg!(target_os = "linux") {
         // /usr/bin/linden -> /usr/lib/linden/gecko/linden
-        for name in gecko_names() {
+        for &name in gecko_names() {
             candidates.push(
                 application_directory
                     .join("../lib/linden/gecko")
