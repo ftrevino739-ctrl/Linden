@@ -16,7 +16,8 @@ services:
 
   gateway:
     build:
-      context: ./gateway
+      context: ../..
+      dockerfile: firefox/search-engine/gateway/Dockerfile
     restart: unless-stopped
     depends_on:
       - searxng
