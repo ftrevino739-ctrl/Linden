@@ -5,7 +5,17 @@ description: Use before changing Linden's browser UI, browser chrome, product la
 
 # Linden product and interface rules
 
-Read this file before changing a Linden screen, user-facing message, desktop control, product name or release description. Inspect the current source and screenshots first. These rules describe Linden; they are not a generic redesign prompt.
+Read this file before changing a Linden screen, user-facing message, desktop control, product name or release description. Read the relevant reference before editing that surface.
+
+| Surface | Reference |
+|---|---|
+| Prose and general text | `references/writing.md` |
+| README and technical documentation | `references/docs.md` with writing.md |
+| Buttons, labels, errors and empty states | `references/ui-copy.md` with writing.md |
+| Rust, JavaScript and tests | `references/code.md` and `references/naming.md` |
+| Layout, color, typography and interaction | `references/frontend.md` and `references/ui-copy.md` |
+
+Inspect the current source and, for visual changes, a rendered screenshot. Keep rules tied to the actual product rather than applying a fixed visual template.
 
 ## Product identity
 
@@ -29,7 +39,7 @@ The current visual direction is dark graphite with a restrained brass/gold accen
 
 ## Product language
 
-Spanish is the default language for user-facing copy unless the screen is explicitly localized for another language. Use short labels that name the action. Error messages should say what failed and what the user can do next. Avoid slogan-like headings, sales copy, repeated feature claims and generic AI-assistant wording.
+Spanish is the default language for user-facing copy unless the screen is explicitly localized for another language. Use short labels that name the action. Error messages should say what failed and what the user can do next. Evita titulares promocionales, promesas vacías y textos que describan una función que todavía no existe.
 
 Do not make up capabilities. A launcher is not a browser runtime; an external provider tab is not an embedded assistant; a local crawler index is not a full-web index. Name the behavior that exists today.
 
