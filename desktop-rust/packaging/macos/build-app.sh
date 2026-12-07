@@ -2,22 +2,51 @@
 set -euo pipefail
 
 if [[ $# -lt 2 ]]; then
-  echo "Usage: build-app.sh <linden-binary> <output-app> [version]" >&2
+  echo "Usage: build-app.sh <linden-binary> <output-app> [version] [icon.icns] [gecko-dist-bin]" >&2
   exit 2
 fi
 
 binary="$1"
 app="$2"
 version="${3:-0.2.0}"
+icon_path="${4:-}"
+gecko_directory="${5:-}"
 
 if [[ ! -f "$binary" ]]; then
   echo "Linden binary not found: $binary" >&2
   exit 1
 fi
+if [[ -n "$icon_path" && ! -f "$icon_path" ]]; then
+  echo "Linden icon not found: $icon_path" >&2
+  exit 1
+fi
+if [[ -n "$gecko_directory" ]]; then
+  if [[ ! -d "$gecko_directory" ]]; then
+    echo "Gecko runtime directory not found: $gecko_directory" >&2
+    exit 1
+  fi
+  if [[ ! -x "$gecko_directory/linden" && ! -x "$gecko_directory/firefox" ]]; then
+    echo "Gecko runtime directory has no linden or firefox executable: $gecko_directory" >&2
+    exit 1
+  fi
+fi
 
 contents="$app/Contents"
-mkdir -p "$contents/MacOS" "$contents/Resources"
+resources="$contents/Resources"
+mkdir -p "$contents/MacOS" "$resources"
 install -m 755 "$binary" "$contents/MacOS/linden"
+
+icon_plist=""
+if [[ -n "$icon_path" ]]; then
+  install -m 644 "$icon_path" "$resources/linden.icns"
+  icon_plist='  <key>CFBundleIconFile</key><string>linden</string>'
+fi
+
+if [[ -n "$gecko_directory" ]]; then
+  mkdir -p "$resources/Gecko"
+  cp -a "$gecko_directory/." "$resources/Gecko/"
+fi
+
 cat > "$contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -30,6 +59,7 @@ cat > "$contents/Info.plist" <<PLIST
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$version</string>
   <key>CFBundleVersion</key><string>$version</string>
+  $icon_plist
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
