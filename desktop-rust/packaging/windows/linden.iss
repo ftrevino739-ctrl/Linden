@@ -1,5 +1,5 @@
 #ifndef MyAppVersion
-#define MyAppVersion "0.2.0"
+#define MyAppVersion "0.3.0"
 #endif
 #ifndef BinaryPath
 #error BinaryPath must point to the compiled linden.exe
