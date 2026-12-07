@@ -28,6 +28,9 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 
 [Files]
 Source: "{#BinaryPath}"; DestDir: "{app}"; Flags: ignoreversion
+#ifdef GeckoDirectory
+Source: "{#GeckoDirectory}\\*"; DestDir: "{app}\\gecko"; Flags: ignoreversion recursesubdirs createallsubdirs
+#endif
 
 [Icons]
 Name: "{autoprograms}\Linden"; Filename: "{app}\linden.exe"; WorkingDir: "{app}"
