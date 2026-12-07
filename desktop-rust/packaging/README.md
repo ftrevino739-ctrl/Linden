@@ -1,6 +1,6 @@
 # Linden desktop packages
 
-The desktop Rust crate and current CI packages are version `0.3.0`. These packages provide Linden's Rust launcher and operating-system registration. **They do not currently bundle Gecko**, because the desktop build workflow does not yet pass a complete Mozilla Firefox runtime into the packaging scripts. Install Mozilla Firefox separately to use the current desktop packages.
+The desktop Rust crate and current CI packages are version `0.3.0`. These packages provide Linden's Rust launcher, the local `linden-search` companion service and operating-system registration. The search service starts automatically when Linden opens and binds to loopback (127.0.0.1). Its index and crawl queue default to the private Linden user-data directory. **The packages do not currently bundle Gecko**; install Mozilla Firefox separately to use the current desktop packages.
 
 The packaging helpers accept an optional complete Gecko runtime payload, but that path is not release-ready until the runtime is built/staged for each platform and the resulting application is launch-tested without a system Firefox installation. Do not describe a launcher-only package as a standalone Linden browser.
 
@@ -14,11 +14,11 @@ The packaging helpers accept an optional complete Gecko runtime payload, but tha
 
 ## Local build
 
-From desktop-rust, run cargo test --all-targets, cargo clippy --all-targets and cargo build --release.
+From desktop-rust, run `cargo test --all-targets`, `cargo clippy --all-targets` and `cargo build --release --bins`. The build produces both `linden` and `linden-search`; package both binaries together.
 
-For Windows, pass the full staged Firefox directory to Inno Setup using the GeckoDirectory define. On macOS, build-app.sh copies the full Firefox.app bundle into Linden.app/Contents/Resources/Gecko. On Linux, build-packages.sh accepts the extracted Firefox directory as its fourth argument and installs it under /usr/lib/linden/gecko. The portable archive includes the runtime in gecko/.
+For Windows, pass `BinaryPath` and `SearchBinaryPath` to Inno Setup, plus the full staged Firefox directory using the optional `GeckoDirectory` define. On macOS, set `LINDEN_SEARCH_BINARY` when running `build-app.sh`; the script places it beside the Rust core in `Linden.app/Contents/MacOS`. On Linux, set `LINDEN_SEARCH_BINARY` when running `build-packages.sh`; DEB, RPM and portable packages install the companion beside the launcher. Optional Gecko payloads remain supported on all platforms.
 
-The launcher checks explicit runtime overrides first, then a packaged Gecko runtime when one is supplied, then the compatibility override and system Firefox. Uninstalling Linden removes application files but preserves the user's profile and settings.
+The launcher checks explicit Gecko runtime overrides first, then a packaged Gecko runtime when one is supplied, then the compatibility override and system Firefox. It starts the adjacent `linden-search` companion only when the health endpoint is not already responding. Uninstalling Linden removes application files but preserves the user's profile, search index and settings.
 
 The desktop release workflow does not yet sign Windows installers or notarize the macOS app.
 
