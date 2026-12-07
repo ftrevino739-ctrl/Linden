@@ -23,6 +23,7 @@ grep -Fxq 'Package: linden' <<<"$deb_control"
 grep -Fxq 'Architecture: amd64' <<<"$deb_control"
 deb_contents="$(dpkg-deb --contents "$deb")"
 grep -Fq './usr/bin/linden' <<<"$deb_contents"
+grep -Fq './usr/bin/linden-search' <<<"$deb_contents"
 grep -Fq './usr/share/applications/linden.desktop' <<<"$deb_contents"
 grep -Fq './usr/share/icons/hicolor/scalable/apps/linden.svg' <<<"$deb_contents"
 
@@ -45,6 +46,7 @@ expected_version="$(dpkg-deb -f "$deb" Version)"
 }
 rpm_contents="$(rpm -qlp "$rpm_file")"
 grep -Fxq '/usr/bin/linden' <<<"$rpm_contents"
+grep -Fxq '/usr/bin/linden-search' <<<"$rpm_contents"
 grep -Fxq '/usr/share/applications/linden.desktop' <<<"$rpm_contents"
 grep -Fxq '/usr/share/icons/hicolor/scalable/apps/linden.svg' <<<"$rpm_contents"
 if grep -Fxq '/usr/lib/linden/gecko/firefox' <<<"$rpm_contents"; then
@@ -57,13 +59,13 @@ bundle="$work/extracted"
 mkdir -p "$bundle"
 tar -xzf "$archive" -C "$bundle"
 portable="$bundle/linden-linux-x64"
-for required in linden linden.desktop linden.svg install.sh uninstall.sh; do
+for required in linden linden-search linden.desktop linden.svg install.sh uninstall.sh; do
   [[ -f "$portable/$required" ]] || {
     echo "Portable bundle is missing $required" >&2
     exit 1
   }
 done
-[[ -x "$portable/linden" && -x "$portable/install.sh" && -x "$portable/uninstall.sh" ]]
+[[ -x "$portable/linden" && -x "$portable/linden-search" && -x "$portable/install.sh" && -x "$portable/uninstall.sh" ]]
 if [[ -d "$portable/gecko" ]]; then
   [[ -x "$portable/gecko/firefox" ]] || {
     echo "Portable Gecko runtime is missing its Firefox executable" >&2
@@ -87,11 +89,22 @@ export LINDEN_TEST_ARG_LOG="$work/firefox-args.log"
 HOME="$home" "$portable/install.sh"
 installed="$home/.local/bin/linden"
 desktop_file="$home/.local/share/applications/linden.desktop"
-[[ -x "$installed" && -f "$desktop_file" && -f "$home/.local/share/icons/hicolor/scalable/apps/linden.svg" ]]
+[[ -x "$installed" && -x "$home/.local/bin/linden-search" && -f "$desktop_file" && -f "$home/.local/share/icons/hicolor/scalable/apps/linden.svg" ]]
 grep -Fq "Exec=\"$installed\" %u" "$desktop_file"
 grep -Fq 'MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;' "$desktop_file"
 
+export LINDEN_SEARCH_PORT=18787
 "$installed" --open https://example.org/package-smoke-test
+for attempt in $(seq 1 50); do
+  if curl -fsS "http://127.0.0.1:$LINDEN_SEARCH_PORT/health" | grep -Fq '"name":"Linden Search Gateway"'; then
+    break
+  fi
+  sleep 0.1
+done
+curl -fsS "http://127.0.0.1:$LINDEN_SEARCH_PORT/health" | grep -Fq '"runtime":"rust"'
+search_pid="$(pgrep -n -x linden-search || true)"
+if [[ -n "$search_pid" ]]; then kill "$search_pid" || true; fi
+unset LINDEN_SEARCH_PORT
 # Gecko starts asynchronously; wait for the fake runtime to receive the request.
 for attempt in $(seq 1 50); do
   [[ -f "$LINDEN_TEST_ARG_LOG" ]] && break
@@ -107,7 +120,7 @@ profile="$XDG_DATA_HOME/linden/GeckoProfile"
 [[ -f "$profile/user.js" && -f "$profile/chrome/userChrome.css" ]]
 
 HOME="$home" "$portable/uninstall.sh"
-[[ ! -e "$installed" && ! -e "$desktop_file" ]]
+[[ ! -e "$installed" && ! -e "$home/.local/bin/linden-search" && ! -e "$desktop_file" ]]
 # Uninstall removes only the launcher integration, never browsing profile data.
 [[ -f "$profile/user.js" && -f "$profile/chrome/userChrome.css" ]]
 
