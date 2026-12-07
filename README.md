@@ -2,7 +2,7 @@
 
 Linden is an independent desktop browser project built around Mozilla Gecko. The desktop application and browser-owned services are written in Rust where they belong to Linden. Gecko remains Mozilla's rendering engine.
 
-Linden's interface uses the existing gold-drop mark, dark graphite surfaces and restrained brass accents. The browser should feel like a working desktop application: clear navigation, useful controls, readable content and quiet visual effects. It should not imitate a generic AI dashboard.
+Linden's interface uses the existing gold-drop mark, dark graphite surfaces and restrained brass accents. The browser should feel like a working desktop application: clear navigation, useful controls, readable content and quiet visual effects. Evita la composición de panel de analítica: la búsqueda y la navegación van primero.
 
 ## Current state
 
