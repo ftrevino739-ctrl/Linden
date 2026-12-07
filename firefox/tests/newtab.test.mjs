@@ -104,13 +104,13 @@ test("Linden Search gateway is bound to loopback on the host", () => {
 });
 
 
-test("Search gateway does not expose the local API to arbitrary websites", () => {
-  const gateway = fs.readFileSync(path.join(root, "firefox", "search-engine", "gateway", "server.mjs"), "utf8");
-  assert.match(gateway, /LINDEN_EXTENSION_ORIGIN && origin === LINDEN_EXTENSION_ORIGIN/);
-  assert.ok(gateway.includes("const HOST = process.env.HOST || '127.0.0.1';"));
-  assert.match(gateway, /server\.listen\(PORT, HOST/);
-  assert.doesNotMatch(gateway, /origin\.startsWith\('moz-extension:\/\/'\)/);
-  assert.doesNotMatch(gateway, /Access-Control-Allow-Origin': '\*'/);
+test("Rust search gateway only accepts the configured extension and local origins", () => {
+  const gateway = fs.readFileSync(path.join(root, "desktop-rust", "src", "bin", "search.rs"), "utf8");
+  assert.match(gateway, /LINDEN_EXTENSION_ORIGIN/);
+  assert.match(gateway, /127\.0\.0\.1:\{port\}/);
+  assert.match(gateway, /AllowOrigin::predicate/);
+  assert.doesNotMatch(gateway, /origin\.starts_with\("moz-extension:\/\/"\)/);
+  assert.doesNotMatch(gateway, /Access-Control-Allow-Origin.*\*/);
 });
 
 
@@ -127,11 +127,15 @@ test("Linden first-party crawler is present and respects crawl boundaries", () =
   assert.match(crawler, /visited < MAX_PAGES/);
 });
 
-test("Linden local index is blended into web and image search", () => {
-  const gateway = fs.readFileSync(path.join(root, "firefox", "search-engine", "gateway", "server.mjs"), "utf8");
-  assert.match(gateway, /searchLocalIndex/);
-  assert.ok(gateway.includes("mergeResults(local.results, remoteResults"));
+test("Rust gateway blends local index matches with upstream search", () => {
+  const gateway = fs.readFileSync(path.join(root, "desktop-rust", "src", "bin", "search.rs"), "utf8");
+  assert.match(gateway, /rank_local_documents/);
+  assert.match(gateway, /search_local/);
+  assert.ok(gateway.includes("merge_results(&local, &remote_results"));
   assert.ok(gateway.includes("/api/index/stats"));
+  for (const route of ["/api/search", "/api/shopping", "/api/maps", "/health"]) {
+    assert.ok(gateway.includes(route), "Missing Rust route " + route);
+  }
 });
 
 
