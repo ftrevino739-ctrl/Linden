@@ -331,17 +331,31 @@ h1 {
   gap: 16px;
 }
 
-.story,
-.loading-card {
+.story {
   display: flex;
   min-width: 0;
   min-height: 258px;
   flex-direction: column;
   overflow: hidden;
   padding: 0 0 14px;
+  border: 0;
+  border-bottom: 1px solid #303238;
+  border-radius: 0;
+  background: transparent;
+}
+
+.loading-card {
+  display: flex;
+  min-width: 0;
+  min-height: 258px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  overflow: hidden;
+  padding: 18px;
   border: 1px solid #303238;
-  border-radius: 13px;
-  background: var(--surface);
+  border-radius: 7px;
+  background: #191a1c;
 }
 
 .story-visual {
