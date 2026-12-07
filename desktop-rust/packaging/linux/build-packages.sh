@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [[ $# -lt 2 ]]; then
-  echo "Usage: build-packages.sh <linden-binary> <output-directory> [version]" >&2
+  echo "Usage: build-packages.sh <linden-binary> <output-directory> [version] [gecko-dist-bin]" >&2
   exit 2
 fi
 
@@ -13,19 +13,16 @@ gecko_directory="${4:-${LINDEN_GECKO_DIR:-}}"
 repo_root="$(cd "$(dirname "$0")/../../.." && pwd)"
 desktop_file="$repo_root/desktop-rust/packaging/linux/linden.desktop"
 icon_file="$repo_root/firefox/branding/linden-drop.svg"
-
 portable_install="$repo_root/packaging/linux/install.sh"
 portable_uninstall="$repo_root/packaging/linux/uninstall.sh"
+
 for required in "$binary" "$desktop_file" "$icon_file" "$portable_install" "$portable_uninstall"; do
   if [[ ! -f "$required" ]]; then
     echo "Required packaging input not found: $required" >&2
     exit 1
   fi
 done
-if ! command -v dpkg-deb >/dev/null 2>&1; then
-  echo "dpkg-deb is required to build the Debian package" >&2
-  exit 1
-fi
+
 if [[ -n "$gecko_directory" ]]; then
   if [[ ! -d "$gecko_directory" ]]; then
     echo "Gecko runtime directory not found: $gecko_directory" >&2
@@ -36,10 +33,15 @@ if [[ -n "$gecko_directory" ]]; then
     exit 1
   fi
 fi
-if ! command -v rpmbuild >/dev/null 2>&1; then
+
+command -v dpkg-deb >/dev/null 2>&1 || {
+  echo "dpkg-deb is required to build the Debian package" >&2
+  exit 1
+}
+command -v rpmbuild >/dev/null 2>&1 || {
   echo "rpmbuild is required to build the Fedora/RPM package" >&2
   exit 1
-fi
+}
 
 mkdir -p "$out"
 work="$(mktemp -d)"
@@ -49,10 +51,7 @@ stage="$work/stage"
 install -D -m 755 "$binary" "$stage/usr/bin/linden"
 install -D -m 644 "$desktop_file" "$stage/usr/share/applications/linden.desktop"
 install -D -m 644 "$icon_file" "$stage/usr/share/icons/hicolor/scalable/apps/linden.svg"
-if [[ -n "$gecko_directory" ]]; then
-  install -d "$stage/usr/lib/linden/gecko"
-  cp -a "$gecko_directory/." "$stage/usr/lib/linden/gecko/"
-fi
+
 portable="$work/portable/linden-linux-x64"
 mkdir -p "$portable"
 install -m 755 "$binary" "$portable/linden"
@@ -60,10 +59,15 @@ install -m 644 "$desktop_file" "$portable/linden.desktop"
 install -m 644 "$icon_file" "$portable/linden.svg"
 install -m 755 "$portable_install" "$portable/install.sh"
 install -m 755 "$portable_uninstall" "$portable/uninstall.sh"
+
+runtime_dependency="Recommends: firefox | firefox-esr"
 if [[ -n "$gecko_directory" ]]; then
-  mkdir -p "$portable/gecko"
+  install -d "$stage/usr/lib/linden/gecko" "$portable/gecko"
+  cp -a "$gecko_directory/." "$stage/usr/lib/linden/gecko/"
   cp -a "$gecko_directory/." "$portable/gecko/"
+  runtime_dependency="Provides: linden-gecko-runtime"
 fi
+
 tar -czf "$out/linden-${version}-linux-x86_64.tar.gz" -C "$work/portable" linden-linux-x64
 
 deb="$work/deb"
@@ -76,20 +80,9 @@ Section: web
 Priority: optional
 Architecture: amd64
 Maintainer: Linden Project
-Recommends: firefox | firefox-esr
-Description: Linden Gecko browser launcher
+$runtime_dependency
+Description: Linden Gecko browser
  Linden starts Gecko with an isolated Linden profile.
-CONTROL
-if [[ -n "$gecko_directory" ]]; then
-  cat >> "$deb/DEBIAN/control" <<CONTROL
- Provides: linden-gecko-runtime
-CONTROL
-else
-  cat >> "$deb/DEBIAN/control" <<CONTROL
- Recommends: firefox | firefox-esr
-CONTROL
-fi
-cat >> "$deb/DEBIAN/control" <<CONTROL
 CONTROL
 dpkg-deb --build --root-owner-group "$deb" "$out/linden_${version}_amd64.deb"
 
@@ -98,6 +91,19 @@ mkdir -p "$rpm_top/BUILD" "$rpm_top/RPMS" "$rpm_top/SOURCES" "$rpm_top/SPECS" "$
 cp "$binary" "$rpm_top/SOURCES/linden"
 cp "$desktop_file" "$rpm_top/SOURCES/linden.desktop"
 cp "$icon_file" "$rpm_top/SOURCES/linden.svg"
+
+rpm_recommends="Recommends: firefox"
+rpm_gecko_install=""
+rpm_gecko_files=""
+if [[ -n "$gecko_directory" ]]; then
+  mkdir -p "$rpm_top/SOURCES/gecko"
+  cp -a "$gecko_directory/." "$rpm_top/SOURCES/gecko/"
+  rpm_recommends=""
+  rpm_gecko_install="install -d %{buildroot}/usr/lib/linden/gecko
+cp -a \"$rpm_top/SOURCES/gecko/.\" %{buildroot}/usr/lib/linden/gecko/"
+  rpm_gecko_files="/usr/lib/linden/gecko"
+fi
+
 cat > "$rpm_top/SPECS/linden.spec" <<SPEC
 Name: linden
 Version: $version
@@ -105,11 +111,13 @@ Release: 1%{?dist}
 Source0: linden
 Source1: linden.desktop
 Source2: linden.svg
-Summary: Linden Gecko browser launcher
+Summary: Linden Gecko browser
 License: MPL-2.0
 BuildArch: x86_64
+$rpm_recommends
+
 %description
-Linden starts Mozilla Gecko with an isolated Linden profile.
+Linden starts Gecko with an isolated Linden profile.
 
 %prep
 
@@ -120,23 +128,19 @@ mkdir -p %{buildroot}/usr/bin %{buildroot}/usr/share/applications %{buildroot}/u
 install -m 755 %{SOURCE0} %{buildroot}/usr/bin/linden
 install -m 644 %{SOURCE1} %{buildroot}/usr/share/applications/linden.desktop
 install -m 644 %{SOURCE2} %{buildroot}/usr/share/icons/hicolor/scalable/apps/linden.svg
+$rpm_gecko_install
 
 %files
 /usr/bin/linden
 /usr/share/applications/linden.desktop
 /usr/share/icons/hicolor/scalable/apps/linden.svg
-SPEC
-if [[ -n "$gecko_directory" ]]; then
-  cat >> "$rpm_top/SPECS/linden.spec" <<SPEC
-/usr/lib/linden/gecko
-SPEC
-fi
-cat >> "$rpm_top/SPECS/linden.spec" <<SPEC
+$rpm_gecko_files
 
 %changelog
 * Sun Dec 06 2026 Linden Project <maintainers@linden.browser> - $version-1
 - Initial cross-platform package.
 SPEC
+
 rpmbuild -bb "$rpm_top/SPECS/linden.spec" --define "_topdir $rpm_top"
 find "$rpm_top/RPMS" -type f -name '*.rpm' -exec cp {} "$out/" \;
 
