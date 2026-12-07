@@ -1,6 +1,8 @@
 use axum::{
     extract::{Query, State},
-    http::{header, HeaderValue, Method, StatusCode},
+    http::{header, HeaderName, HeaderValue, Method, Request, StatusCode},
+    middleware::{self, Next},
+    body::Body,
     response::{Html, IntoResponse, Response},
     routing::get,
     Json, Router,
@@ -464,6 +466,19 @@ async fn read_json(path: &PathBuf) -> Option<Value> {
     serde_json::from_slice(&contents).ok()
 }
 
+async fn browser_gateway_headers(request: Request<Body>, next: Next) -> Response {
+    let mut response = next.run(request).await;
+    response.headers_mut().insert(
+        HeaderName::from_static("access-control-allow-private-network"),
+        HeaderValue::from_static("true"),
+    );
+    response.headers_mut().insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("no-store"),
+    );
+    response
+}
+
 fn json_response(status: StatusCode, value: Value) -> Response {
     (status, Json(value)).into_response()
 }
@@ -559,6 +574,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/shopping", get(shopping))
         .route("/api/maps", get(maps))
         .layer(cors)
+        .layer(middleware::from_fn(browser_gateway_headers))
         .with_state(gateway);
 
     let listener = TcpListener::bind(address).await?;
