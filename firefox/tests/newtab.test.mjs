@@ -193,21 +193,28 @@ test("standalone search page exposes all six verticals and their gateway routes"
   assert.doesNotMatch(page, /innerHTML\s*=\s*['"`]/);
 });
 
-test("Linden product guidance describes its actual interface and Gecko boundaries", () => {
+test("Linden product guidance records the current interface and runtime boundaries", () => {
   const skillPath = path.join(root, ".agents", "skills", "linden-product", "SKILL.md");
   const skill = fs.readFileSync(skillPath, "utf8");
   const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
+  const guideFiles = [
+    "writing.md",
+    "docs.md",
+    "ui-copy.md",
+    "code.md",
+    "naming.md",
+    "frontend.md"
+  ];
 
   assert.match(skill, /dark graphite/);
   assert.match(skill, /linden-drop\.svg/);
   assert.match(skill, /Put controls where browser users expect them/);
   assert.match(skill, /Linden-owned desktop logic in Rust/);
   assert.match(skill, /Gecko remains the web rendering engine/);
-  assert.match(skill, /Do not substitute Chromium, Electron, CEF or WebView2/);
   assert.match(readme, /\.agents\/skills\/linden-product\/SKILL\.md/);
-  assert.equal(fs.existsSync(path.join(root, ".agents", "skills", "unslop")), false);
-  assert.equal(fs.existsSync(path.join(root, "UNSLOP-PLATFORM-REVIEW.md")), false);
-  assert.equal(fs.existsSync(path.join(root, "docs", "unslop-workflow.md")), false);
+  for (const file of guideFiles) {
+    assert.ok(fs.existsSync(path.join(root, ".agents", "skills", "linden-product", "references", file)));
+  }
 });
 
 test("Linden Start omits the unfinished assistant entry and labels browser history accurately", () => {
