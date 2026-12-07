@@ -219,15 +219,15 @@ jobs:
           cp "$output/linden-${RELEASE_VERSION}-linux-x86_64.tar.gz" \
             "$output/Linden-linux-x86_64.tar.gz"
           dpkg-deb --info "$output/Linden-linux-x86_64.deb"
-          rpm -qpl "$output/Linden-Launcher-linux-x86_64.rpm"
-          tar -tzf "$output/Linden-Launcher-linux-x86_64.tar.gz"
+          rpm -qpl "$output/Linden-linux-x86_64.rpm"
+          tar -tzf "$output/Linden-linux-x86_64.tar.gz"
       - uses: actions/upload-artifact@v4
         with:
           name: launcher-linux
           path: |
-            release-assets/Linden-Launcher-linux-x86_64.deb
-            release-assets/Linden-Launcher-linux-x86_64.rpm
-            release-assets/Linden-Launcher-linux-x86_64.tar.gz
+            release-assets/Linden-linux-x86_64.deb
+            release-assets/Linden-linux-x86_64.rpm
+            release-assets/Linden-linux-x86_64.tar.gz
           if-no-files-found: error
 
   publish:
@@ -256,8 +256,8 @@ jobs:
             release-assets/Linden-Setup-x64.exe
             release-assets/Linden-macos-universal.dmg
             release-assets/Linden-macos-universal.zip
-            release-assets/Linden-Launcher-linux-x86_64.deb
-            release-assets/Linden-Launcher-linux-x86_64.rpm
-            release-assets/Linden-Launcher-linux-x86_64.tar.gz
+            release-assets/Linden-linux-x86_64.deb
+            release-assets/Linden-linux-x86_64.rpm
+            release-assets/Linden-linux-x86_64.tar.gz
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
