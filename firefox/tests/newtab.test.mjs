@@ -663,7 +663,12 @@ test("RSS news cards escape feed content and ignore invalid publication dates", 
   assert.ok(helperStart >= 0);
   assert.ok(helperEnd > helperStart);
 
-  const renderSource = js.slice(helperStart, helperEnd) + "\nrenderNews();";
+  const renderSource = [
+    js.slice(js.indexOf("function escapeHTML("), js.indexOf("\\nfunction safeImage(", js.indexOf("function escapeHTML("))),
+    js.slice(js.indexOf("function safeUrl("), js.indexOf("\\nfunction safeMapEmbed(", js.indexOf("function safeUrl("))),
+    js.slice(helperStart, helperEnd),
+    "renderNews();"
+  ].join("\\n");
   const grid = { innerHTML: "" };
   const context = {
     Date,
