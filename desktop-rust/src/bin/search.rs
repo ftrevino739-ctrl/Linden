@@ -21,7 +21,7 @@ use tokio::{net::TcpListener, sync::Mutex, time::sleep};
 use tower_http::cors::{AllowOrigin, CorsLayer};
 use url::Url;
 
-use linden_desktop::search::{rank_local_documents, SearchDocument};
+use linden_desktop::{search::{rank_local_documents, SearchDocument}, storage};
 
 const SEARCH_PAGE: &str = include_str!("../../../firefox/search-engine/gateway/search.html");
 
@@ -49,10 +49,11 @@ struct SearchQuery {
 impl Gateway {
     fn from_environment() -> Result<Self, Box<dyn std::error::Error>> {
         let port = env::var("PORT").unwrap_or_else(|_| "8787".into()).parse()?;
+        let data_directory = storage::data_dir()?;
         let host = env::var("HOST").unwrap_or_else(|_| "127.0.0.1".into());
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(12))
-            .user_agent("LindenSearch/0.5 (local browser search)")
+            .user_agent(concat!("LindenSearch/", env!("CARGO_PKG_VERSION"), " (local browser search)"))
             .build()?;
 
         Ok(Self {
@@ -64,12 +65,12 @@ impl Gateway {
                 .unwrap_or_else(|_| "http://127.0.0.1:8080/".into()),
             meli_site_id: env::var("MELI_SITE_ID").unwrap_or_else(|_| "MLM".into()),
             meli_access_token: env::var("MELI_ACCESS_TOKEN").unwrap_or_default(),
-            index_path: env::var("LINDEN_INDEX_PATH")
-                .unwrap_or_else(|_| "/data/index.json".into())
-                .into(),
-            queue_path: env::var("LINDEN_QUEUE_PATH")
-                .unwrap_or_else(|_| "/data/crawl-queue.json".into())
-                .into(),
+            index_path: env::var_os("LINDEN_INDEX_PATH")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| data_directory.join("index.json")),
+            queue_path: env::var_os("LINDEN_QUEUE_PATH")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| data_directory.join("crawl-queue.json")),
             map_cache: Mutex::new(HashMap::new()),
             nominatim_last_request: Mutex::new(Instant::now() - Duration::from_secs(2)),
         })
@@ -484,7 +485,7 @@ fn json_response(status: StatusCode, value: Value) -> Response {
 }
 
 async fn health() -> Json<Value> {
-    Json(json!({"ok":true,"name":"Linden Search Gateway","version":"0.5.0","runtime":"rust"}))
+    Json(json!({"ok":true,"name":"Linden Search Gateway","version":env!("CARGO_PKG_VERSION"),"runtime":"rust"}))
 }
 
 async fn search_page() -> Html<&'static str> {
