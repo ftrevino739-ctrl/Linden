@@ -1,8 +1,8 @@
 # Linden desktop packages
 
-Desktop release 0.2.0 contains the Rust launcher only and still requires Firefox to be installed separately. The upcoming 0.3.0 release is being prepared with Mozilla's official Firefox runtime inside the Windows, macOS and Linux installers.
+The desktop Rust crate and current CI packages are version `0.3.0`. These packages provide Linden's Rust launcher and operating-system registration. **They do not currently bundle Gecko**, because the desktop build workflow does not yet pass a complete Mozilla Firefox runtime into the packaging scripts. Install Mozilla Firefox separately to use the current desktop packages.
 
-The bundled engine is Mozilla Firefox/Gecko with a Linden profile and browser defaults. It is not yet a Gecko fork fully built from Linden's own Mozilla source checkout; the source preparation work is documented in firefox/build.
+The packaging helpers accept an optional complete Gecko runtime payload, but that path is not release-ready until the runtime is built/staged for each platform and the resulting application is launch-tested without a system Firefox installation. Do not describe a launcher-only package as a standalone Linden browser.
 
 ## Packages
 
@@ -18,7 +18,7 @@ From desktop-rust, run cargo test --all-targets, cargo clippy --all-targets and 
 
 For Windows, pass the full staged Firefox directory to Inno Setup using the GeckoDirectory define. On macOS, build-app.sh copies the full Firefox.app bundle into Linden.app/Contents/Resources/Gecko. On Linux, build-packages.sh accepts the extracted Firefox directory as its fourth argument and installs it under /usr/lib/linden/gecko. The portable archive includes the runtime in gecko/.
 
-The launcher checks explicit runtime overrides first, then the packaged app runtime, then the compatibility override and system Firefox. Uninstalling Linden removes application files but preserves the user's profile and settings.
+The launcher checks explicit runtime overrides first, then a packaged Gecko runtime when one is supplied, then the compatibility override and system Firefox. Uninstalling Linden removes application files but preserves the user's profile and settings.
 
 The desktop release workflow does not yet sign Windows installers or notarize the macOS app.
 
