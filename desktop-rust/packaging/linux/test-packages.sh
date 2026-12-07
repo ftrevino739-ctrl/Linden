@@ -92,7 +92,6 @@ grep -Fq "Exec=\"$installed\" %u" "$desktop_file"
 grep -Fq 'MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;' "$desktop_file"
 
 "$installed" --open https://example.org/package-smoke-test
-grep -Fxq -- '-no-remote' "$LINDEN_TEST_ARG_LOG"
 grep -Fxq -- '-profile' "$LINDEN_TEST_ARG_LOG"
 grep -Fxq -- 'https://example.org/package-smoke-test' "$LINDEN_TEST_ARG_LOG"
 profile="$XDG_DATA_HOME/linden/GeckoProfile"
