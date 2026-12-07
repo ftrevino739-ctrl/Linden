@@ -74,6 +74,9 @@ fn normalize_text(value: &str) -> String {
     let mut previous_was_separator = true;
 
     for character in value.chars().flat_map(char::to_lowercase) {
+        if ('\u{0300}'..='\u{036f}').contains(&character) {
+            continue;
+        }
         let folded = fold_latin_character(character);
         if folded.is_ascii_alphanumeric() {
             normalized.push(folded);
@@ -336,7 +339,7 @@ pub fn rank_local_documents(
             let label_tokens = tokenize(label);
             let image_matches = terms
                 .iter()
-                .filter(|term| label_tokens.contains(term))
+                .filter(|term| label_tokens.contains(*term))
                 .count();
             if image_matches == 0 || image.image_url.is_empty() {
                 continue;
