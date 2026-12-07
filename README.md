@@ -89,6 +89,8 @@ A release can also be started by pushing a tag in the form `launcher-v0.2.0`. Th
 
 The macOS package is currently unsigned and unnotarized. Windows code signing and signed Linux repository metadata are not configured yet.
 
+The [Rust and Gecko architecture guide](docs/gecko-rust-architecture.md) records the runtime lookup order, bundle paths, source-build process and staged Rust migration.
+
 ## Build and test the Rust code
 
 Install the stable Rust toolchain. From the repository root:
