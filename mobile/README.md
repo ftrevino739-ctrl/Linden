@@ -6,7 +6,7 @@ The Android and iOS apps share URL resolution through the Rust library in mobile
 
 The Android app has a native address bar and navigation controls. URL parsing and free-text search resolution happen in Rust, called from Kotlin through JNI. GeckoView renders the pages.
 
-To build the debug APK locally, use JDK 17, Android SDK/NDK and Gradle 8.13:
+To build the debug APK locally, use JDK 17, Android SDK/NDK and Gradle 9.6.0:
 
     cd mobile/rust
     cargo install cargo-ndk --locked
@@ -14,7 +14,7 @@ To build the debug APK locally, use JDK 17, Android SDK/NDK and Gradle 8.13:
     cd ../android
     gradle --no-daemon :app:assembleDebug
 
-The output is mobile/android/app/build/outputs/apk/debug/app-debug.apk. The CI APK is signed with the Android debug key and can be installed for testing. It is not a Play Store release.
+The app pins Mozilla's stable `org.mozilla.geckoview:geckoview` artifact at `161.0.20261130185826`; use a published stable coordinate rather than a timestamped Nightly version. The output is mobile/android/app/build/outputs/apk/debug/app-debug.apk. The CI APK is signed with the Android debug key and can be installed for testing. It is not a Play Store release.
 
 ## iOS
 
