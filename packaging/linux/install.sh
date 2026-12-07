@@ -10,4 +10,8 @@ install -m 0755 "$source_dir/linden" "$bin_dir/linden"
 escaped_bin_dir=$(printf '%s' "$bin_dir" | sed 's/[\\&|]/\\&/g')
 sed "s|^Exec=.*|Exec=\"$escaped_bin_dir/linden\" %U|" "$source_dir/linden.desktop" > "$app_dir/linden.desktop"
 install -m 0644 "$source_dir/linden.svg" "$icon_dir/linden.svg"
+if [ -d "$source_dir/gecko" ]; then
+  install -d "$HOME/.local/share/linden/gecko"
+  cp -R "$source_dir/gecko/." "$HOME/.local/share/linden/gecko/"
+fi
 printf '%s\n' 'Linden launcher installed in ~/.local. Mozilla Firefox must be installed separately until Linden ships its own Gecko build.'
