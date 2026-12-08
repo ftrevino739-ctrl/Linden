@@ -7,10 +7,10 @@ Linden is being developed as a desktop browser around Mozilla Gecko. The current
 | Part | Owner and implementation |
 |---|---|
 | Desktop launch, runtime discovery, profile lifecycle, settings and platform integration | Linden, Rust |
-| Local BM25 ranking | Linden, Rust. The Rust port has tests but is not yet wired into the production gateway. |
+| Local BM25 ranking and browser-local HTTP gateway | Linden, Rust. The `linden-search` companion serves local BM25, web search, maps, shopping and index-stat routes. |
 | Web rendering, JavaScript execution, browser networking and the Firefox browser shell | Mozilla Gecko/Firefox |
 | Start page and Firefox sidebar extension APIs | Linden WebExtension, JavaScript where Firefox requires it |
-| Current search API, remote providers, maps, shopping and crawler | Existing Node.js gateway and SearXNG. These remain migration targets. |
+| Remote search providers and crawler ingestion | SearXNG/provider adapters and crawler/index ingestion remain migration and hardening targets. |
 
 "Internal Gecko" means the Gecko runtime is built from Mozilla source, branded for Linden, shipped with the application and launched from Linden's own bundle path. It does not mean rewriting Mozilla's rendering engine in Rust.
 
@@ -47,7 +47,9 @@ macOS needs a real, launch-tested Gecko application layout before the optional b
 
 The source preparation steps are in [firefox/build/README.md](../firefox/build/README.md). They use Mozilla's source bootstrap, create `browser/branding/linden`, and configure Firefox Desktop with Linden's branding and application identity.
 
-Start with Mozilla Artifact Mode while integrating the Linden extension, browser chrome, CSS and assets. Artifact Mode supplies prebuilt native components. It is not suitable for work that changes compiled Gecko C/C++/Rust code. Build those native components from source when needed.
+The source input is pinned by `firefox/build/source-lock.json` to official Firefox release 162.0 at commit `cfabd7d1dce32dfd3e36eb09027f2d5d311e852f`. Both the shell and PowerShell synchronizers fetch and verify that exact commit and the version file. They refuse to check out over tracked local modifications. The source-lock update is the explicit point for adopting a newer upstream release.
+
+Use `build-gecko.sh --prepare-only` to synchronize and prepare a checkout, and `build-gecko.sh` to run a local build on Linux/macOS. Its `obj-linden` object directory and two-job setting keep output isolated and reduce build pressure on 8 GB systems. Start with Mozilla Artifact Mode while integrating the Linden extension, browser chrome, CSS and assets. Artifact Mode supplies prebuilt native components. It is not suitable for work that changes compiled Gecko C/C++/Rust code. Build those native components from source when needed.
 
 The intended staging sequence is:
 
