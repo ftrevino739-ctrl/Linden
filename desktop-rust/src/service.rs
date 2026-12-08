@@ -107,7 +107,7 @@ fn search_executable() -> Result<PathBuf, String> {
     sibling.filter(|path| path.is_file()).ok_or_else(|| {
         format!(
             "No se encontró {filename} junto al ejecutable de Linden. \
-                 Reinstala el paquete o configura LINDEN_SEARCH_BIN."
+             Reinstala el paquete o configura LINDEN_SEARCH_BIN."
         )
     })
 }
