@@ -106,7 +106,7 @@ class GeckoBuildTests(unittest.TestCase):
             self.assertIn("brandShortName=Linden", properties)
             self.assertIn('brandShortName "Linden"', dtd)
             self.assertIn("MOZ_APP_DISPLAYNAME=Linden", configure)
-            self.assertIn("MOZ_MACBUNDLE_ID=com.linden.browser", configure)
+            self.assertIn("MOZ_MACBUNDLE_ID=io.linden.browser", configure)
             self.assertEqual(marker["brand"], "Linden")
             self.assertTrue((target / "content" / "about-logo.svg").is_file())
             self.assertTrue((target / "content" / "about-wordmark.svg").is_file())
