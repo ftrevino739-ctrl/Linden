@@ -1,0 +1,79 @@
+[CmdletBinding()]
+param(
+  [string]$SourceDirectory = (Join-Path (Join-Path $HOME "mozilla-source") "firefox"),
+  [string]$RepositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path,
+  [switch]$PrepareOnly,
+  [switch]$Package,
+  [string]$SignedXpiPath = $env:LINDEN_SIGNED_XPI
+)
+
+$ErrorActionPreference = "Stop"
+if ($Package -and [string]::IsNullOrWhiteSpace($SignedXpiPath)) {
+  throw "Release packaging requires -SignedXpiPath or LINDEN_SIGNED_XPI with the Mozilla-signed Linden Start XPI."
+}
+
+$prepareScript = Join-Path $PSScriptRoot "prepare-source.ps1"
+& $prepareScript -SourceDirectory $SourceDirectory -RepositoryRoot $RepositoryRoot
+if ($LASTEXITCODE -ne 0) {
+  throw "Pinned Firefox source preparation failed."
+}
+if ($PrepareOnly) {
+  Write-Host "Preparation complete. No Firefox build was started."
+  exit 0
+}
+
+$pythonCommand = Get-Command python3 -ErrorAction SilentlyContinue
+if ($null -ne $pythonCommand) {
+  $pythonExecutable = $pythonCommand.Source
+  $pythonPrefix = @()
+} else {
+  $pythonCommand = Get-Command py -ErrorAction SilentlyContinue
+  if ($null -eq $pythonCommand) {
+    throw "Python 3 was not found. Run this script from MozillaBuild or install Mozilla's required Python."
+  }
+  $pythonExecutable = $pythonCommand.Source
+  $pythonPrefix = @("-3")
+}
+
+Push-Location $SourceDirectory
+try {
+  Write-Host "Building pinned Linden Gecko in obj-linden..."
+  & $pythonExecutable @pythonPrefix "mach" "build"
+  if ($LASTEXITCODE -ne 0) {
+    throw "Firefox mach build failed with exit code $LASTEXITCODE."
+  }
+}
+finally {
+  Pop-Location
+}
+
+$objectDirectory = Join-Path $SourceDirectory "obj-linden"
+$applicationDirectory = Join-Path $objectDirectory "dist\bin"
+if (-not (Test-Path -LiteralPath (Join-Path $applicationDirectory "application.ini"))) {
+  throw "Firefox build did not create $applicationDirectory\application.ini. Inspect mach output and MOZ_OBJDIR."
+}
+
+if ($Package) {
+  $stageScript = Join-Path $PSScriptRoot "stage-distribution.ps1"
+  & $stageScript -FirefoxInstallPath $applicationDirectory -SignedXpiPath $SignedXpiPath
+  if ($LASTEXITCODE -ne 0) {
+    throw "Linden Start staging failed."
+  }
+
+  Push-Location $SourceDirectory
+  try {
+    & $pythonExecutable @pythonPrefix "mach" "package"
+    if ($LASTEXITCODE -ne 0) {
+      throw "Firefox mach package failed with exit code $LASTEXITCODE."
+    }
+  }
+  finally {
+    Pop-Location
+  }
+  Write-Host "Packaged Gecko output is under $(Join-Path $objectDirectory 'dist')."
+} else {
+  Write-Host "Linden Gecko build completed. Run it from MozillaBuild with:"
+  Write-Host "  cd $($SourceDirectory -replace '\\','/')"
+  Write-Host "  ./mach run"
+  Write-Host "For release packaging, obtain a Mozilla-signed XPI and rerun with -Package -SignedXpiPath <file>."
+}
