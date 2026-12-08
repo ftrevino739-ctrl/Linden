@@ -108,7 +108,8 @@ fn search_executable() -> Result<PathBuf, String> {
         .filter(|path| path.is_file())
         .ok_or_else(|| {
             format!(
-                "No se encontró {filename} junto al ejecutable de Linden. Reinstala el paquete o configura LINDEN_SEARCH_BIN."
+                "No se encontró {filename} junto al ejecutable de Linden. \
+                 Reinstala el paquete o configura LINDEN_SEARCH_BIN."
             )
         })
 }
@@ -153,7 +154,8 @@ mod tests {
             "HTTP/1.1 200 OK\r\n",
             "content-type: application/json\r\n",
             "connection: close\r\n\r\n",
-            "{\"ok\":true,\"name\":\"Linden Search Gateway\",\"version\":\"0.3.0\",\"runtime\":\"rust\"}"
+            "{\"ok\":true,\"name\":\"Linden Search Gateway\",",
+            "\"version\":\"0.3.0\",\"runtime\":\"rust\"}"
         );
         assert!(is_linden_health_response(response));
         assert!(!is_linden_health_response(
