@@ -110,6 +110,29 @@ jobs:
           }
           $userData = Join-Path $env:APPDATA 'Linden/settings.json'
           if (!(Test-Path $userData)) { throw "Linden settings were not created in the user data directory" }
+
+          # Exercise the packaged Rust search executable from the installed app directory.
+          $env:HOST = '127.0.0.1'
+          $env:PORT = '18789'
+          $searchProcess = Start-Process -FilePath $searchService -WindowStyle Hidden -PassThru
+          try {
+            $health = $null
+            for ($attempt = 0; $attempt -lt 50; $attempt++) {
+              try {
+                $health = Invoke-RestMethod -Uri 'http://127.0.0.1:18789/health' -TimeoutSec 1
+                break
+              } catch {
+                Start-Sleep -Milliseconds 100
+              }
+            }
+            if ($null -eq $health -or $health.name -ne 'Linden Search Gateway' -or $health.runtime -ne 'rust') {
+              throw "Packaged Linden Search did not return its expected health response"
+            }
+          } finally {
+            Stop-Process -Id $searchProcess.Id -Force -ErrorAction SilentlyContinue
+            Remove-Item Env:HOST -ErrorAction SilentlyContinue
+            Remove-Item Env:PORT -ErrorAction SilentlyContinue
+          }
           $remove = Start-Process -FilePath $uninstaller -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -Wait -PassThru
           if ($remove.ExitCode -ne 0) { throw "Uninstaller failed with exit code $($remove.ExitCode)" }
           if (Test-Path $binary) { throw "Uninstaller left the Linden executable behind" }
@@ -173,6 +196,31 @@ jobs:
           test -s dist/Linden-macos-universal.zip
           test -s dist/Linden-macos-universal.dmg
           hdiutil verify dist/Linden-macos-universal.dmg
+
+          # Start the packaged universal Rust search service and verify its loopback API.
+          export HOST=127.0.0.1
+          export PORT=18790
+          dist/Linden.app/Contents/MacOS/linden-search > "$RUNNER_TEMP/linden-search.log" 2>&1 &
+          search_pid=$!
+          search_ready=0
+          for attempt in $(seq 1 50); do
+            if curl -fsS "http://127.0.0.1:$PORT/health" | grep -Fq '"name":"Linden Search Gateway"'; then
+              search_ready=1
+              break
+            fi
+            sleep 0.1
+          done
+          if [[ "$search_ready" != "1" ]]; then
+            cat "$RUNNER_TEMP/linden-search.log"
+            kill "$search_pid" 2>/dev/null || true
+            wait "$search_pid" 2>/dev/null || true
+            exit 1
+          fi
+          curl -fsS "http://127.0.0.1:$PORT/health" | grep -Fq '"runtime":"rust"'
+          kill "$search_pid" 2>/dev/null || true
+          wait "$search_pid" 2>/dev/null || true
+          unset HOST PORT
+
           config_home="$(mktemp -d)"
           HOME="$config_home" dist/Linden.app/Contents/MacOS/linden-core --print-config | grep -F '"theme": "dark-glass'
           rm -rf "$config_home"
