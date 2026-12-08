@@ -562,7 +562,7 @@ test("Gecko branding preparation copies Mozilla assets and applies Linden identi
     );
     assert.match(
       fs.readFileSync(path.join(targetBranding, "configure.sh"), "utf8"),
-      /MOZ_MACBUNDLE_ID=com\.linden\.browser/
+      /MOZ_MACBUNDLE_ID=io\.linden\.browser/
     );
     assert.doesNotMatch(
       fs.readFileSync(path.join(targetBranding, "locales", "en-US", "brand.properties"), "utf8"),
