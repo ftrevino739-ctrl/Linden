@@ -63,7 +63,6 @@ Follow the bootstrap prompts and select `$HOME/mozilla-source/firefox` as the so
 
 ```sh
 LINDEN_REPO="$HOME/Linden"
-bash "$LINDEN_REPO/firefox/build/prepare-source.sh" "$HOME/mozilla-source/firefox"
 # Prepare only (syncs the pinned source, creates branding, writes mozconfig):
 bash "$LINDEN_REPO/firefox/build/build-gecko.sh" --prepare-only "$HOME/mozilla-source/firefox"
 # Build the local Linden-branded browser chrome:
@@ -175,7 +174,7 @@ The packer writes `firefox/build/artifacts/linden-start-unsigned.xpi`. It checks
 
 Upload the XPI through the [AMO Developer Hub](https://addons.mozilla.org/developers/) and choose **On your own** for self-distribution. Download Mozilla's signed XPI as `firefox/build/artifacts/linden-start-signed.xpi`. Do not edit or repackage the signed file.
 
-Replace `obj-<target>` with the object-directory name created by your Firefox build. Stage only into that build's `dist/bin` directory, never into your normal Firefox installation.
+The Linden mozconfig uses `obj-linden` as the object directory. Stage only into that build's `dist/bin` directory, never into your normal Firefox installation.
 
 Windows, from the same PowerShell session:
 
