@@ -35,3 +35,5 @@ jobs:
           node-version: 26
       - name: Run browser and search regression tests
         run: node --test firefox/tests/*.test.mjs
+      - name: Validate reproducible Gecko build helpers
+        run: python3 firefox/build/test-gecko-build.py
