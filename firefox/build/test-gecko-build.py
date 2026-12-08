@@ -29,6 +29,22 @@ def load_branding_module():
 
 
 class GeckoBuildTests(unittest.TestCase):
+    def test_build_shell_helpers_have_valid_bash_syntax(self):
+        scripts = (
+            "sync-source.sh",
+            "prepare-source.sh",
+            "build-gecko.sh",
+            "stage-distribution.sh",
+        )
+        for script in scripts:
+            with self.subTest(script=script):
+                subprocess.run(
+                    ["bash", "-n", str(BUILD / script)],
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                )
+
     def test_source_lock_is_a_full_commit_and_matches_version_files(self):
         lock = json.loads(LOCK_PATH.read_text(encoding="utf-8"))
         self.assertEqual(lock["repository"], "https://github.com/mozilla-firefox/firefox.git")
