@@ -26,6 +26,10 @@ jobs:
       - name: Lint Rust
         working-directory: desktop-rust
         run: cargo clippy --all-targets
+      - name: Validate Windows Gecko source synchronizer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./firefox/build/test-sync-source.ps1
   firefox-and-search:
     runs-on: ubuntu-latest
     steps:
