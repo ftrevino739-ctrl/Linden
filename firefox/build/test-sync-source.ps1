@@ -2,6 +2,26 @@
 param()
 
 $ErrorActionPreference = "Stop"
+$scriptPaths = @(
+  "sync-source.ps1",
+  "prepare-source.ps1",
+  "build-gecko.ps1",
+  "stage-distribution.ps1",
+  "test-sync-source.ps1"
+)
+foreach ($scriptName in $scriptPaths) {
+  $tokens = $null
+  $parseErrors = $null
+  [System.Management.Automation.Language.Parser]::ParseFile(
+    (Join-Path $PSScriptRoot $scriptName),
+    [ref]$tokens,
+    [ref]$parseErrors
+  ) | Out-Null
+  if ($parseErrors.Count -gt 0) {
+    throw "PowerShell syntax errors in $scriptName: $($parseErrors -join '; ')"
+  }
+}
+
 $syncScript = Join-Path $PSScriptRoot "sync-source.ps1"
 $temporaryRoot = Join-Path ([IO.Path]::GetTempPath()) ("linden-gecko-sync-" + [guid]::NewGuid().ToString("N"))
 $upstream = Join-Path $temporaryRoot "upstream"
