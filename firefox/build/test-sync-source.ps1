@@ -18,7 +18,7 @@ foreach ($scriptName in $scriptPaths) {
     [ref]$parseErrors
   ) | Out-Null
   if ($parseErrors.Count -gt 0) {
-    throw "PowerShell syntax errors in $scriptName: $($parseErrors -join '; ')"
+    throw "PowerShell syntax errors in ${scriptName}: $($parseErrors -join '; ')"
   }
 }
 
@@ -36,7 +36,7 @@ function Invoke-Git {
   param([string]$Directory,[string[]]$Arguments)
   & git -C $Directory @Arguments
   if ($LASTEXITCODE -ne 0) {
-    throw "Git command failed in $Directory: git $($Arguments -join ' ')"
+    throw "Git command failed in ${Directory}: git $($Arguments -join ' ')"
   }
 }
 
