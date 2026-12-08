@@ -5,6 +5,7 @@ plugins {
 android {
     namespace = "io.linden.browser"
     compileSdk = 37
+    compileSdkMinor = 2
 
     defaultConfig {
         applicationId = "io.linden.browser"
