@@ -32,16 +32,15 @@ Official guides:
 4. In the MozillaBuild shell, run the following command, replacing the repository path. The preparation script synchronizes the checkout to the commit in `source-lock.json`; tracked local changes cause it to stop rather than overwrite them:
 
    ```sh
-   powershell -NoProfile -ExecutionPolicy Bypass -File "C:/path/to/Linden/firefox/build/prepare-source.ps1"
+   powershell -NoProfile -ExecutionPolicy Bypass -File "C:/path/to/Linden/firefox/build/build-gecko.ps1"
    ```
 
    The script downloads Mozilla's current `bootstrap.py` and runs it non-interactively with `browser_artifact_mode`. It clones the source into `$HOME\mozilla-source\firefox`, prepares `browser/branding/linden`, renders Linden's drop into the app icons, and copies `mozconfig.win` into the source tree.
 5. The source-preparation script copies a `mozconfig` that enables `--enable-artifact-builds`, writes to the separate `obj-linden` directory and limits build parallelism to two jobs. Mozilla downloads prebuilt native C++ components, then builds Linden's local browser chrome, JavaScript, CSS and assets. Artifact mode does not support edits to native C, C++ or Rust code.
-6. Return to the MozillaBuild shell and build:
+6. The wrapper prepares the pinned source and runs `./mach build`. When it finishes, return to the MozillaBuild shell and start the browser:
 
    ```sh
    cd ~/mozilla-source/firefox
-   ./mach build
    ./mach run
    ```
 
@@ -197,6 +196,14 @@ bash "$LINDEN_REPO/firefox/build/stage-distribution.sh" "$HOME/mozilla-source/fi
 The staging scripts copy `distribution.ini`, place the signed XPI in `distribution/extensions/linden-start@linden.browser.xpi`, and copy the optional stylesheet into the default-profile template. They write only to the application directory. Firefox installs distribution extensions into profiles when those profiles first start with the build, so use a dedicated Linden profile instead of your everyday Firefox profile.
 
 After staging, run `./mach package` from the Firefox source root. Mozilla's packaging step uses the staged application and writes the platform package under `$OBJDIR/dist`. On a release configuration, macOS packaging also creates a DMG. The macOS `dist/bin` tree is a staging directory, not necessarily a runnable app by itself.
+
+On Windows, the equivalent release build and staging command is:
+
+```powershell
+$LINDEN_REPO = "C:\\path\\to\\Linden"
+powershell -NoProfile -ExecutionPolicy Bypass -File "$LINDEN_REPO\\firefox\\build\\build-gecko.ps1" -Package -SignedXpiPath "$LINDEN_REPO\\firefox\\build\\artifacts\\linden-start-signed.xpi"
+```
+
 
 The stager checks the add-on ID and the presence of Mozilla signature metadata. It does not perform cryptographic signature verification; Firefox performs the final signature checks when it installs the extension. The `userChrome.css` customization is not an officially supported Firefox interface and can need changes after a Firefox update.
 
