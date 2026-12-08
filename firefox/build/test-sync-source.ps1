@@ -33,10 +33,10 @@ $originalRevision = $env:LINDEN_FIREFOX_REVISION
 $originalVersion = $env:LINDEN_FIREFOX_VERSION
 
 function Invoke-Git {
-  param([string]$Directory,[string[]]$Arguments)
-  & git -C $Directory @Arguments
+  param([string]$Directory,[string[]]$GitArgs)
+  & git -C $Directory @GitArgs
   if ($LASTEXITCODE -ne 0) {
-    throw "Git command failed in ${Directory}: git $($Arguments -join ' ')"
+    throw "Git command failed in ${Directory}: git $($GitArgs -join ' ')"
   }
 }
 
