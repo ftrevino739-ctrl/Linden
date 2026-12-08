@@ -44,7 +44,7 @@ try {
   Invoke-Git $upstream @("init","-b","main")
   Invoke-Git $upstream @("config","user.name","Linden Tests")
   Invoke-Git $upstream @("config","user.email","tests@linden.invalid")
-  $machDirectory = Join-Path $upstream "browser\config"
+  $machDirectory = Join-Path $upstream "browser\\config"
   New-Item -ItemType Directory -Path $machDirectory -Force | Out-Null
   Set-Content -LiteralPath (Join-Path $upstream "mach") -Value "# fixture"
   Set-Content -LiteralPath (Join-Path $machDirectory "version.txt") -Value "7.8.9"
@@ -64,7 +64,7 @@ try {
     throw "Windows source synchronizer did not check out the pinned commit."
   }
 
-  $trackedVersion = Join-Path $source "browser\config\version.txt"
+  $trackedVersion = Join-Path $source "browser\\config\\version.txt"
   Set-Content -LiteralPath $trackedVersion -Value "local edit"
   $rejected = $false
   try {
@@ -91,3 +91,7 @@ finally {
   $env:LINDEN_FIREFOX_VERSION = $originalVersion
   Remove-Item -LiteralPath $temporaryRoot -Recurse -Force -ErrorAction SilentlyContinue
 }
+
+# The dirty-tree safety assertion intentionally invokes Git with exit code 1.
+# Reset it so PowerShell does not propagate that expected native status to CI.
+$global:LASTEXITCODE = 0
