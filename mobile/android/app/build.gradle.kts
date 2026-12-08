@@ -4,7 +4,7 @@ plugins {
 
 android {
     namespace = "io.linden.browser"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "io.linden.browser"
@@ -27,5 +27,5 @@ android {
 }
 
 dependencies {
-    implementation("org.mozilla.geckoview:geckoview:161.0.20261130185826")
+    implementation("org.mozilla.geckoview:geckoview:159.0.20261102144711")
 }
