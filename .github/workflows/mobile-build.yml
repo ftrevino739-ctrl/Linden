@@ -73,7 +73,7 @@ jobs:
           java-version: "17"
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android,armv7-linux-androideabi
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
       - uses: android-actions/setup-android@v3
         with:
           packages: "platform-tools"
@@ -85,7 +85,7 @@ jobs:
         run: cargo install cargo-ndk --locked
       - name: Build Rust navigation library
         working-directory: mobile/rust
-        run: cargo ndk -t arm64-v8a -t armeabi-v7a -o ../android/app/src/main/jniLibs build --release
+        run: cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o ../android/app/src/main/jniLibs build --release
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.8.2"
@@ -104,6 +104,47 @@ jobs:
           path: Linden-Android-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+  android-emulator-smoke:
+    name: Android Gecko navigation and search smoke test
+    needs: [android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: linden-android-apk
+          path: app
+      - name: Boot emulator, install and verify Gecko navigation
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -no-window -no-audio -no-boot-anim
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            adb install app/Linden-Android-debug.apk
+            adb logcat -c
+            adb shell am start -W -n io.linden.browser/.MainActivity -d 'https://example.com/'
+            for attempt in $(seq 1 30); do
+              if adb logcat -d -s LindenGecko:I | grep -Fq 'https://example.com/'; then
+                break
+              fi
+              sleep 2
+            done
+            adb logcat -d -s LindenGecko:I | grep -F 'https://example.com/'
+            adb shell am force-stop io.linden.browser
+            adb logcat -c
+            adb shell am start -W -n io.linden.browser/.MainActivity -d 'https://search.brave.com/search?q=linden+browser'
+            for attempt in $(seq 1 45); do
+              if adb logcat -d -s LindenGecko:I | grep -Fq 'search.brave.com/search?q=linden+browser'; then
+                break
+              fi
+              sleep 2
+            done
+            adb logcat -d -s LindenGecko:I | grep -F 'search.brave.com/search?q=linden+browser'
 
   ios-simulator:
     name: Build iOS simulator app
