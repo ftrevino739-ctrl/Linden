@@ -336,7 +336,7 @@ def prepare_branding(source_directory: Path, skip_icon_rendering: bool) -> Path:
     )
     configure_text, bundle_id_count = re.subn(
         r"^MOZ_MACBUNDLE_ID=.*$",
-        "MOZ_MACBUNDLE_ID=com.linden.browser",
+        "MOZ_MACBUNDLE_ID=io.linden.browser",
         configure_text,
         flags=re.MULTILINE,
     )
@@ -358,7 +358,7 @@ def prepare_branding(source_directory: Path, skip_icon_rendering: bool) -> Path:
             {
                 "brand": "Linden",
                 "source": "browser/branding/unofficial",
-                "mac_bundle_id": "com.linden.browser",
+                "mac_bundle_id": "io.linden.browser",
                 "icon_rendering": "skipped" if skip_icon_rendering else "ImageMagick 7",
             },
             indent=2,
