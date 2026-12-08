@@ -46,6 +46,12 @@ if (-not (Test-Path (Join-Path $SourceDirectory "mach"))) {
   throw "The bootstrap finished without a Firefox source checkout at $SourceDirectory. Check the destination selected in the bootstrap prompts."
 }
 
+$syncScript = Join-Path $PSScriptRoot "sync-source.ps1"
+& $syncScript -SourceDirectory $SourceDirectory -RepositoryRoot $RepositoryRoot
+if ($LASTEXITCODE -ne 0) {
+  throw "Pinned Mozilla source synchronization failed."
+}
+
 $brandingScript = Join-Path $RepositoryRoot "firefox\build\prepare-branding.py"
 & python3 $brandingScript --source $SourceDirectory
 if ($LASTEXITCODE -ne 0) {
