@@ -54,7 +54,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         address = EditText(this).apply {
-            singleLine = true
+            isSingleLine = true
             hint = "Buscar o escribir dirección"
             setTextColor(Color.rgb(238, 238, 240))
             setHintTextColor(Color.rgb(139, 141, 147))
@@ -118,12 +118,12 @@ class MainActivity : Activity() {
 
             override fun onLocationChange(
                 session: GeckoSession,
-                url: String,
+                url: String?,
                 perms: MutableList<GeckoSession.PermissionDelegate.ContentPermission>,
-                hasUserGesture: Boolean?
+                hasUserGesture: Boolean
             ) {
                 runOnUiThread {
-                    if (!address.hasFocus()) address.setText(url)
+                    if (!address.hasFocus()) address.setText(url ?: "")
                 }
             }
         }
