@@ -197,7 +197,7 @@ jobs:
           path: release-assets
       - uses: actions/download-artifact@v4
         with:
-          name: linden-ios-unsigned
+          name: linden-ios-sideloadly-ipa
           path: release-assets
       - name: Publish Linden Mobile
         uses: softprops/action-gh-release@v2
