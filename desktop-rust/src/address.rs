@@ -37,10 +37,10 @@ pub fn resolve_input(input: &str, template: &str) -> AddressAction {
     // File associations on Windows pass a native path; Linux and macOS may
     // pass a file:// URL. Accept only paths that already exist on disk.
     let local_file = Path::new(value);
-    if local_file.is_file() {
-        if let Ok(url) = Url::from_file_path(local_file) {
-            return AddressAction::Navigate(url.to_string());
-        }
+    if local_file.is_file()
+        && let Ok(url) = Url::from_file_path(local_file)
+    {
+        return AddressAction::Navigate(url.to_string());
     }
 
     if let Ok(url) = Url::parse(value)
