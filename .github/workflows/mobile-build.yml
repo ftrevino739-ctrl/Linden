@@ -131,6 +131,15 @@ jobs:
             adb logcat -d -s LindenGecko:I | grep -F 'LOCATION=https://example.com/'
             adb logcat -d -s LindenGecko:I | grep -F 'TITLE=Example Domain'
 
+            # A second external URL must be delivered to the existing native Activity.
+            adb logcat -c
+            adb shell am start -n io.linden.browser/.MainActivity -d 'https://example.org/intent-followup'
+            for attempt in $(seq 1 45); do
+              if adb logcat -d -s LindenGecko:I | grep -Fq 'LOCATION=https://example.org/intent-followup'; then break; fi
+              sleep 2
+            done
+            adb logcat -d -s LindenGecko:I | grep -F 'LOCATION=https://example.org/intent-followup'
+
             # Passing plain text through the native Activity must resolve it to a real search URL.
             adb shell am force-stop io.linden.browser
             adb logcat -c
