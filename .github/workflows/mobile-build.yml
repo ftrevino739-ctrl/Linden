@@ -158,7 +158,11 @@ jobs:
                 if node.attrib.get("clickable") != "true":
                     continue
                 text = (node.attrib.get("text") or node.attrib.get("content-desc") or "").strip()
-                if not text or text.lower() in {"ir", "linden", "‹", "›", "↻"}:
+                if not text or text.casefold() in {
+                    "ir", "linden", "‹", "›", "↻", "all", "web", "images",
+                    "videos", "news", "maps", "shopping", "more", "todas",
+                    "imágenes", "noticias", "mapas", "compras"
+                }:
                     continue
                 match = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.attrib.get("bounds", ""))
                 if not match:
