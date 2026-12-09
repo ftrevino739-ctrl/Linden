@@ -94,6 +94,14 @@ mod tests {
     }
 
     #[test]
+    fn hola_opens_a_real_brave_search_results_page() {
+        assert_eq!(
+            resolve_input("hola"),
+            "https://search.brave.com/search?q=hola"
+        );
+    }
+
+    #[test]
     fn unicode_and_reserved_characters_are_encoded() {
         assert_eq!(
             resolve_input("navegación & privacidad"),
