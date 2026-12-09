@@ -22,6 +22,8 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
         view.backgroundColor = background
         buildBrowserChrome()
         webView.allowsBackForwardNavigationGestures = true
+        webView.uiDelegate = self
+        webView.navigationDelegate = self
         webView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(webView)
 
@@ -160,5 +162,34 @@ private extension UITextField {
         let spacer = UIView(frame: CGRect(x: 0, y: 0, width: value, height: 1))
         leftView = spacer
         leftViewMode = .always
+    }
+}
+
+
+extension LindenBrowserController: WKUIDelegate {
+    func webView(
+        _ webView: WKWebView,
+        createWebViewWith configuration: WKWebViewConfiguration,
+        for navigationAction: WKNavigationAction,
+        windowFeatures: WKWindowFeatures
+    ) -> WKWebView? {
+        // Keep target="_blank" links inside Linden's current browser surface.
+        guard navigationAction.targetFrame == nil else { return nil }
+        webView.load(navigationAction.request)
+        return nil
+    }
+}
+
+extension LindenBrowserController: WKNavigationDelegate {
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        if let url = webView.url {
+            addressField.text = url.absoluteString
+        }
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        if let url = webView.url {
+            addressField.text = url.absoluteString
+        }
     }
 }
