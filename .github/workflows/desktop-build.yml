@@ -102,9 +102,10 @@ jobs:
           if ($registered -ne 'Software\Linden\Linden\Capabilities') {
             throw "Linden was not registered in Windows Default Apps capabilities"
           }
-          $iconRegistration = Get-ItemPropertyValue -Path 'HKCU:\Software\Classes\LindenHTTPS\DefaultIcon' -Name ''
+          $iconKey = Get-Item -Path 'HKCU:\Software\Classes\LindenHTTPS\DefaultIcon'
+          $iconRegistration = $iconKey.GetValue('')
           if ($iconRegistration -notlike '*linden.ico*') {
-            throw "Windows HTTP/HTTPS associations are not using the Linden icon"
+            throw "Windows HTTP/HTTPS associations are not using the Linden icon: $iconRegistration"
           }
           $capabilities = 'HKCU:\Software\Linden\Linden\Capabilities'
           $urls = Get-ItemProperty -Path (Join-Path $capabilities 'URLAssociations')
