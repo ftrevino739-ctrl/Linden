@@ -72,6 +72,8 @@ jobs:
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
       - name: Install cargo-ndk
         run: cargo install cargo-ndk --locked
+      - name: Test Rust address resolver and QSearch renderer
+        run: cargo test --manifest-path mobile/rust/Cargo.toml
       - name: Build Rust navigation library
         working-directory: mobile/rust
         run: cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o ../android/app/src/main/jniLibs build --release

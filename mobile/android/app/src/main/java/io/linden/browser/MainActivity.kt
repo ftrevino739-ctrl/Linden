@@ -1,29 +1,38 @@
 package io.linden.browser
 
 import android.app.Activity
+import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Bundle
+import android.util.Log
 import android.view.Gravity
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
-import android.content.Context
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.util.Log
-import org.mozilla.geckoview.GeckoRuntime
+import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.GeckoResult
+import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoView
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     private lateinit var session: GeckoSession
     private lateinit var runtime: GeckoRuntime
     private lateinit var geckoView: GeckoView
     private val sessions = mutableListOf<GeckoSession>()
+    private val searchExecutor = Executors.newSingleThreadExecutor()
     private lateinit var address: EditText
     private var goBack: Button? = null
     private var goForward: Button? = null
@@ -41,21 +50,18 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(16, 17, 19))
         }
-
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(12), dp(16), dp(10))
             setBackgroundColor(Color.rgb(21, 22, 25))
         }
-
         val brand = TextView(this).apply {
-            text = "LINDEN"
+            text = "LINDEN  ·  QSEARCH"
             textSize = 12f
-            letterSpacing = 0.18f
+            letterSpacing = 0.14f
             setTextColor(Color.rgb(214, 196, 155))
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }
-
         val addressRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -117,8 +123,7 @@ class MainActivity : Activity() {
         sessions.add(session)
         session.open(runtime)
         geckoView.setSession(session)
-        val initialInput = intent?.dataString ?: "https://search.brave.com/"
-        loadInput(initialInput)
+        loadInput(intent?.dataString ?: "")
     }
 
     private fun createBrowserSession(): GeckoSession {
@@ -150,11 +155,27 @@ class MainActivity : Activity() {
                 hasUserGesture: Boolean
             ) {
                 Log.i("LindenGecko", "LOCATION=$url")
+                val host = url?.let { Uri.parse(it).host }
+                if (url.isNullOrEmpty() || url.startsWith("data:") || host == QSEARCH_HOST) return
                 runOnUiThread {
                     if (this@MainActivity.session === session && !address.hasFocus()) {
-                        address.setText(url ?: "")
+                        address.setText(url)
                     }
                 }
+            }
+
+            override fun onLoadRequest(
+                session: GeckoSession,
+                request: GeckoSession.NavigationDelegate.LoadRequest
+            ): GeckoResult<AllowOrDeny> {
+                val uri = Uri.parse(request.uri)
+                if (uri.host == QSEARCH_HOST) {
+                    if (this@MainActivity.session === session) {
+                        startQSearch(uri.getQueryParameter("q").orEmpty())
+                    }
+                    return GeckoResult.fromValue(AllowOrDeny.DENY)
+                }
+                return GeckoResult.fromValue(AllowOrDeny.ALLOW)
             }
 
             override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession> {
@@ -162,9 +183,6 @@ class MainActivity : Activity() {
                 sessions.add(next)
                 activeSessionCanGoBack = false
                 activeSessionCanGoForward = false
-
-                // GeckoView opens the returned new session itself. Detach the
-                // current session first so it remains open in our session stack.
                 geckoView.releaseSession()
                 this@MainActivity.session = next
                 geckoView.setSession(next)
@@ -207,8 +225,73 @@ class MainActivity : Activity() {
 
     private fun loadInput(input: String) {
         val destination = NativeBridge.resolveInputNative(input)
+        val uri = Uri.parse(destination)
+        if (uri.host == QSEARCH_HOST) {
+            startQSearch(uri.getQueryParameter("q").orEmpty())
+            return
+        }
         address.setText(destination)
         session.loadUri(destination)
+    }
+
+    private fun startQSearch(input: String) {
+        val query = input.trim().take(MAX_QUERY_LENGTH)
+        runOnUiThread {
+            address.setText(if (query.isEmpty()) "QSearch · Buscar" else query)
+        }
+        Log.i("LindenGecko", "QSEARCH_QUERY=$query")
+
+        searchExecutor.execute {
+            val providerHtml = try {
+                if (query.isEmpty()) "" else fetchProviderResults(query)
+            } catch (error: Exception) {
+                Log.e("LindenGecko", "QSEARCH_NETWORK_ERROR=" + (error.message ?: "unknown"))
+                ""
+            }
+            val html = NativeBridge.renderSearchResultsNative(query, providerHtml)
+            val resultCount = Regex("class=\"search-result\"").findAll(html).count()
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                Log.i("LindenGecko", "QSEARCH_RESULTS=$resultCount")
+                Log.i("LindenGecko", "QSEARCH_RENDERED=$query")
+                session.load(GeckoSession.Loader().data(html, "text/html"))
+            }
+        }
+    }
+
+    @Throws(IOException::class)
+    private fun fetchProviderResults(query: String): String {
+        val encoded = URLEncoder.encode(query, "UTF-8")
+        val connection = (URL("$SEARCH_PROVIDER_URL?q=$encoded")
+            .openConnection() as HttpURLConnection)
+        connection.requestMethod = "GET"
+        connection.connectTimeout = 10_000
+        connection.readTimeout = 15_000
+        connection.instanceFollowRedirects = true
+        connection.setRequestProperty(
+            "User-Agent",
+            "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Mobile Safari/537.36"
+        )
+        connection.setRequestProperty("Accept", "text/html,application/xhtml+xml")
+        return try {
+            val status = connection.responseCode
+            if (status !in 200..299) throw IOException("Search provider returned HTTP " + status)
+            connection.inputStream.use { stream ->
+                val output = ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                var total = 0
+                while (true) {
+                    val count = stream.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    if (total > MAX_PROVIDER_BYTES) throw IOException("Search response exceeded size limit")
+                    output.write(buffer, 0, count)
+                }
+                String(output.toByteArray(), Charsets.UTF_8)
+            }
+        } finally {
+            connection.disconnect()
+        }
     }
 
     private fun navigate() {
@@ -245,7 +328,17 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onDestroy() {
+        searchExecutor.shutdownNow()
+        super.onDestroy()
+    }
+
     companion object {
+        private const val QSEARCH_HOST = "qsearch.linden.invalid"
+        private const val SEARCH_PROVIDER_URL = "https://html.duckduckgo.com/html/"
+        private const val MAX_QUERY_LENGTH = 200
+        private const val MAX_PROVIDER_BYTES = 1_500_000
+
         @Volatile
         private var runtimeInstance: GeckoRuntime? = null
     }

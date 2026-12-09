@@ -7,4 +7,7 @@ internal object NativeBridge {
 
     @JvmStatic
     external fun resolveInputNative(input: String): String
+
+    @JvmStatic
+    external fun renderSearchResultsNative(query: String, providerHtml: String): String
 }

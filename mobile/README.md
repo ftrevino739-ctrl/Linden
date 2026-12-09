@@ -1,41 +1,37 @@
 # Linden Mobile
 
-The Android and iOS apps share URL resolution through the Rust library in mobile/rust. Android uses GeckoView; iOS uses WKWebView.
+Android and iOS use one shared Rust core for address resolution and rendering Linden's branded QSearch results page. Searches are intercepted by the browser app and rendered inside the current browser surface. Linden does not open a Brave, DuckDuckGo or other provider results website.
+
+## QSearch
+
+- Typing ordinary text in Linden's address bar resolves to Linden's internal QSearch route in Rust.
+- The mobile browser fetches upstream search data as HTML in a background network task.
+- Rust parses the result links and snippets, removes provider redirect wrappers, escapes page content and renders the QSearch HTML with Linden's gold drop logo and visual identity.
+- Result links navigate in the current browser session. QSearch form submissions are intercepted and rendered again inside Linden.
+- This is a Linden-owned search interface and result renderer, not yet a fully independent full-web index. The current mobile prototype uses DuckDuckGo's HTML search response as an upstream data source. The first-party Linden crawler/index remains small and is not yet a complete substitute for a global web index. Do not describe it as independent web-wide search until that index has meaningful coverage.
+
+Android uses Mozilla GeckoView 159 with Kotlin browser UI and the Rust core through JNI. QSearch is loaded as generated HTML in the same GeckoSession.
 
 ## Android
 
-The Android app has a native address bar and navigation controls. URL parsing and free-text search resolution happen in Rust, called from Kotlin through JNI. GeckoView renders the pages.
+The Android app has a native address bar and navigation controls. URL parsing and QSearch rendering happen in Rust; Kotlin handles GeckoView, network fetching and the JNI bridge.
 
 To build the debug APK locally, use JDK 17, Android SDK/NDK and Gradle 9.8.2:
 
     cd mobile/rust
     cargo install cargo-ndk --locked
-    cargo ndk -t arm64-v8a -t armeabi-v7a -o ../android/app/src/main/jniLibs build --release
+    cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o ../android/app/src/main/jniLibs build --release
     cd ../android
     gradle --no-daemon :app:assembleDebug
 
-The app pins Mozilla's stable `org.mozilla.geckoview:geckoview` artifact at `159.0.20261102144711`; use a published stable coordinate rather than a timestamped Nightly version. Android Gradle Plugin 9.5.0 is paired with Gradle 9.8.2 and its built-in Kotlin support; the app does not apply a second Kotlin Android plugin. The output is mobile/android/app/build/outputs/apk/debug/app-debug.apk. The CI APK is signed with the Android debug key and can be installed for testing. It is not a Play Store release.
+The app pins Mozilla's stable `org.mozilla.geckoview:geckoview` artifact at `159.0.20261102144711`. The output is `mobile/android/app/build/outputs/apk/debug/app-debug.apk`. The CI APK is signed with the Android debug key for testing; it is not a Play Store release.
 
 ## iOS
 
-The app uses Apple's WKWebView and calls the same Rust resolver through a C interface. Generate the Xcode project with XcodeGen, then build for the simulator:
+The app uses Apple's WKWebView and calls the same Rust address resolver and QSearch HTML renderer through a C interface. iOS browser-engine availability is subject to Apple's regional entitlement rules; this target uses WKWebView. QSearch results are rendered in the existing WKWebView and links remain inside Linden.
 
-    cargo build --manifest-path mobile/rust/Cargo.toml --release --target aarch64-apple-ios-sim
-    brew install xcodegen
-    xcodegen generate --spec mobile/ios/project.yml
-    xcodebuild -project mobile/ios/Linden.xcodeproj -scheme Linden -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
-
-CI publishes the simulator app as a ZIP. This is for the iOS Simulator, not an IPA for a physical iPhone.
-
-A device IPA needs an Apple Developer signing certificate, matching provisioning profile and Team ID. The mobile workflow uses these GitHub Actions secrets:
-
-- IOS_CERTIFICATE_P12_BASE64
-- IOS_CERTIFICATE_PASSWORD
-- IOS_PROVISIONING_PROFILE_BASE64
-- IOS_TEAM_ID
-
-When all four are configured, CI builds and exports Linden-iOS.ipa. Without them, the signing job is skipped rather than producing an IPA that cannot be installed.
+CI builds an unsigned arm64 iPhone IPA for Sideloadly. An Apple signing identity and provisioning profile are needed to install it on a physical iPhone.
 
 ## Rust core
 
-The C/JNI bridge in mobile/rust is the shared place for URL handling and navigation rules. Keep the platform views native and keep shared behavior in Rust.
+The C/JNI bridge in `mobile/rust` owns shared URL resolution, safe result-link extraction and QSearch page rendering. Platform code performs the HTTPS request for upstream search data and passes the returned HTML to Rust. Keep page rendering and query handling shared; keep the platform network and browser surfaces native.

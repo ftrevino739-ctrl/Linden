@@ -1,12 +1,12 @@
 use std::ffi::{CStr, CString, c_char};
 use url::Url;
 
-const SEARCH_TEMPLATE: &str = "https://search.brave.com/search?q={query}";
+const QSEARCH_ORIGIN: &str = "https://qsearch.linden.invalid";
 
 pub fn resolve_input(input: &str) -> String {
     let value = input.trim();
     if value.is_empty() {
-        return "https://search.brave.com/".to_owned();
+        return format!("{QSEARCH_ORIGIN}/");
     }
 
     if let Ok(url) = Url::parse(value) {
@@ -23,7 +23,304 @@ pub fn resolve_input(input: &str) -> String {
     }
 
     let encoded = url::form_urlencoded::byte_serialize(value.as_bytes()).collect::<String>();
-    SEARCH_TEMPLATE.replace("{query}", &encoded)
+    format!("{QSEARCH_ORIGIN}/search?q={encoded}")
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct SearchResult {
+    title: String,
+    url: String,
+    snippet: String,
+}
+
+fn html_attribute<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
+    let lower = tag.to_ascii_lowercase();
+    let needle = format!("{name}=");
+    let mut offset = 0;
+
+    while let Some(found) = lower[offset..].find(&needle) {
+        let start = offset + found;
+        let boundary = start == 0
+            || tag[..start]
+                .chars()
+                .last()
+                .is_some_and(|character| character.is_whitespace() || character == '<');
+        let value_start = start + needle.len();
+        if boundary && value_start < tag.len() {
+            let first = tag.as_bytes()[value_start];
+            if first == b'"' || first == b'\'' {
+                let quote = first as char;
+                let end = tag[value_start + 1..].find(quote)?;
+                return Some(&tag[value_start + 1..value_start + 1 + end]);
+            }
+            let end = tag[value_start..]
+                .find(|character: char| character.is_whitespace() || character == '>')
+                .unwrap_or(tag.len() - value_start);
+            return Some(&tag[value_start..value_start + end]);
+        }
+        offset = value_start;
+        if offset >= lower.len() {
+            break;
+        }
+    }
+    None
+}
+
+fn decode_entities(value: &str) -> String {
+    value
+        .replace("&nbsp;", " ")
+        .replace("&#160;", " ")
+        .replace("&amp;", "&")
+        .replace("&quot;", "\"")
+        .replace("&#34;", "\"")
+        .replace("&#39;", "'")
+        .replace("&apos;", "'")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+}
+
+fn html_text(value: &str) -> String {
+    let mut plain = String::with_capacity(value.len());
+    let mut inside_tag = false;
+    for character in value.chars() {
+        match character {
+            '<' => inside_tag = true,
+            '>' => inside_tag = false,
+            _ if !inside_tag => plain.push(character),
+            _ => {}
+        }
+    }
+    decode_entities(&plain)
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn normalize_result_url(value: &str) -> Option<String> {
+    let candidate = if value.starts_with("//") {
+        format!("https:{value}")
+    } else if value.starts_with('/') {
+        format!("https://html.duckduckgo.com{value}")
+    } else {
+        value.to_owned()
+    };
+    let mut url = Url::parse(&candidate).ok()?;
+
+    if url.host_str().is_some_and(|host| host.ends_with("duckduckgo.com"))
+        && url.path().starts_with("/l/")
+    {
+        let destination = url
+            .query_pairs()
+            .find(|(key, _)| key == "uddg")
+            .map(|(_, value)| value.into_owned())?;
+        url = Url::parse(&destination).ok()?;
+    }
+
+    if !matches!(url.scheme(), "http" | "https")
+        || url.host_str().is_none()
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
+        return None;
+    }
+    url.set_fragment(None);
+    Some(url.to_string())
+}
+
+fn next_element_text(source: &str, from: usize, wanted_class: &str) -> String {
+    let lower = source.to_ascii_lowercase();
+    let mut offset = from;
+    while let Some(relative) = lower[offset..].find('<') {
+        let start = offset + relative;
+        let Some(tag_end_relative) = source[start..].find('>') else {
+            return String::new();
+        };
+        let tag_end = start + tag_end_relative;
+        let tag = &source[start..=tag_end];
+        if html_attribute(tag, "class")
+            .is_some_and(|classes| classes.split_whitespace().any(|class| class == wanted_class))
+        {
+            let name = tag
+                .trim_start_matches('<')
+                .split(|character: char| character.is_whitespace() || character == '>' || character == '/')
+                .next()
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            if name.is_empty() {
+                return String::new();
+            }
+            let closing = format!("</{name}");
+            let Some(end_relative) = lower[tag_end + 1..].find(&closing) else {
+                return String::new();
+            };
+            return html_text(&source[tag_end + 1..tag_end + 1 + end_relative]);
+        }
+        offset = tag_end + 1;
+        if offset >= source.len() {
+            break;
+        }
+    }
+    String::new()
+}
+
+fn parse_search_results(provider_html: &str, limit: usize) -> Vec<SearchResult> {
+    let lower = provider_html.to_ascii_lowercase();
+    let mut offset = 0;
+    let mut results = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+
+    while let Some(relative) = lower[offset..].find("<a") {
+        let start = offset + relative;
+        let Some(tag_end_relative) = provider_html[start..].find('>') else {
+            break;
+        };
+        let tag_end = start + tag_end_relative;
+        let tag = &provider_html[start..=tag_end];
+        let classes = html_attribute(tag, "class").unwrap_or_default();
+        if classes.split_whitespace().any(|class| class == "result__a") {
+            let href = html_attribute(tag, "href").unwrap_or_default();
+            let Some(url) = normalize_result_url(href) else {
+                offset = tag_end + 1;
+                continue;
+            };
+            let Some(anchor_end_relative) = lower[tag_end + 1..].find("</a>") else {
+                break;
+            };
+            let anchor_end = tag_end + 1 + anchor_end_relative;
+            let title = html_text(&provider_html[tag_end + 1..anchor_end]);
+            let snippet = next_element_text(provider_html, anchor_end + 4, "result__snippet");
+            if !title.is_empty() && seen.insert(url.clone()) {
+                results.push(SearchResult { title, url, snippet });
+                if results.len() >= limit.max(1) {
+                    break;
+                }
+            }
+            offset = anchor_end + 4;
+        } else {
+            offset = tag_end + 1;
+        }
+        if offset >= provider_html.len() {
+            break;
+        }
+    }
+
+    results
+}
+
+fn escape_html(value: &str) -> String {
+    value
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
+pub fn render_search_html(query: &str, provider_html: &str) -> String {
+    const LOGO: &str = r#"<svg viewBox="0 0 96 112" role="img" aria-label="Linden" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="gold" x1="18" y1="8" x2="78" y2="104" gradientUnits="userSpaceOnUse"><stop stop-color="#E7D2A0"/><stop offset=".48" stop-color="#B88D48"/><stop offset="1" stop-color="#80602F"/></linearGradient></defs><path d="M48 5C39 21 13 49 13 73a35 35 0 0 0 70 0C83 49 57 21 48 5Z" fill="url(#gold)"/><path d="M46 20C37 36 25 51 25 69c0 11 5 20 13 25-12-3-20-14-20-27 0-18 17-39 28-47Z" fill="#FFF8E8" fill-opacity=".45"/></svg>"#;
+
+    let query = query.trim();
+    let escaped_query = escape_html(query);
+    let mut result_markup = String::new();
+    let results = if query.is_empty() {
+        Vec::new()
+    } else {
+        parse_search_results(provider_html, 12)
+    };
+
+    for result in &results {
+        let _ = std::fmt::Write::write_fmt(
+            &mut result_markup,
+            format_args!(
+                r#"<article class="search-result"><a class="result-title" href="{}">{}</a><div class="result-url">{}</div><p>{}</p></article>"#,
+                escape_html(&result.url),
+                escape_html(&result.title),
+                escape_html(
+                    Url::parse(&result.url)
+                        .ok()
+                        .and_then(|url| url.host_str().map(str::to_owned))
+                        .as_deref()
+                        .unwrap_or("")
+                ),
+                escape_html(&result.snippet)
+            ),
+        );
+    }
+
+    let status = if query.is_empty() {
+        "Busca páginas, información y sitios web desde Linden.".to_owned()
+    } else if results.is_empty() {
+        "QSearch no recibió resultados para esta búsqueda. Comprueba tu conexión e inténtalo de nuevo.".to_owned()
+    } else {
+        format!("{} resultados · QSearch de Linden", results.len())
+    };
+    let hero_class = if query.is_empty() { "hero" } else { "results" };
+    let results_body = if query.is_empty() {
+        r#"<div class="home-hint">Escribe una pregunta o el nombre de un sitio para comenzar.</div>"#.to_owned()
+    } else if results.is_empty() {
+        r#"<div class="empty">No hay resultados que mostrar.</div>"#.to_owned()
+    } else {
+        result_markup
+    };
+
+    format!(
+        r#"<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101113"><title>QSearch | Linden</title>
+<style>
+:root{{color-scheme:dark;font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#101113;color:#e9e8e5}}
+*{{box-sizing:border-box}}body{{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0,#28231b 0,#101113 52%)}}
+main{{width:min(850px,calc(100% - 36px));margin:0 auto;padding:42px 0 70px}}
+.brand{{display:flex;align-items:center;gap:12px;color:#eee4d0;letter-spacing:.13em;font-size:14px;font-weight:650}}
+.brand svg{{width:29px;height:34px;flex:none}}.brand small{{color:#cbb27d;letter-spacing:.19em;font-size:10px;margin-left:2px}}
+.hero{{min-height:66vh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;margin-top:-28px}}
+.hero .brand{{flex-direction:column;gap:7px;font-size:20px;letter-spacing:.2em}}
+.hero .brand svg{{width:64px;height:74px}}.hero .brand small{{font-size:11px}}
+.tagline{{color:#aaa7a0;margin:18px 0 26px;font-size:14px}}
+form{{display:flex;gap:9px;width:100%;padding:7px;border:1px solid #45403a;border-radius:16px;background:#1a1a1b;box-shadow:0 16px 48px #0008}}
+input{{flex:1;min-width:0;padding:12px 14px;border:0;outline:0;background:transparent;color:#f5f1e8;font:inherit}}
+button{{border:1px solid #8a7044;border-radius:10px;padding:9px 18px;background:linear-gradient(135deg,#c7a76b,#8a6938);color:#17130d;font:600 14px inherit;cursor:pointer}}
+button:focus-visible,input:focus-visible,a:focus-visible{{outline:2px solid #dfc58e;outline-offset:3px}}
+.results{{margin-top:30px}}.status{{margin:17px 0 10px;color:#aaa8a2;font-size:13px}}
+.search-result{{padding:17px 0;border-bottom:1px solid #2b2a28}}
+.result-title{{color:#dfc58e;text-decoration:none;font-size:18px;font-weight:550}}
+.result-title:hover{{text-decoration:underline}}.result-url{{margin-top:4px;color:#8fa78e;font-size:12px;overflow-wrap:anywhere}}
+.search-result p{{margin:7px 0 0;color:#c0beb8;font-size:14px}}
+.home-hint,.empty{{margin-top:24px;color:#898781;font-size:13px}}footer{{padding-top:35px;color:#77756e;font-size:11px;text-align:center}}
+@media(max-width:560px){{main{{padding-top:26px}}.hero{{min-height:62vh}}form{{gap:5px}}button{{padding:9px 12px}}.result-title{{font-size:16px}}}}
+</style></head>
+<body><main>
+<header class="brand">{LOGO}<span>LINDEN <small>QSEARCH</small></span></header>
+<section class="{hero_class}">
+{hero_brand}
+<p class="tagline">El buscador integrado de Linden</p>
+<form id="search-form"><input id="q" name="q" type="search" value="{escaped_query}" placeholder="Buscar en la web" autocomplete="off" aria-label="Buscar en la web" required><button type="submit">Buscar</button></form>
+<div class="status" role="status" aria-live="polite">{status}</div>
+<section id="results" aria-label="Resultados de QSearch">{results_body}</section>
+</section>
+<footer>QSearch de Linden · Resultados web presentados por Linden</footer>
+</main>
+<script>
+document.getElementById('search-form').addEventListener('submit',event=>{{
+ event.preventDefault();
+ const query=document.getElementById('q').value.trim();
+ if(!query)return;
+ location.href='https://qsearch.linden.invalid/search?q='+encodeURIComponent(query);
+}});
+</script></body></html>"#,
+        LOGO = LOGO,
+        hero_class = hero_class,
+        hero_brand = if query.is_empty() {
+            format!(r#"<div class="brand">{LOGO}<span>LINDEN <small>QSEARCH</small></span></div>"#)
+        } else {
+            String::new()
+        },
+        escaped_query = escaped_query,
+        status = escape_html(&status),
+        results_body = results_body,
+    )
 }
 
 #[unsafe(no_mangle)]
@@ -39,6 +336,22 @@ pub unsafe extern "C" fn linden_resolve_input(input: *const c_char) -> *mut c_ch
 }
 
 #[unsafe(no_mangle)]
+pub unsafe extern "C" fn linden_render_search_html(
+    query: *const c_char,
+    provider_html: *const c_char,
+) -> *mut c_char {
+    if query.is_null() || provider_html.is_null() {
+        return std::ptr::null_mut();
+    }
+    let query = unsafe { CStr::from_ptr(query) }.to_string_lossy();
+    let provider_html = unsafe { CStr::from_ptr(provider_html) }.to_string_lossy();
+    match CString::new(render_search_html(&query, &provider_html)) {
+        Ok(output) => output.into_raw(),
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn linden_string_free(value: *mut c_char) {
     if !value.is_null() {
         drop(unsafe { CString::from_raw(value) });
@@ -47,7 +360,7 @@ pub unsafe extern "C" fn linden_string_free(value: *mut c_char) {
 
 #[cfg(target_os = "android")]
 mod android {
-    use super::resolve_input;
+    use super::{render_search_html, resolve_input};
     use jni::{
         JNIEnv,
         objects::{JClass, JString},
@@ -69,11 +382,32 @@ mod android {
             Err(_) => std::ptr::null_mut(),
         }
     }
+
+    #[unsafe(no_mangle)]
+    pub extern "system" fn Java_io_linden_browser_NativeBridge_renderSearchResultsNative(
+        mut env: JNIEnv,
+        _class: JClass,
+        query: JString,
+        provider_html: JString,
+    ) -> jstring {
+        let query: String = match env.get_string(&query) {
+            Ok(value) => value.into(),
+            Err(_) => return std::ptr::null_mut(),
+        };
+        let provider_html: String = match env.get_string(&provider_html) {
+            Ok(value) => value.into(),
+            Err(_) => return std::ptr::null_mut(),
+        };
+        match env.new_string(render_search_html(&query, &provider_html)) {
+            Ok(value) => value.into_raw(),
+            Err(_) => std::ptr::null_mut(),
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::resolve_input;
+    use super::{parse_search_results, render_search_html, resolve_input};
 
     #[test]
     fn a_full_web_address_is_preserved() {
@@ -86,26 +420,54 @@ mod tests {
     }
 
     #[test]
-    fn ordinary_text_uses_the_search_provider() {
+    fn ordinary_text_uses_lindens_qsearch_route() {
         assert_eq!(
             resolve_input("linden browser"),
-            "https://search.brave.com/search?q=linden+browser"
+            "https://qsearch.linden.invalid/search?q=linden%20browser"
         );
     }
 
     #[test]
-    fn hola_opens_a_real_brave_search_results_page() {
+    fn hola_opens_qsearch_instead_of_a_third_party_search_page() {
         assert_eq!(
             resolve_input("hola"),
-            "https://search.brave.com/search?q=hola"
+            "https://qsearch.linden.invalid/search?q=hola"
         );
+    }
+
+    #[test]
+    fn an_empty_address_opens_the_linden_search_home() {
+        assert_eq!(resolve_input(""), "https://qsearch.linden.invalid/");
     }
 
     #[test]
     fn unicode_and_reserved_characters_are_encoded() {
         assert_eq!(
             resolve_input("navegación & privacidad"),
-            "https://search.brave.com/search?q=navegaci%C3%B3n+%26+privacidad"
+            "https://qsearch.linden.invalid/search?q=navegaci%C3%B3n%20%26%20privacidad"
         );
+    }
+
+    #[test]
+    fn provider_links_are_unwrapped_and_snippets_are_extracted() {
+        let fixture = r#"
+          <div class="result">
+            <h2><a rel="nofollow" class="result__a" href="https://duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.org%2Fhola&amp;rut=abc">Hola <b>mundo</b></a></h2>
+            <a class="result__snippet">Una página de <b>ejemplo</b> para probar QSearch.</a>
+          </div>"#;
+        let results = parse_search_results(fixture, 8);
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].url, "https://example.org/hola");
+        assert_eq!(results[0].title, "Hola mundo");
+        assert_eq!(results[0].snippet, "Una página de ejemplo para probar QSearch.");
+    }
+
+    #[test]
+    fn qsearch_page_uses_linden_branding_and_escapes_query_text() {
+        let html = render_search_html("<script>alert(1)</script>", "");
+        assert!(html.contains("QSearch | Linden"));
+        assert!(html.contains("LINDEN"));
+        assert!(html.contains("&lt;script&gt;"));
+        assert!(!html.contains("<script>alert(1)</script>"));
     }
 }

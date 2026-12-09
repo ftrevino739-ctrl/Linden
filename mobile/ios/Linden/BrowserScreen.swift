@@ -34,13 +34,12 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
             webView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -54)
         ])
 
-        addressField.text = "https://search.brave.com/"
-        loadAddress()
+        performQSearch(query: "")
     }
 
     private func buildBrowserChrome() {
         let brand = UILabel()
-        brand.text = "LINDEN"
+        brand.text = "LINDEN  ·  QSEARCH"
         brand.font = .systemFont(ofSize: 12, weight: .semibold)
         brand.textColor = brass
         brand.translatesAutoresizingMaskIntoConstraints = false
@@ -128,15 +127,77 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
         }
 
         let resolved = text.withCString { input -> String in
-            guard let value = linden_resolve_input(input) else { return "https://search.brave.com/" }
+            guard let value = linden_resolve_input(input) else {
+                return "https://qsearch.linden.invalid/"
+            }
             defer { linden_string_free(value) }
             return String(cString: value)
         }
 
         guard let url = URL(string: resolved) else { return }
-        addressField.text = resolved
-        webView.load(URLRequest(url: url))
+        if url.host == Self.qsearchHost {
+            let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first(where: { $0.name == "q" })?.value ?? ""
+            performQSearch(query: query)
+        } else {
+            addressField.text = resolved
+            webView.load(URLRequest(url: url))
+        }
         addressField.resignFirstResponder()
+    }
+
+    private func performQSearch(query rawQuery: String) {
+        let query = String(rawQuery.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
+        addressField.text = query.isEmpty ? "QSearch · Buscar" : query
+
+        guard !query.isEmpty else {
+            let html = renderQSearchHTML(query: "", providerHTML: "")
+            webView.loadHTMLString(html, baseURL: Self.qsearchBaseURL)
+            return
+        }
+
+        var components = URLComponents(string: Self.searchProviderURL)!
+        components.queryItems = [URLQueryItem(name: "q", value: query)]
+        guard let url = components.url else {
+            let html = renderQSearchHTML(query: query, providerHTML: "")
+            webView.loadHTMLString(html, baseURL: Self.qsearchBaseURL)
+            return
+        }
+
+        var request = URLRequest(url: url, timeoutInterval: 15)
+        request.setValue(
+            "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile Safari/604.1",
+            forHTTPHeaderField: "User-Agent"
+        )
+        request.setValue("text/html,application/xhtml+xml", forHTTPHeaderField: "Accept")
+
+        URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            let providerHTML: String
+            if error == nil, (200..<300).contains(status), let data {
+                providerHTML = String(data: data, encoding: .utf8) ?? ""
+            } else {
+                NSLog("Linden QSearch provider error: %@ (HTTP %ld)", error?.localizedDescription ?? "invalid response", status)
+                providerHTML = ""
+            }
+            let html = self?.renderQSearchHTML(query: query, providerHTML: providerHTML) ?? ""
+            DispatchQueue.main.async {
+                guard let self, !self.isBeingDismissed, self.viewIfLoaded?.window != nil else { return }
+                self.webView.loadHTMLString(html, baseURL: Self.qsearchBaseURL)
+            }
+        }.resume()
+    }
+
+    private func renderQSearchHTML(query: String, providerHTML: String) -> String {
+        query.withCString { queryPointer in
+            providerHTML.withCString { htmlPointer in
+                guard let value = linden_render_search_html(queryPointer, htmlPointer) else {
+                    return "<html><body style='background:#101113;color:white'>QSearch de Linden no pudo renderizarse.</body></html>"
+                }
+                defer { linden_string_free(value) }
+                return String(cString: value)
+            }
+        }
     }
 
     @objc private func goBack() {
@@ -148,13 +209,23 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
     }
 
     @objc private func reloadPage() {
-        webView.reload()
+        if let current = webView.url, current.host == Self.qsearchHost {
+            let query = URLComponents(url: current, resolvingAgainstBaseURL: false)?
+                .queryItems?.first(where: { $0.name == "q" })?.value ?? ""
+            performQSearch(query: query)
+        } else {
+            webView.reload()
+        }
     }
 
     func textFieldShouldReturn(_ textField: UITextField) -> Bool {
         loadAddress()
         return true
     }
+
+    private static let qsearchHost = "qsearch.linden.invalid"
+    private static let qsearchBaseURL = URL(string: "https://qsearch.linden.invalid/")!
+    private static let searchProviderURL = "https://html.duckduckgo.com/html/"
 }
 
 private extension UITextField {
@@ -164,7 +235,6 @@ private extension UITextField {
         leftViewMode = .always
     }
 }
-
 
 extension LindenBrowserController: WKUIDelegate {
     func webView(
@@ -181,14 +251,29 @@ extension LindenBrowserController: WKUIDelegate {
 }
 
 extension LindenBrowserController: WKNavigationDelegate {
+    func webView(
+        _ webView: WKWebView,
+        decidePolicyFor navigationAction: WKNavigationAction,
+        decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+    ) {
+        if let url = navigationAction.request.url, url.host == Self.qsearchHost {
+            let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first(where: { $0.name == "q" })?.value ?? ""
+            decisionHandler(.cancel)
+            performQSearch(query: query)
+            return
+        }
+        decisionHandler(.allow)
+    }
+
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-        if let url = webView.url {
+        if let url = webView.url, url.host != Self.qsearchHost {
             addressField.text = url.absoluteString
         }
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        if let url = webView.url {
+        if let url = webView.url, url.host != Self.qsearchHost {
             addressField.text = url.absoluteString
         }
     }
