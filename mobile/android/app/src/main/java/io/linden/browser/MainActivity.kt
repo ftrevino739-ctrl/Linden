@@ -187,6 +187,12 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.dataString?.let(::loadInput)
+    }
+
     private fun loadInput(input: String) {
         val destination = NativeBridge.resolveInputNative(input)
         address.setText(destination)
@@ -220,7 +226,7 @@ class MainActivity : Activity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     override fun onBackPressed() {
-        if (::session.isInitialized && sessions.size > 1 || (::session.isInitialized && session.canGoBack)) {
+        if (::session.isInitialized && (sessions.size > 1 || session.canGoBack)) {
             navigateBack()
         } else {
             super.onBackPressed()
