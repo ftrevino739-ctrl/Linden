@@ -142,20 +142,22 @@ jobs:
             done
             adb logcat -d -s LindenGecko:I | grep -F 'LOCATION=https://example.org/intent-followup'
 
-            # Passing plain text through the native Activity must resolve it to a real search URL.
+            # Plain text must open Linden QSearch and render branded results in GeckoView.
             adb shell am force-stop io.linden.browser
             adb logcat -c
             adb shell am start -n io.linden.browser/.MainActivity -d 'hola'
             for attempt in $(seq 1 60); do
-              if adb logcat -d -s LindenGecko:I | grep -Fq 'LOCATION=https://search.brave.com/search?q=hola'; then break; fi
+              if adb logcat -d -s LindenGecko:I | grep -Fq 'QSEARCH_RENDERED=hola' &&
+                 adb logcat -d -s LindenGecko:I | grep -Eq 'QSEARCH_RESULTS=[1-9][0-9]*'; then break; fi
               sleep 2
             done
-            adb logcat -d -s LindenGecko:I | grep -F 'LOCATION=https://search.brave.com/search?q=hola'
-            for attempt in $(seq 1 60); do
-              if adb logcat -d -s LindenGecko:I | grep -Ei 'TITLE=.*(hola|brave search)'; then break; fi
-              sleep 2
-            done
-            adb logcat -d -s LindenGecko:I | grep -Ei 'TITLE=.*(hola|brave search)'
+            adb logcat -d -s LindenGecko:I | grep -F 'QSEARCH_RENDERED=hola'
+            adb logcat -d -s LindenGecko:I | grep -E 'QSEARCH_RESULTS=[1-9][0-9]*'
+            adb logcat -d -s LindenGecko:I | grep -F 'TITLE=QSearch | Linden'
+            if adb logcat -d -s LindenGecko:I | grep -Fq 'LOCATION=https://search.brave.com/'; then
+              echo 'Linden unexpectedly navigated to Brave Search.' >&2
+              exit 1
+            fi
 
             # Save evidence and use the Android accessibility tree to activate a result link.
             adb exec-out screencap -p > "$GITHUB_WORKSPACE/linden-mobile-smoke/hola-search.png"
@@ -170,7 +172,7 @@ jobs:
                     continue
                 text = (node.attrib.get("text") or node.attrib.get("content-desc") or "").strip()
                 if not text or text.casefold() in {
-                    "ir", "linden", "‹", "›", "↻", "all", "web", "images",
+                    "ir", "linden", "qsearch", "buscar", "‹", "›", "↻", "all", "web", "images",
                     "videos", "news", "maps", "shopping", "more", "todas",
                     "imágenes", "noticias", "mapas", "compras"
                 }:
@@ -193,7 +195,7 @@ jobs:
             read tap_x tap_y < "$GITHUB_WORKSPACE/linden-mobile-smoke/result-tap.txt"
             adb shell input tap "$tap_x" "$tap_y"
             for attempt in $(seq 1 45); do
-              if adb logcat -d -s LindenGecko:I | grep -E 'LOCATION=https?://' | grep -v 'search.brave.com' | grep -q .; then break; fi
+              if adb logcat -d -s LindenGecko:I | grep -E 'LOCATION=https?://' | grep -v 'qsearch.linden.invalid' | grep -q .; then break; fi
               sleep 2
             done
             adb logcat -d -s LindenGecko:I | grep -E 'LOCATION=https?://' | grep -v 'search.brave.com' | grep -q .
