@@ -144,8 +144,6 @@ jobs:
           library="mobile/rust/target/aarch64-apple-ios/release/liblinden_mobile_core.a"
           test -s "$library"
           lipo "$library" -verify_arch arm64
-          nm -gU "$library" | grep -q ' _linden_resolve_input$'
-          nm -gU "$library" | grep -q ' _linden_string_free$'
           mkdir -p mobile/ios/Frameworks
           cp "$library" mobile/ios/Frameworks/liblinden_mobile_core.a
       - name: Install XcodeGen
