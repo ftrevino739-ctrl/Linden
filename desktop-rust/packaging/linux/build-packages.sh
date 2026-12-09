@@ -24,15 +24,13 @@ for required in "$binary" "$search_binary" "$desktop_file" "$icon_file" "$portab
   fi
 done
 
-if [[ -n "$gecko_directory" ]]; then
-  if [[ ! -d "$gecko_directory" ]]; then
-    echo "Gecko runtime directory not found: $gecko_directory" >&2
-    exit 1
-  fi
-  if [[ ! -x "$gecko_directory/linden" && ! -x "$gecko_directory/firefox" ]]; then
-    echo "Gecko runtime directory has no linden or firefox executable: $gecko_directory" >&2
-    exit 1
-  fi
+if [[ -z "$gecko_directory" || ! -d "$gecko_directory" ]]; then
+  echo "A source-built Linden Gecko runtime directory is required; system Firefox is not a supported fallback." >&2
+  exit 1
+fi
+if [[ ! -x "$gecko_directory/linden" ]]; then
+  echo "The Gecko runtime must contain the source-built executable named linden: $gecko_directory" >&2
+  exit 1
 fi
 
 command -v dpkg-deb >/dev/null 2>&1 || {
@@ -63,7 +61,7 @@ install -m 644 "$icon_file" "$portable/linden.svg"
 install -m 755 "$portable_install" "$portable/install.sh"
 install -m 755 "$portable_uninstall" "$portable/uninstall.sh"
 
-runtime_dependency="Recommends: firefox | firefox-esr"
+runtime_dependency="Provides: linden-gecko-runtime"
 if [[ -n "$gecko_directory" ]]; then
   install -d "$stage/usr/lib/linden/gecko" "$portable/gecko"
   cp -a "$gecko_directory/." "$stage/usr/lib/linden/gecko/"
@@ -86,7 +84,7 @@ Architecture: amd64
 Maintainer: Linden Project
 $runtime_dependency
 Description: Linden Gecko browser
- Linden starts Gecko with an isolated Linden profile.
+ Linden starts the bundled source-built Gecko browser with an isolated Linden profile.
 CONTROL
 dpkg-deb --build --root-owner-group "$deb" "$out/linden_${version}_amd64.deb"
 
@@ -97,7 +95,7 @@ cp "$search_binary" "$rpm_top/SOURCES/linden-search"
 cp "$desktop_file" "$rpm_top/SOURCES/linden.desktop"
 cp "$icon_file" "$rpm_top/SOURCES/linden.svg"
 
-rpm_recommends="Recommends: firefox"
+rpm_recommends=""
 rpm_gecko_install=""
 rpm_gecko_files=""
 if [[ -n "$gecko_directory" ]]; then

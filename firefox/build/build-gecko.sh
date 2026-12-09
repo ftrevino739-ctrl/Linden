@@ -33,11 +33,6 @@ for argument in "$@"; do
   esac
 done
 
-if (( package_build == 1 )) && [[ -z "${LINDEN_SIGNED_XPI:-}" ]]; then
-  printf 'Release packaging requires LINDEN_SIGNED_XPI with the Mozilla-signed Linden Start XPI.\n' >&2
-  exit 2
-fi
-
 bash "$script_directory/prepare-source.sh" "$source_directory"
 if (( prepare_only == 1 )); then
   printf 'Preparation complete. No Firefox build was started.\n'
@@ -63,19 +58,23 @@ if [[ ! -f "$application_directory/application.ini" ]]; then
 fi
 
 if (( package_build == 1 )); then
-  case "$LINDEN_SIGNED_XPI" in
-    *.xpi) ;;
-    *)
-      printf 'LINDEN_SIGNED_XPI must point to a .xpi file.\n' >&2
-      exit 2
-      ;;
-  esac
-  bash "$script_directory/stage-distribution.sh" "$application_directory" "$LINDEN_SIGNED_XPI"
+  if [[ -n "${LINDEN_SIGNED_XPI:-}" ]]; then
+    case "$LINDEN_SIGNED_XPI" in
+      *.xpi) ;;
+      *)
+        printf 'LINDEN_SIGNED_XPI must point to a .xpi file.\n' >&2
+        exit 2
+        ;;
+    esac
+    bash "$script_directory/stage-distribution.sh" "$application_directory" "$LINDEN_SIGNED_XPI"
+  else
+    printf 'No signed Linden Start XPI supplied; packaging the native Linden browser without the optional extension.\n'
+  fi
   (
     cd "$source_directory"
     ./mach package
   )
-  printf 'Packaged Gecko output is under %s/dist\n' "$object_directory"
+  printf 'Packaged Linden Gecko output is under %s/dist\n' "$object_directory"
 else
   printf 'Linden Gecko build completed. Run it from the source tree with:\n'
   printf '  cd "%s" && ./mach run\n' "$source_directory"

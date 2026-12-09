@@ -1,5 +1,5 @@
 #!/bin/sh
-# The emulator runner executes this script with /bin/sh, not Bash.
+# POSIX shell script: invoked by the Android emulator action with /bin/sh.
 set -eu
 mkdir -p "$GITHUB_WORKSPACE/linden-mobile-smoke"
 adb wait-for-device
@@ -12,11 +12,11 @@ for attempt in $(seq 1 90); do
   sleep 2
 done
 if [ "$booted" != "1" ]; then
-  adb logcat -d -t 1000 > "$GITHUB_WORKSPACE/linden-mobile-smoke/emulator-boot.log" || true
+  adb logcat -d -t 1200 > "$GITHUB_WORKSPACE/linden-mobile-smoke/emulator-boot.log" || true
   echo "Android emulator did not finish booting." >&2
   exit 1
 fi
-adb shell pm path android
+
 installed=0
 for attempt in 1 2 3; do
   if adb install app/Linden-Android-debug.apk; then
@@ -35,7 +35,7 @@ if [ "$installed" != "1" ]; then
   exit 1
 fi
 
-# A real page must open inside Linden's GeckoView.
+# Confirm that the bundled GeckoView opens a live HTTPS page.
 adb logcat -c
 adb shell am start -n io.linden.browser/.MainActivity -d 'https://example.com/'
 for attempt in $(seq 1 45); do
@@ -45,7 +45,7 @@ done
 adb logcat -d -s LindenGecko:I | grep -F 'LOCATION=https://example.com/'
 adb logcat -d -s LindenGecko:I | grep -F 'TITLE=Example Domain'
 
-# A second external URL must be delivered to the existing native Activity.
+# Confirm that external URLs are delivered to the existing Linden activity.
 adb logcat -c
 adb shell am start -n io.linden.browser/.MainActivity -d 'https://example.org/intent-followup'
 for attempt in $(seq 1 45); do
@@ -54,7 +54,7 @@ for attempt in $(seq 1 45); do
 done
 adb logcat -d -s LindenGecko:I | grep -F 'LOCATION=https://example.org/intent-followup'
 
-# Plain text must open Linden Search and render branded results in GeckoView.
+# Search for plain text and confirm non-empty results render in GeckoView.
 adb shell am force-stop io.linden.browser
 adb logcat -c
 adb shell am start -n io.linden.browser/.MainActivity -d 'hola'
@@ -67,11 +67,11 @@ adb logcat -d -s LindenGecko:I | grep -F 'SEARCH_RENDERED=hola'
 adb logcat -d -s LindenGecko:I | grep -E 'SEARCH_RESULTS=[1-9][0-9]*'
 adb logcat -d -s LindenGecko:I | grep -F 'TITLE=Search | Linden'
 if adb logcat -d -s LindenGecko:I | grep -Eiq 'LOCATION=https://(search[.]brave[.]com|html[.]duckduckgo[.]com)/'; then
-  echo 'Linden unexpectedly navigated to an excluded third-party search page.' >&2
+  echo 'Linden unexpectedly navigated to an excluded search provider.' >&2
   exit 1
 fi
 
-# Save evidence and use the Android accessibility tree to activate a result link.
+# Save evidence and tap a result from GeckoView's accessibility tree.
 adb exec-out screencap -p > "$GITHUB_WORKSPACE/linden-mobile-smoke/hola-search.png"
 adb shell uiautomator dump /sdcard/linden-window.xml >/dev/null
 adb pull /sdcard/linden-window.xml "$GITHUB_WORKSPACE/linden-mobile-smoke/hola-search-ui.xml" >/dev/null
@@ -82,10 +82,10 @@ candidates = []
 for node in root.iter("node"):
     if node.attrib.get("clickable") != "true":
         continue
-    text = (node.attrib.get("text") or node.attrib.get("content-desc") or "").strip()
-    if not text or text.casefold() in {
-        "ir", "linden", "search", "buscar", "‹", "›", "↻", "all", "web", "images",
-        "videos", "news", "maps", "shopping", "more", "todas",
+    label = (node.attrib.get("text") or node.attrib.get("content-desc") or "").strip()
+    if not label or label.casefold() in {
+        "ir", "linden", "search", "buscar", "‹", "›", "↻", "all", "web",
+        "images", "videos", "news", "maps", "shopping", "more", "todas",
         "imágenes", "noticias", "mapas", "compras"
     }:
         continue
@@ -95,7 +95,7 @@ for node in root.iter("node"):
     x1, y1, x2, y2 = map(int, match.groups())
     if y1 < 240 or x2 <= x1 or y2 <= y1:
         continue
-    candidates.append((y1, (x1+x2)//2, (y1+y2)//2, text))
+    candidates.append((y1, (x1+x2)//2, (y1+y2)//2, label))
 if not candidates:
     print("No clickable search-result node was exposed by GeckoView accessibility.", file=sys.stderr)
     sys.exit(1)
@@ -107,8 +107,8 @@ PY
 read tap_x tap_y < "$GITHUB_WORKSPACE/linden-mobile-smoke/result-tap.txt"
 adb shell input tap "$tap_x" "$tap_y"
 for attempt in $(seq 1 45); do
-  if adb logcat -d -s LindenGecko:I | grep -E 'LOCATION=https?://' | grep -v 'https://example.org/search' | grep -q .; then break; fi
+  if adb logcat -d -s LindenGecko:I | grep -E 'LOCATION=https?://' | grep -Ev 'https://example.org/search|search.brave.com|duckduckgo.com' | grep -q .; then break; fi
   sleep 2
 done
-adb logcat -d -s LindenGecko:I | grep -E 'LOCATION=https?://' | grep -Ev 'search.brave.com|duckduckgo.com' | grep -q .
+adb logcat -d -s LindenGecko:I | grep -E 'LOCATION=https?://' | grep -Ev 'https://example.org/search|search.brave.com|duckduckgo.com' | grep -q .
 adb logcat -d -s LindenGecko:I > "$GITHUB_WORKSPACE/linden-mobile-smoke/gecko.log"

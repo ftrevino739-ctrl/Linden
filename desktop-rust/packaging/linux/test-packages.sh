@@ -26,7 +26,7 @@ grep -Fq './usr/bin/linden' <<<"$deb_contents"
 grep -Fq './usr/bin/linden-search' <<<"$deb_contents"
 grep -Fq './usr/share/applications/linden.desktop' <<<"$deb_contents"
 grep -Fq './usr/share/icons/hicolor/scalable/apps/linden.svg' <<<"$deb_contents"
-grep -Fq './usr/lib/linden/gecko/firefox' <<<"$deb_contents"
+grep -Fq './usr/lib/linden/gecko/linden' <<<"$deb_contents"
 
 work="$(mktemp -d)"
 search_pid=""
@@ -40,7 +40,7 @@ mkdir -p "$deb_root"
 dpkg-deb -x "$deb" "$deb_root"
 deb_desktop="$deb_root/usr/share/applications/linden.desktop"
 grep -Fq 'MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;' "$deb_desktop"
-if grep -Fq './usr/lib/linden/gecko/firefox' <<<"$deb_contents"; then
+if grep -Fq './usr/lib/linden/gecko/linden' <<<"$deb_contents"; then
   echo "Bundled Gecko runtime is present in the DEB."
 fi
 
@@ -55,8 +55,8 @@ grep -Fxq '/usr/bin/linden' <<<"$rpm_contents"
 grep -Fxq '/usr/bin/linden-search' <<<"$rpm_contents"
 grep -Fxq '/usr/share/applications/linden.desktop' <<<"$rpm_contents"
 grep -Fxq '/usr/share/icons/hicolor/scalable/apps/linden.svg' <<<"$rpm_contents"
-grep -Fxq '/usr/lib/linden/gecko/firefox' <<<"$rpm_contents"
-if grep -Fxq '/usr/lib/linden/gecko/firefox' <<<"$rpm_contents"; then
+grep -Fxq '/usr/lib/linden/gecko/linden' <<<"$rpm_contents"
+if grep -Fxq '/usr/lib/linden/gecko/linden' <<<"$rpm_contents"; then
   echo "Bundled Gecko runtime is present in the RPM."
 fi
 
@@ -73,7 +73,7 @@ for required in linden linden-search linden.desktop linden.svg install.sh uninst
   }
 done
 [[ -x "$portable/linden" && -x "$portable/linden-search" && -x "$portable/install.sh" && -x "$portable/uninstall.sh" ]]
-[[ -x "$portable/gecko/firefox" ]] || {
+[[ -x "$portable/gecko/linden" ]] || {
   echo "Portable Linden package does not include its Gecko runtime" >&2
   exit 1
 }
@@ -82,11 +82,11 @@ home="$work/home with spaces"
 mkdir -p "$home"
 export HOME="$home"
 export XDG_DATA_HOME="$home/.local/share"
-cat > "$portable/gecko/firefox" <<'FAKE'
+cat > "$portable/gecko/linden" <<'FAKE'
 #!/usr/bin/env sh
 printf '%s\n' "$@" > "$LINDEN_TEST_ARG_LOG"
 FAKE
-chmod +x "$portable/gecko/firefox"
+chmod +x "$portable/gecko/linden"
 unset LINDEN_FIREFOX_BIN LINDEN_GECKO_BIN LINDEN_GECKO_DIR
 export LINDEN_TEST_ARG_LOG="$work/gecko-args.log"
 
@@ -99,7 +99,7 @@ grep -Fq 'MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-schem
 
 export LINDEN_SEARCH_PORT=18787
 runtime_path="$("$installed" --print-gecko)"
-[[ "$runtime_path" == "$HOME/.local/share/linden/gecko/firefox" ]] || {
+[[ "$runtime_path" == "$HOME/.local/share/linden/gecko/linden" ]] || {
   echo "Linden did not resolve the bundled Gecko executable: $runtime_path" >&2
   exit 1
 }

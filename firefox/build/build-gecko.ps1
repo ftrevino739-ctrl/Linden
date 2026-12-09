@@ -8,10 +8,6 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-if ($Package -and [string]::IsNullOrWhiteSpace($SignedXpiPath)) {
-  throw "Release packaging requires -SignedXpiPath or LINDEN_SIGNED_XPI with the Mozilla-signed Linden Start XPI."
-}
-
 $prepareScript = Join-Path $PSScriptRoot "prepare-source.ps1"
 & $prepareScript -SourceDirectory $SourceDirectory -RepositoryRoot $RepositoryRoot
 if ($LASTEXITCODE -ne 0) {
@@ -54,10 +50,14 @@ if (-not (Test-Path -LiteralPath (Join-Path $applicationDirectory "application.i
 }
 
 if ($Package) {
-  $stageScript = Join-Path $PSScriptRoot "stage-distribution.ps1"
-  & $stageScript -FirefoxInstallPath $applicationDirectory -SignedXpiPath $SignedXpiPath
-  if ($LASTEXITCODE -ne 0) {
-    throw "Linden Start staging failed."
+  if (-not [string]::IsNullOrWhiteSpace($SignedXpiPath)) {
+    $stageScript = Join-Path $PSScriptRoot "stage-distribution.ps1"
+    & $stageScript -FirefoxInstallPath $applicationDirectory -SignedXpiPath $SignedXpiPath
+    if ($LASTEXITCODE -ne 0) {
+      throw "Linden Start staging failed."
+    }
+  } else {
+    Write-Host "No signed Linden Start XPI supplied; packaging the native Linden browser without the optional extension."
   }
 
   Push-Location $SourceDirectory

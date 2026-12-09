@@ -1,4 +1,5 @@
 #!/usr/bin/env sh
+# Runtime copied here is the source-built Linden Gecko product, never system Firefox.
 set -eu
 source_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 bin_dir="${HOME}/.local/bin"

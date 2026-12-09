@@ -207,22 +207,30 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$LINDEN_REPO\\firefox\\buil
 
 The stager checks the add-on ID and the presence of Mozilla signature metadata. It does not perform cryptographic signature verification; Firefox performs the final signature checks when it installs the extension. The `userChrome.css` customization is not an officially supported Firefox interface and can need changes after a Firefox update.
 
-## What this does not install yet
+## Source-built Linden browser and packaging
 
-The repository now contains scripts for source bootstrap, Linden branding, XPI creation and distribution staging. Those scripts have passed fixture and packaging checks, but no complete Linden Gecko browser has been built and tested yet.
+The desktop workflow builds the browser from the pinned Mozilla source revision in `source-lock.json`. It applies Linden branding and the platform `mozconfig`, runs `mach build` and `mach package`, then extracts only a runtime whose executable is named `linden` or `linden.exe`. A downloaded Firefox binary is not accepted as a substitute.
 
-Before a browser release, the remaining work is to:
+Build locally without a signed Linden Start extension:
 
-- create the unsigned Linden Start XPI, submit it to Mozilla Add-ons for signing, then stage the returned signed XPI into the built Firefox `dist/bin` tree;
-- run `./mach build`, stage the signed extension and defaults, then run `./mach package` on each supported operating system;
-- inspect the real Firefox window, startup page, browser chrome, app icon, About screen, update identity and profile separation on Windows, macOS and Linux;
-- verify install, upgrade and uninstall behavior, preserving Linden data and never touching the user's regular Firefox profile;
-- sign the Windows installer, sign and notarize the macOS app, and publish Linux packages through a maintained repository or signed release process;
-- add a supported update path and complete interactive browser QA.
+Linux or macOS:
 
-The existing Rust desktop packages remain launcher packages. They require a separately installed Firefox and are not the completed Gecko-based Linden browser.
+```sh
+bash "$LINDEN_REPO/firefox/build/build-gecko.sh" --package "$HOME/mozilla-source/firefox"
+python3 "$LINDEN_REPO/firefox/build/extract-gecko-runtime.py" --source "$HOME/mozilla-source/firefox" --platform linux --output "$LINDEN_REPO/desktop-rust/dist/gecko"
+```
 
+Windows, from the MozillaBuild shell:
 
-## Gecko integration
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "$LINDEN_REPO/firefox/build/build-gecko.ps1" -SourceDirectory "C:\\mozilla-source\\firefox" -Package
+python "$LINDEN_REPO/firefox/build/extract-gecko-runtime.py" --source "C:\\mozilla-source\\firefox" --platform windows --output "$LINDEN_REPO\\desktop-rust\\dist\\gecko"
+```
 
-Linden does not use a current, supported desktop Gecko embedding SDK. Mozilla's old embedding examples depend on legacy XPCOM interfaces. The near-term route is to build Firefox from Mozilla source and customize its browser chrome, while Rust owns Linden's desktop services and system integration. Gecko remains Mozilla's C++/JavaScript codebase, and Firefox WebExtensions use JavaScript because that is Firefox's extension API.
+The signed Linden Start extension is optional. When supplied through `LINDEN_SIGNED_XPI`, it is staged before `mach package`; without it, the browser still builds and launches.
+
+The desktop frontend is Mozilla's browser frontend compiled with Linden's display name, branding, icon, application identity and isolated profile. Rust owns Linden's launcher, Search gateway, local index and application services. Gecko remains Mozilla's engine and is not written exclusively in Rust.
+
+iOS is a separate platform restriction: Apple's alternative-engine entitlement is limited to apps distributed solely in the European Union. The Mexico-distributed iOS IPA therefore uses WebKit/WKWebView; Android uses GeckoView. Desktop Windows, macOS and Linux use the source-built Linden Gecko browser.
+
+Before a public release, complete signed Windows packaging, macOS signing/notarization, upgrade QA, security review and interactive physical-device tests.

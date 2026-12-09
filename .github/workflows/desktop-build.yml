@@ -11,6 +11,7 @@ on:
       - "packaging/linux/**"
       - "packaging/windows/**"
       - "firefox/branding/**"
+      - "firefox/build/**"
       - ".github/workflows/desktop-build.yml"
   pull_request:
     paths:
@@ -21,6 +22,7 @@ on:
       - "packaging/linux/**"
       - "packaging/windows/**"
       - "firefox/branding/**"
+      - "firefox/build/**"
       - ".github/workflows/desktop-build.yml"
   workflow_dispatch:
 
@@ -63,14 +65,40 @@ jobs:
         working-directory: desktop-rust
         run: cargo build --release --bins
 
+      - name: Install Python for the pinned Gecko source build (Windows)
+        if: runner.os == 'Windows'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Build Linden Gecko from Mozilla source (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install innosetup imagemagick.app --yes --no-progress
+          $installer = Join-Path $env:RUNNER_TEMP 'MozillaBuildSetup-4.2.1.exe'
+          Invoke-WebRequest -Uri 'https://ftp.mozilla.org/pub/mozilla/libraries/win32/MozillaBuildSetup-4.2.1.exe' -OutFile $installer
+          $actualHash = (Get-FileHash -Path $installer -Algorithm SHA256).Hash
+          $expectedHash = '8EF5B3D2087E4867DC75BF19F5E62F12E917F518239415723CC70896B6F1E3D8'
+          if ($actualHash -ne $expectedHash) { throw "MozillaBuild checksum mismatch: $actualHash" }
+          $install = Start-Process -FilePath $installer -ArgumentList '/S' -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "MozillaBuild installer failed: $($install.ExitCode)" }
+          $env:MOZILLABUILD = 'C:\mozilla-build'
+          $source = 'C:\mozilla-source\firefox'
+          $script = (Resolve-Path firefox/build/build-gecko.ps1).Path
+          $command = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + $script + '" -SourceDirectory "' + $source + '" -Package'
+          & (Join-Path $env:MOZILLABUILD 'start-shell.bat') -no-start -defterm -c $command
+          if ($LASTEXITCODE -ne 0) { throw "Linden Gecko source build failed: $LASTEXITCODE" }
+          New-Item -ItemType Directory -Force -Path desktop-rust/dist | Out-Null
+          python firefox/build/extract-gecko-runtime.py --source $source --platform windows --output desktop-rust/dist/gecko
+          if (!(Test-Path 'desktop-rust/dist/gecko/linden.exe')) { throw 'Source build did not produce gecko/linden.exe' }
+
       - name: Build Windows installer
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          choco install innosetup imagemagick.app firefox --yes --no-progress
-          New-Item -ItemType Directory -Force -Path desktop-rust/dist | Out-Null
-          $geckoDirectory = Join-Path $env:ProgramFiles 'Mozilla Firefox'
-          if (!(Test-Path (Join-Path $geckoDirectory 'firefox.exe'))) { throw "Mozilla Gecko runtime was not installed for packaging" }
+          $geckoDirectory = (Resolve-Path desktop-rust/dist/gecko).Path
+          if (!(Test-Path (Join-Path $geckoDirectory 'linden.exe'))) { throw "A source-built Linden Gecko executable is required" }
           $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (!(Test-Path $compiler)) { throw "Inno Setup compiler not found: $compiler" }
           $binary = (Resolve-Path desktop-rust/target/release/linden.exe).Path
@@ -95,7 +123,7 @@ jobs:
           $binary = Join-Path $installDir 'linden.exe'
           $uninstaller = Join-Path $installDir 'unins000.exe'
           $searchService = Join-Path $installDir 'linden-search.exe'
-          $geckoBinary = Join-Path $installDir 'gecko/firefox.exe'
+          $geckoBinary = Join-Path $installDir 'gecko/linden.exe'
           $appIcon = Join-Path $installDir 'linden.ico'
           $shortcut = Join-Path $env:APPDATA 'Microsoft/Windows/Start Menu/Programs/Linden.lnk'
           if (!(Test-Path $binary) -or !(Test-Path $searchService) -or !(Test-Path $geckoBinary) -or !(Test-Path $appIcon) -or !(Test-Path $uninstaller) -or !(Test-Path $shortcut)) {
@@ -194,16 +222,23 @@ jobs:
           iconutil -c icns desktop-rust/dist/Linden.iconset -o desktop-rust/dist/linden.icns
           test -s desktop-rust/dist/linden.icns
 
-      - name: Download Gecko runtime for macOS bundle
+      - name: Install Python for the pinned Gecko source build (macOS)
         if: runner.os == 'macOS'
-        working-directory: desktop-rust
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Build Linden Gecko from Mozilla source (macOS)
+        if: runner.os == 'macOS'
         run: |
-          mkdir -p dist/gecko "$RUNNER_TEMP/firefox-mount"
-          curl --fail --location --retry 3 "https://download.mozilla.org/?product=firefox-latest-ssl&os=osx&lang=en-US" --output "$RUNNER_TEMP/firefox-macos.dmg"
-          hdiutil attach "$RUNNER_TEMP/firefox-macos.dmg" -nobrowse -quiet -mountpoint "$RUNNER_TEMP/firefox-mount"
-          ditto "$RUNNER_TEMP/firefox-mount/Firefox.app" dist/gecko/Firefox.app
-          hdiutil detach "$RUNNER_TEMP/firefox-mount" -quiet
-          test -x dist/gecko/Firefox.app/Contents/MacOS/firefox
+          mkdir -p "$HOME/mozilla-source"
+          curl --fail --location --retry 3 https://raw.githubusercontent.com/mozilla-firefox/firefox/refs/heads/main/python/mozboot/bin/bootstrap.py --output "$HOME/mozilla-source/bootstrap.py"
+          cd "$HOME/mozilla-source"
+          python3.13 bootstrap.py --no-interactive --application-choice browser_artifact_mode
+          cd "$GITHUB_WORKSPACE"
+          bash firefox/build/build-gecko.sh --package "$HOME/mozilla-source/firefox"
+          python3.13 firefox/build/extract-gecko-runtime.py --source "$HOME/mozilla-source/firefox" --platform macos --output desktop-rust/dist/gecko
+          test -x desktop-rust/dist/gecko/MacOS/linden
 
       - name: Create macOS application and disk image
         if: runner.os == 'macOS'
@@ -229,9 +264,9 @@ jobs:
           test -x dist/Linden.app/Contents/MacOS/linden-core
           test -x dist/Linden.app/Contents/MacOS/linden-search
           test -s dist/Linden.app/Contents/Resources/linden.icns
-          test -x dist/Linden.app/Contents/Resources/Gecko/Firefox.app/Contents/MacOS/firefox
+          test -x dist/Linden.app/Contents/Resources/Gecko/MacOS/linden
           selected_gecko="$(dist/Linden.app/Contents/MacOS/linden-core --print-gecko)"
-          test "$selected_gecko" = "$PWD/dist/Linden.app/Contents/Resources/Gecko/Firefox.app/Contents/MacOS/firefox"
+          test "$selected_gecko" = "$PWD/dist/Linden.app/Contents/Resources/Gecko/MacOS/linden"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIconFile' "$plist" | grep -Fxq 'linden'
           launcher_architectures="$(lipo -archs dist/Linden.app/Contents/MacOS/LindenLaunch)"
           printf 'Launch Services bridge architectures: %s\n' "$launcher_architectures"
@@ -316,16 +351,29 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y rpm
 
-      - name: Build Linux packages
+      - name: Install Python for the pinned Gecko source build (Linux)
+        if: runner.os == 'Linux'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Build Linux packages with source-built Linden Gecko
         if: runner.os == 'Linux'
         working-directory: desktop-rust
         run: |
+          sudo apt-get update
+          sudo apt-get install -y rpm imagemagick
+          mkdir -p "$HOME/mozilla-source"
+          curl --fail --location --retry 3 https://raw.githubusercontent.com/mozilla-firefox/firefox/refs/heads/main/python/mozboot/bin/bootstrap.py --output "$HOME/mozilla-source/bootstrap.py"
+          cd "$HOME/mozilla-source"
+          python3.13 bootstrap.py --no-interactive --application-choice browser_artifact_mode
+          cd "$GITHUB_WORKSPACE"
+          bash firefox/build/build-gecko.sh --package "$HOME/mozilla-source/firefox"
+          python3.13 firefox/build/extract-gecko-runtime.py --source "$HOME/mozilla-source/firefox" --platform linux --output desktop-rust/dist/gecko
+          test -x desktop-rust/dist/gecko/linden
+          cd desktop-rust
           cargo build --release --bins
-          mkdir -p dist/gecko
-          curl --fail --location --retry 3 "https://download.mozilla.org/?product=firefox-latest-ssl&os=linux64&lang=en-US" --output "$RUNNER_TEMP/firefox-linux.tar.xz"
-          tar -xJf "$RUNNER_TEMP/firefox-linux.tar.xz" -C dist/gecko
-          test -x dist/gecko/firefox/firefox
-          LINDEN_SEARCH_BINARY="$PWD/target/release/linden-search" bash packaging/linux/build-packages.sh target/release/linden dist 0.3.0 "$PWD/dist/gecko/firefox"
+          LINDEN_SEARCH_BINARY="$PWD/target/release/linden-search" bash packaging/linux/build-packages.sh target/release/linden dist 0.3.0 "$PWD/dist/gecko"
           bash packaging/linux/test-packages.sh dist
 
       - name: Upload Windows installer

@@ -85,6 +85,25 @@ test("Firefox layer does not bundle a Chromium or Electron runtime", () => {
 });
 
 
+test("desktop Gecko runtime accepts only source-built Linden executable names", () => {
+  const runtime = fs.readFileSync(path.join(root, "desktop-rust", "src", "gecko.rs"), "utf8");
+  assert.match(runtime, /&\["linden\.exe"\]/);
+  assert.match(runtime, /&\["linden"\]/);
+  assert.doesNotMatch(runtime, /firefox\.exe|firefox-bin|Firefox\.app|\/firefox/);
+});
+
+test("desktop packages build Gecko from the pinned Mozilla source, not an installed Firefox", () => {
+  const workflow = fs.readFileSync(path.join(root, ".github", "workflows", "desktop-build.yml"), "utf8");
+  const sourceBuild = fs.readFileSync(path.join(root, "firefox", "build", "build-gecko.sh"), "utf8");
+  const extractor = fs.readFileSync(path.join(root, "firefox", "build", "extract-gecko-runtime.py"), "utf8");
+  assert.match(workflow, /build-gecko\.sh --package/);
+  assert.match(workflow, /build-gecko\.ps1/);
+  assert.match(workflow, /extract-gecko-runtime\.py/);
+  assert.match(sourceBuild, /\.\/mach package/);
+  assert.doesNotMatch(workflow, /download\.mozilla\.org.*product=firefox|choco install[^\n]*firefox/i);
+  assert.match(extractor, /Firefox-named executable is not an accepted substitute/);
+});
+
 test("Linden Search uses Qwant and Wikimedia while excluding Brave, DuckDuckGo, Google and Bing", () => {
   const config = fs.readFileSync(path.join(root, "firefox", "search-engine", "searxng", "settings.yml"), "utf8");
   assert.match(config, /keep_only:/);
@@ -812,3 +831,5 @@ test("Linden Start rejects unsafe and credential-bearing external links", () => 
   assert.equal(safeUrl("https://example.org/"), "https://example.org/");
   assert.equal(safeUrl("http://example.org/"), "http://example.org/");
 });
+
+// Tests above pin the browser to Linden-named Gecko binaries.

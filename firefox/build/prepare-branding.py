@@ -123,11 +123,11 @@ def write_wordmark(destination: Path) -> None:
 
 
 def run_imagemagick(arguments: list[str]) -> None:
-    executable = shutil.which("magick")
+    executable = shutil.which("magick") or shutil.which("convert")
     if executable is None:
         raise SystemExit(
-            "ImageMagick 7 was not found. Install it, make sure 'magick' is on PATH, "
-            "then run prepare-branding.py again."
+            "ImageMagick was not found. Install ImageMagick 6 or 7 and make sure "
+            "'magick' or 'convert' is on PATH."
         )
     try:
         subprocess.run([executable, *arguments], check=True)

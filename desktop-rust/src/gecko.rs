@@ -134,9 +134,9 @@ fn launch_arguments(profile: &Path, target: &str) -> [OsString; 3] {
 
 fn gecko_names() -> &'static [&'static str] {
     if cfg!(target_os = "windows") {
-        &["linden.exe", "firefox.exe"]
+        &["linden.exe"]
     } else {
-        &["linden", "firefox", "firefox-bin"]
+        &["linden"]
     }
 }
 
@@ -168,10 +168,9 @@ fn bundled_candidates() -> Vec<PathBuf> {
         // Linden.app/Contents/MacOS/linden -> Contents/Resources/Gecko/linden
         if let Some(contents_directory) = application_directory.parent() {
             let gecko_directory = contents_directory.join("Resources/Gecko");
-            for &name in gecko_names() {
-                candidates.push(gecko_directory.join(name));
-            }
-            candidates.push(gecko_directory.join("Firefox.app/Contents/MacOS/firefox"));
+            // The source-built macOS Linden.app Contents tree is staged in Resources/Gecko.
+            candidates.push(gecko_directory.join("MacOS/linden"));
+            candidates.push(gecko_directory.join("Linden.app/Contents/MacOS/linden"));
         }
     } else if cfg!(target_os = "linux") {
         // Portable installation: ~/.local/share/linden/gecko/<binary>.
@@ -205,13 +204,19 @@ mod tests {
     use tempfile::tempdir;
 
     #[test]
-    fn runtime_search_uses_the_first_existing_candidate() {
+    fn runtime_search_uses_the_first_existing_linden_candidate() {
         let directory = tempdir().unwrap();
         let missing = directory.path().join("missing-gecko");
         let existing = directory.path().join("linden");
         fs::write(&existing, b"test executable").unwrap();
 
         assert_eq!(first_existing([missing, existing.clone()]), Some(existing));
+    }
+
+    #[test]
+    fn runtime_allow_list_uses_only_linden_named_gecko() {
+        assert!(gecko_names().iter().all(|name| !name.to_ascii_lowercase().contains("firefox")));
+        assert!(gecko_names().iter().any(|name| name.starts_with("linden")));
     }
 
     #[test]
