@@ -1,8 +1,8 @@
 # Linden desktop packages
 
-The desktop Rust crate and current CI packages are version `0.3.0`. These packages provide Linden's Rust launcher, the local `linden-search` companion service and operating-system registration. The search service starts automatically when Linden opens and binds to loopback (127.0.0.1). Its index and crawl queue default to the private Linden user-data directory. **The packages do not currently bundle Gecko**; install Mozilla Firefox separately to use the current desktop packages.
+The desktop Rust crate and current CI packages are version `0.3.0`. These packages provide Linden's Rust launcher, the local `linden-search` companion service and operating-system registration. The search service starts automatically when Linden opens and binds to loopback (127.0.0.1:8787); a fresh profile opens Linden QSearch. Its index and crawl queue default to the private Linden user-data directory. The packages currently ship the Linden mark as Windows ICO, macOS ICNS, and scalable Linux SVG assets.
 
-The packaging helpers accept an optional complete Gecko runtime payload, but that path is not release-ready until the runtime is built/staged for each platform and the resulting application is launch-tested without a system Firefox installation. Do not describe a launcher-only package as a standalone Linden browser.
+**Important desktop runtime limitation:** the current packaged launcher still locates and starts a Gecko/Firefox executable as a separate process. The packages do not yet bundle an independently built, Linden-branded Gecko runtime; on Windows, macOS and Fedora a compatible Firefox/Gecko installation is still required. Do not describe the desktop builds as standalone until a bundled Gecko runtime has been built and tested on clean systems. This is the remaining desktop release blocker.
 
 ## Packages
 

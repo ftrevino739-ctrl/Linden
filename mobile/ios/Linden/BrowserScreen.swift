@@ -13,133 +13,199 @@ struct BrowserScreen: UIViewControllerRepresentable {
 final class LindenBrowserController: UIViewController, UITextFieldDelegate {
     private let addressField = UITextField()
     private let webView = WKWebView(frame: .zero)
+    private let pageContainer = UIView()
+    private let header = UIView()
+    private let controls = UIStackView()
     private let background = UIColor(red: 16.0 / 255.0, green: 17.0 / 255.0, blue: 19.0 / 255.0, alpha: 1)
     private let surface = UIColor(red: 28.0 / 255.0, green: 30.0 / 255.0, blue: 33.0 / 255.0, alpha: 1)
     private let brass = UIColor(red: 214.0 / 255.0, green: 196.0 / 255.0, blue: 155.0 / 255.0, alpha: 1)
+    private var currentQuery = ""
+    private var isShowingQSearch = true
+    private var searchTask: URLSessionDataTask?
+    private var searchRequestID = 0
 
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = background
+        configureWebView()
         buildBrowserChrome()
-        webView.allowsBackForwardNavigationGestures = true
-        webView.uiDelegate = self
-        webView.navigationDelegate = self
-        webView.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(webView)
-
-        NSLayoutConstraint.activate([
-            webView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 112),
-            webView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            webView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            webView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -54)
-        ])
-
         performQSearch(query: "")
     }
 
+    private func configureWebView() {
+        webView.allowsBackForwardNavigationGestures = true
+        webView.uiDelegate = self
+        webView.navigationDelegate = self
+        webView.isOpaque = false
+        webView.backgroundColor = background
+        webView.scrollView.backgroundColor = background
+        webView.scrollView.contentInsetAdjustmentBehavior = .never
+    }
+
     private func buildBrowserChrome() {
-        let brand = UILabel()
-        brand.text = "LINDEN  ·  QSEARCH"
-        brand.font = .systemFont(ofSize: 12, weight: .semibold)
-        brand.textColor = brass
+        pageContainer.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(pageContainer)
+
+        NSLayoutConstraint.activate([
+            pageContainer.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            pageContainer.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -6),
+            pageContainer.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            pageContainer.widthAnchor.constraint(equalTo: view.safeAreaLayoutGuide.widthAnchor, constant: -28).withPriority(.defaultHigh),
+            pageContainer.widthAnchor.constraint(lessThanOrEqualToConstant: 1120),
+            pageContainer.leadingAnchor.constraint(greaterThanOrEqualTo: view.leadingAnchor, constant: 14),
+            pageContainer.trailingAnchor.constraint(lessThanOrEqualTo: view.trailingAnchor, constant: -14)
+        ])
+
+        header.backgroundColor = UIColor(red: 21.0 / 255.0, green: 22.0 / 255.0, blue: 25.0 / 255.0, alpha: 1)
+        header.layer.cornerRadius = 16
+        header.layer.borderWidth = 1
+        header.layer.borderColor = UIColor(white: 1, alpha: 0.07).cgColor
+        header.translatesAutoresizingMaskIntoConstraints = false
+        pageContainer.addSubview(header)
+
+        let mark = UIImageView(image: UIImage(named: "LindenMark") ?? UIImage(systemName: "drop.fill"))
+        mark.contentMode = .scaleAspectFit
+        mark.tintColor = brass
+        mark.accessibilityLabel = "Linden"
+        mark.translatesAutoresizingMaskIntoConstraints = false
+
+        let name = UILabel()
+        name.text = "LINDEN"
+        name.textColor = brass
+        name.font = .systemFont(ofSize: 13, weight: .semibold)
+        name.textAlignment = .left
+
+        let subtitle = UILabel()
+        subtitle.text = "QSEARCH  ·  BROWSER"
+        subtitle.textColor = UIColor(red: 151.0 / 255.0, green: 139.0 / 255.0, blue: 115.0 / 255.0, alpha: 1)
+        subtitle.font = .systemFont(ofSize: 9, weight: .medium)
+        subtitle.textAlignment = .left
+
+        let brandLabels = UIStackView(arrangedSubviews: [name, subtitle])
+        brandLabels.axis = .vertical
+        brandLabels.spacing = 2
+        brandLabels.alignment = .leading
+
+        let brand = UIStackView(arrangedSubviews: [mark, brandLabels])
+        brand.axis = .horizontal
+        brand.spacing = 10
+        brand.alignment = .center
         brand.translatesAutoresizingMaskIntoConstraints = false
+        header.addSubview(brand)
 
         addressField.delegate = self
         addressField.autocapitalizationType = .none
         addressField.autocorrectionType = .no
         addressField.spellCheckingType = .no
-        addressField.keyboardType = .URL
-        addressField.returnKeyType = .go
+        addressField.keyboardType = .webSearch
+        addressField.returnKeyType = .search
         addressField.textColor = .white
         addressField.tintColor = brass
         addressField.font = .systemFont(ofSize: 15)
-        addressField.placeholder = "Buscar o escribir dirección"
+        addressField.placeholder = "Buscar o escribir una dirección"
         addressField.backgroundColor = surface
-        addressField.layer.cornerRadius = 10
+        addressField.layer.cornerRadius = 11
         addressField.layer.borderWidth = 1
         addressField.layer.borderColor = UIColor(white: 1, alpha: 0.10).cgColor
         addressField.clearButtonMode = .whileEditing
         addressField.translatesAutoresizingMaskIntoConstraints = false
-        addressField.setLeftPadding(12)
+        addressField.setLeftPadding(13)
 
-        let go = makeButton("Ir", action: #selector(loadAddress))
-        let row = UIStackView(arrangedSubviews: [addressField, go])
-        row.axis = .horizontal
-        row.spacing = 8
-        row.translatesAutoresizingMaskIntoConstraints = false
+        let go = UIButton(type: .system)
+        go.setTitle("Buscar", for: .normal)
+        go.setTitleColor(UIColor(red: 25.0 / 255.0, green: 21.0 / 255.0, blue: 15.0 / 255.0, alpha: 1), for: .normal)
+        go.titleLabel?.font = .systemFont(ofSize: 14, weight: .semibold)
+        go.backgroundColor = brass
+        go.layer.cornerRadius = 11
+        go.addTarget(self, action: #selector(loadAddress), for: .touchUpInside)
 
-        let header = UIView()
-        header.backgroundColor = UIColor(red: 21.0 / 255.0, green: 22.0 / 255.0, blue: 25.0 / 255.0, alpha: 1)
-        header.translatesAutoresizingMaskIntoConstraints = false
-        header.addSubview(brand)
-        header.addSubview(row)
-        view.addSubview(header)
+        let addressRow = UIStackView(arrangedSubviews: [addressField, go])
+        addressRow.axis = .horizontal
+        addressRow.spacing = 9
+        addressRow.alignment = .fill
+        addressRow.translatesAutoresizingMaskIntoConstraints = false
+        header.addSubview(addressRow)
 
-        NSLayoutConstraint.activate([
-            header.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            header.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            header.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            header.heightAnchor.constraint(equalToConstant: 112),
-            brand.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 18),
-            brand.topAnchor.constraint(equalTo: header.topAnchor, constant: 12),
-            row.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 16),
-            row.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -16),
-            row.topAnchor.constraint(equalTo: brand.bottomAnchor, constant: 10),
-            row.heightAnchor.constraint(equalToConstant: 48),
-            go.widthAnchor.constraint(equalToConstant: 58)
-        ])
+        webView.translatesAutoresizingMaskIntoConstraints = false
+        pageContainer.addSubview(webView)
 
-        let back = makeButton("‹", action: #selector(goBack))
-        let forward = makeButton("›", action: #selector(goForward))
-        let refresh = makeButton("↻", action: #selector(reloadPage))
-        let controls = UIStackView(arrangedSubviews: [back, forward, refresh])
+        let home = makeButton("house", label: "Inicio", action: #selector(goHome))
+        let back = makeButton("chevron.left", label: "Atrás", action: #selector(goBack))
+        let forward = makeButton("chevron.right", label: "Adelante", action: #selector(goForward))
+        let refresh = makeButton("arrow.clockwise", label: "Recargar", action: #selector(reloadPage))
+        controls.addArrangedSubview(home)
+        controls.addArrangedSubview(back)
+        controls.addArrangedSubview(forward)
+        controls.addArrangedSubview(refresh)
         controls.axis = .horizontal
         controls.distribution = .fillEqually
-        controls.spacing = 14
-        controls.backgroundColor = UIColor(red: 21.0 / 255.0, green: 22.0 / 255.0, blue: 25.0 / 255.0, alpha: 1)
+        controls.spacing = 10
         controls.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(controls)
+        pageContainer.addSubview(controls)
 
         NSLayoutConstraint.activate([
-            controls.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
-            controls.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16),
-            controls.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -6),
-            controls.heightAnchor.constraint(equalToConstant: 44)
+            header.topAnchor.constraint(equalTo: pageContainer.topAnchor),
+            header.leadingAnchor.constraint(equalTo: pageContainer.leadingAnchor),
+            header.trailingAnchor.constraint(equalTo: pageContainer.trailingAnchor),
+            header.heightAnchor.constraint(equalToConstant: 112),
+
+            brand.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 16),
+            brand.topAnchor.constraint(equalTo: header.topAnchor, constant: 10),
+            mark.widthAnchor.constraint(equalToConstant: 31),
+            mark.heightAnchor.constraint(equalToConstant: 37),
+
+            addressRow.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 14),
+            addressRow.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -14),
+            addressRow.topAnchor.constraint(equalTo: brand.bottomAnchor, constant: 8),
+            addressRow.heightAnchor.constraint(equalToConstant: 48),
+            go.widthAnchor.constraint(equalToConstant: 84),
+
+            webView.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 12),
+            webView.leadingAnchor.constraint(equalTo: pageContainer.leadingAnchor),
+            webView.trailingAnchor.constraint(equalTo: pageContainer.trailingAnchor),
+            webView.bottomAnchor.constraint(equalTo: controls.topAnchor, constant: -12),
+
+            controls.leadingAnchor.constraint(equalTo: pageContainer.leadingAnchor),
+            controls.trailingAnchor.constraint(equalTo: pageContainer.trailingAnchor),
+            controls.bottomAnchor.constraint(equalTo: pageContainer.bottomAnchor),
+            controls.heightAnchor.constraint(equalToConstant: 48)
         ])
     }
 
-    private func makeButton(_ title: String, action: Selector) -> UIButton {
+    private func makeButton(_ symbol: String, label: String, action: Selector) -> UIButton {
         let button = UIButton(type: .system)
-        button.setTitle(title, for: .normal)
-        button.setTitleColor(brass, for: .normal)
-        button.titleLabel?.font = .systemFont(ofSize: title == "Ir" ? 15 : 24, weight: .medium)
+        button.setImage(UIImage(systemName: symbol), for: .normal)
+        button.tintColor = brass
+        button.accessibilityLabel = label
         button.backgroundColor = surface
-        button.layer.cornerRadius = 9
+        button.layer.cornerRadius = 11
         button.layer.borderWidth = 1
-        button.layer.borderColor = UIColor(white: 1, alpha: 0.10).cgColor
+        button.layer.borderColor = UIColor(white: 1, alpha: 0.08).cgColor
         button.addTarget(self, action: action, for: .touchUpInside)
         return button
     }
 
     @objc private func loadAddress() {
-        guard let text = addressField.text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        guard let text = addressField.text,
+              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return
         }
 
         let resolved = text.withCString { input -> String in
             guard let value = linden_resolve_input(input) else {
-                return "https://qsearch.linden.invalid/"
+                return Self.qsearchBaseURL.absoluteString
             }
             defer { linden_string_free(value) }
             return String(cString: value)
         }
 
         guard let url = URL(string: resolved) else { return }
-        if url.host == Self.qsearchHost {
+        if Self.isQSearchURL(url) {
             let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?
                 .queryItems?.first(where: { $0.name == "q" })?.value ?? ""
             performQSearch(query: query)
         } else {
+            isShowingQSearch = false
             addressField.text = resolved
             webView.load(URLRequest(url: url))
         }
@@ -148,7 +214,12 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
 
     private func performQSearch(query rawQuery: String) {
         let query = String(rawQuery.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
-        addressField.text = query.isEmpty ? "QSearch · Buscar" : query
+        currentQuery = query
+        isShowingQSearch = true
+        searchRequestID += 1
+        let requestID = searchRequestID
+        searchTask?.cancel()
+        addressField.text = query
 
         guard !query.isEmpty else {
             let html = renderQSearchHTML(query: "", providerHTML: "")
@@ -166,26 +237,29 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
 
         var request = URLRequest(url: url, timeoutInterval: 15)
         request.setValue(
-            "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile Safari/604.1",
+            "Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1",
             forHTTPHeaderField: "User-Agent"
         )
         request.setValue("text/html,application/xhtml+xml", forHTTPHeaderField: "Accept")
 
-        URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
+        searchTask = URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             let providerHTML: String
-            if error == nil, (200..<300).contains(status), let data {
+            if error == nil, (200..<300).contains(status), let data, data.count <= Self.maxProviderBytes {
                 providerHTML = String(data: data, encoding: .utf8) ?? ""
             } else {
-                NSLog("Linden QSearch provider error: %@ (HTTP %ld)", error?.localizedDescription ?? "invalid response", status)
+                NSLog("Linden QSearch request failed: %@ (HTTP %ld)", error?.localizedDescription ?? "invalid response", status)
                 providerHTML = ""
             }
+
             let html = self?.renderQSearchHTML(query: query, providerHTML: providerHTML) ?? ""
             DispatchQueue.main.async {
-                guard let self, !self.isBeingDismissed, self.viewIfLoaded?.window != nil else { return }
+                guard let self, self.searchRequestID == requestID,
+                      !self.isBeingDismissed, self.viewIfLoaded?.window != nil else { return }
                 self.webView.loadHTMLString(html, baseURL: Self.qsearchBaseURL)
             }
-        }.resume()
+        }
+        searchTask?.resume()
     }
 
     private func renderQSearchHTML(query: String, providerHTML: String) -> String {
@@ -200,6 +274,10 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
         }
     }
 
+    @objc private func goHome() {
+        performQSearch(query: "")
+    }
+
     @objc private func goBack() {
         if webView.canGoBack { webView.goBack() }
     }
@@ -209,10 +287,8 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
     }
 
     @objc private func reloadPage() {
-        if let current = webView.url, current.host == Self.qsearchHost {
-            let query = URLComponents(url: current, resolvingAgainstBaseURL: false)?
-                .queryItems?.first(where: { $0.name == "q" })?.value ?? ""
-            performQSearch(query: query)
+        if isShowingQSearch {
+            performQSearch(query: currentQuery)
         } else {
             webView.reload()
         }
@@ -223,9 +299,24 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
         return true
     }
 
-    private static let qsearchHost = "qsearch.linden.invalid"
-    private static let qsearchBaseURL = URL(string: "https://qsearch.linden.invalid/")!
+    private static func isQSearchURL(_ url: URL) -> Bool {
+        url.scheme?.lowercased() == "https" &&
+            url.host?.lowercased() == qsearchHost &&
+            url.path == qsearchPath
+    }
+
+    private static let qsearchHost = "example.org"
+    private static let qsearchPath = "/search"
+    private static let qsearchBaseURL = URL(string: "https://example.org/search?q=")!
     private static let searchProviderURL = "https://html.duckduckgo.com/html/"
+    private static let maxProviderBytes = 1_500_000
+}
+
+private extension NSLayoutConstraint {
+    func withPriority(_ priority: UILayoutPriority) -> NSLayoutConstraint {
+        self.priority = priority
+        return self
+    }
 }
 
 private extension UITextField {
@@ -243,7 +334,6 @@ extension LindenBrowserController: WKUIDelegate {
         for navigationAction: WKNavigationAction,
         windowFeatures: WKWindowFeatures
     ) -> WKWebView? {
-        // Keep target="_blank" links inside Linden's current browser surface.
         guard navigationAction.targetFrame == nil else { return nil }
         webView.load(navigationAction.request)
         return nil
@@ -256,7 +346,7 @@ extension LindenBrowserController: WKNavigationDelegate {
         decidePolicyFor navigationAction: WKNavigationAction,
         decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
     ) {
-        if let url = navigationAction.request.url, url.host == Self.qsearchHost {
+        if let url = navigationAction.request.url, Self.isQSearchURL(url) {
             let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?
                 .queryItems?.first(where: { $0.name == "q" })?.value ?? ""
             decisionHandler(.cancel)
@@ -267,14 +357,14 @@ extension LindenBrowserController: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-        if let url = webView.url, url.host != Self.qsearchHost {
-            addressField.text = url.absoluteString
-        }
+        guard let url = webView.url, !Self.isQSearchURL(url) else { return }
+        isShowingQSearch = false
+        addressField.text = url.absoluteString
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        if let url = webView.url, url.host != Self.qsearchHost {
-            addressField.text = url.absoluteString
-        }
+        guard let url = webView.url, !Self.isQSearchURL(url) else { return }
+        isShowingQSearch = false
+        addressField.text = url.absoluteString
     }
 }

@@ -123,7 +123,11 @@ fn main() -> ExitCode {
     };
 
     if settings.search_template.is_empty() {
-        settings = BrowserSettings::default();
+        settings.search_template = BrowserSettings::default().search_template;
+    }
+    // Migrate the old first-run homepage without overriding a custom homepage.
+    if settings.homepage == "about:home" {
+        settings.homepage = BrowserSettings::default().homepage;
     }
 
     let action = match parse_arguments(&arguments, &settings) {
@@ -200,7 +204,7 @@ mod tests {
     fn test_settings() -> BrowserSettings {
         BrowserSettings {
             search_template: "https://search.example/?q={query}".into(),
-            homepage: "about:home".into(),
+            homepage: "http://127.0.0.1:8787/search".into(),
             ..BrowserSettings::default()
         }
     }
@@ -209,7 +213,7 @@ mod tests {
     fn no_arguments_open_the_configured_homepage() {
         assert_eq!(
             parse_arguments(&[], &test_settings()),
-            Ok(CliAction::Open("about:home".into()))
+            Ok(CliAction::Open("http://127.0.0.1:8787/search".into()))
         );
     }
 

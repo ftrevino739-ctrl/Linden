@@ -5,6 +5,8 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
@@ -26,6 +28,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 
 class MainActivity : Activity() {
     private lateinit var session: GeckoSession
@@ -33,6 +36,7 @@ class MainActivity : Activity() {
     private lateinit var geckoView: GeckoView
     private val sessions = mutableListOf<GeckoSession>()
     private val searchExecutor = Executors.newSingleThreadExecutor()
+    private val searchRequestId = AtomicInteger(0)
     private lateinit var address: EditText
     private var goBack: Button? = null
     private var goForward: Button? = null
@@ -46,22 +50,58 @@ class MainActivity : Activity() {
         window.statusBarColor = Color.rgb(21, 22, 25)
         window.navigationBarColor = Color.rgb(21, 22, 25)
 
-        val root = LinearLayout(this).apply {
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(Color.rgb(16, 17, 19))
+        }
+        val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(16, 17, 19))
         }
+        val maxContentWidth = minOf(
+            resources.displayMetrics.widthPixels - dp(28),
+            dp(1120)
+        )
+        root.addView(
+            content,
+            FrameLayout.LayoutParams(maxContentWidth, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER)
+        )
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(12), dp(16), dp(10))
             setBackgroundColor(Color.rgb(21, 22, 25))
         }
+        val brandRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val brandMark = ImageView(this).apply {
+            setImageResource(R.drawable.linden_mark)
+            contentDescription = "Linden"
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }
+        brandRow.addView(brandMark, LinearLayout.LayoutParams(dp(28), dp(34)).apply {
+            marginEnd = dp(10)
+        })
+        val brandStack = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
         val brand = TextView(this).apply {
-            text = "LINDEN  ·  QSEARCH"
-            textSize = 12f
-            letterSpacing = 0.14f
-            setTextColor(Color.rgb(214, 196, 155))
+            text = "LINDEN"
+            textSize = 13f
+            letterSpacing = 0.18f
+            setTextColor(Color.rgb(231, 216, 183))
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }
+        val brandSubtitle = TextView(this).apply {
+            text = "QSEARCH  ·  BROWSER"
+            textSize = 9f
+            letterSpacing = 0.14f
+            setTextColor(Color.rgb(151, 139, 115))
+        }
+        brandStack.addView(brand)
+        brandStack.addView(brandSubtitle)
+        brandRow.addView(brandStack)
         val addressRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -94,12 +134,12 @@ class MainActivity : Activity() {
             marginEnd = dp(8)
         })
         addressRow.addView(goButton, LinearLayout.LayoutParams(dp(58), dp(48)))
-        header.addView(brand, LinearLayout.LayoutParams(-1, dp(22)))
+        header.addView(brandRow, LinearLayout.LayoutParams(-1, dp(38)))
         header.addView(addressRow)
 
         geckoView = GeckoView(this)
-        root.addView(header)
-        root.addView(geckoView, LinearLayout.LayoutParams(-1, 0, 1f))
+        content.addView(header)
+        content.addView(geckoView, LinearLayout.LayoutParams(-1, 0, 1f))
 
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -113,7 +153,7 @@ class MainActivity : Activity() {
         controls.addView(goBack, LinearLayout.LayoutParams(0, dp(42), 1f))
         controls.addView(goForward, LinearLayout.LayoutParams(0, dp(42), 1f))
         controls.addView(reload, LinearLayout.LayoutParams(0, dp(42), 1f))
-        root.addView(controls)
+        content.addView(controls)
         setContentView(root)
 
         runtime = runtimeInstance ?: GeckoRuntime.create(this.applicationContext).also {
@@ -155,8 +195,8 @@ class MainActivity : Activity() {
                 hasUserGesture: Boolean
             ) {
                 Log.i("LindenGecko", "LOCATION=$url")
-                val host = url?.let { Uri.parse(it).host }
-                if (url.isNullOrEmpty() || url.startsWith("data:") || host == QSEARCH_HOST) return
+                val currentUri = url?.let(Uri::parse)
+                if (url.isNullOrEmpty() || url.startsWith("data:") || currentUri?.let(::isQSearchUri) == true) return
                 runOnUiThread {
                     if (this@MainActivity.session === session && !address.hasFocus()) {
                         address.setText(url)
@@ -169,7 +209,7 @@ class MainActivity : Activity() {
                 request: GeckoSession.NavigationDelegate.LoadRequest
             ): GeckoResult<AllowOrDeny> {
                 val uri = Uri.parse(request.uri)
-                if (uri.host == QSEARCH_HOST) {
+                if (isQSearchUri(uri)) {
                     if (this@MainActivity.session === session) {
                         startQSearch(uri.getQueryParameter("q").orEmpty())
                     }
@@ -226,7 +266,7 @@ class MainActivity : Activity() {
     private fun loadInput(input: String) {
         val destination = NativeBridge.resolveInputNative(input)
         val uri = Uri.parse(destination)
-        if (uri.host == QSEARCH_HOST) {
+        if (isQSearchUri(uri)) {
             startQSearch(uri.getQueryParameter("q").orEmpty())
             return
         }
@@ -236,8 +276,9 @@ class MainActivity : Activity() {
 
     private fun startQSearch(input: String) {
         val query = input.trim().take(MAX_QUERY_LENGTH)
+        val requestId = searchRequestId.incrementAndGet()
         runOnUiThread {
-            address.setText(if (query.isEmpty()) "QSearch · Buscar" else query)
+            address.setText(query)
         }
         Log.i("LindenGecko", "QSEARCH_QUERY=$query")
 
@@ -248,10 +289,11 @@ class MainActivity : Activity() {
                 Log.e("LindenGecko", "QSEARCH_NETWORK_ERROR=" + (error.message ?: "unknown"))
                 ""
             }
+            if (requestId != searchRequestId.get()) return@execute
             val html = NativeBridge.renderSearchResultsNative(query, providerHtml)
             val resultCount = Regex("class=\"search-result\"").findAll(html).count()
             runOnUiThread {
-                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (isFinishing || isDestroyed || requestId != searchRequestId.get()) return@runOnUiThread
                 Log.i("LindenGecko", "QSEARCH_RESULTS=$resultCount")
                 Log.i("LindenGecko", "QSEARCH_RENDERED=$query")
                 session.load(GeckoSession.Loader().data(html, "text/html"))
@@ -294,6 +336,11 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun isQSearchUri(uri: Uri): Boolean =
+        uri.scheme.equals("https", ignoreCase = true) &&
+            uri.host.equals(QSEARCH_HOST, ignoreCase = true) &&
+            uri.path == QSEARCH_PATH
+
     private fun navigate() {
         loadInput(address.text.toString())
         (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
@@ -334,7 +381,8 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        private const val QSEARCH_HOST = "qsearch.linden.invalid"
+        private const val QSEARCH_HOST = "example.org"
+        private const val QSEARCH_PATH = "/search"
         private const val SEARCH_PROVIDER_URL = "https://html.duckduckgo.com/html/"
         private const val MAX_QUERY_LENGTH = 200
         private const val MAX_PROVIDER_BYTES = 1_500_000

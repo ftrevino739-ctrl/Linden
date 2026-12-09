@@ -36,7 +36,7 @@ final class LindenAppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func openHomeWhenNoRequestArrives() {
         guard !handledRequest else { return }
-        dispatch(["about:home"])
+        dispatch(["http://127.0.0.1:8787/search"])
     }
 
     @objc private func terminateAfterIdle() {

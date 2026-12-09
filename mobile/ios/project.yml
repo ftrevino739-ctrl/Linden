@@ -12,6 +12,18 @@ targets:
     sources:
       - path: Linden
       - path: Frameworks/linden_mobile_core.h
+    info:
+      properties:
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.linden.browser.mobile
@@ -24,6 +36,7 @@ targets:
         INFOPLIST_KEY_CFBundleVersion: "1"
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_VERSION: 5.0
         SWIFT_OBJC_BRIDGING_HEADER: Linden/Supporting/Linden-Bridging-Header.h
         HEADER_SEARCH_PATHS: $(inherited) $(SRCROOT)/Frameworks

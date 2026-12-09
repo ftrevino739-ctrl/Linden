@@ -114,14 +114,45 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -memory 2048
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -memory 3072
           disable-animations: true
           emulator-boot-timeout: 900
           script: |
             # The emulator runner executes this script with /bin/sh, not Bash.
             set -eu
             mkdir -p "$GITHUB_WORKSPACE/linden-mobile-smoke"
-            adb install app/Linden-Android-debug.apk
+            adb wait-for-device
+            booted=0
+            for attempt in $(seq 1 90); do
+              if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
+                booted=1
+                break
+              fi
+              sleep 2
+            done
+            if [ "$booted" != "1" ]; then
+              adb logcat -d -t 1000 > "$GITHUB_WORKSPACE/linden-mobile-smoke/emulator-boot.log" || true
+              echo "Android emulator did not finish booting." >&2
+              exit 1
+            fi
+            adb shell pm path android
+            installed=0
+            for attempt in 1 2 3; do
+              if adb install app/Linden-Android-debug.apk; then
+                installed=1
+                break
+              fi
+              adb kill-server || true
+              sleep 3
+              adb start-server
+              adb wait-for-device
+              sleep 4
+            done
+            if [ "$installed" != "1" ]; then
+              adb logcat -d -t 1500 > "$GITHUB_WORKSPACE/linden-mobile-smoke/install-failure.log" || true
+              echo "Could not install Linden after three ADB attempts." >&2
+              exit 1
+            fi
 
             # A real page must open inside Linden's GeckoView.
             adb logcat -c
@@ -195,7 +226,7 @@ jobs:
             read tap_x tap_y < "$GITHUB_WORKSPACE/linden-mobile-smoke/result-tap.txt"
             adb shell input tap "$tap_x" "$tap_y"
             for attempt in $(seq 1 45); do
-              if adb logcat -d -s LindenGecko:I | grep -E 'LOCATION=https?://' | grep -v 'qsearch.linden.invalid' | grep -q .; then break; fi
+              if adb logcat -d -s LindenGecko:I | grep -E 'LOCATION=https?://' | grep -v 'https://example.org/search' | grep -q .; then break; fi
               sleep 2
             done
             adb logcat -d -s LindenGecko:I | grep -E 'LOCATION=https?://' | grep -v 'search.brave.com' | grep -q .
@@ -226,8 +257,10 @@ jobs:
           lipo "$library" -verify_arch arm64
           mkdir -p mobile/ios/Frameworks
           cp "$library" mobile/ios/Frameworks/liblinden_mobile_core.a
-      - name: Install XcodeGen
-        run: brew install xcodegen
+      - name: Install XcodeGen and ImageMagick
+        run: brew install xcodegen imagemagick
+      - name: Render Linden iOS icon assets
+        run: bash mobile/ios/generate-brand-assets.sh
       - name: Generate Xcode project
         run: xcodegen generate --spec mobile/ios/project.yml
       - name: Build unsigned iPhone app
@@ -269,6 +302,7 @@ jobs:
           unzip -p Linden-iOS-Sideloadly.ipa Payload/Linden.app/Info.plist > "$RUNNER_TEMP/Linden-Info.plist"
           packaged_bundle_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$RUNNER_TEMP/Linden-Info.plist")
           [[ "$packaged_bundle_id" == "io.linden.browser.mobile" ]]
+          unzip -Z1 Linden-iOS-Sideloadly.ipa | grep -Fxq 'Payload/Linden.app/Assets.car'
           /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$RUNNER_TEMP/Linden-Info.plist" | grep -Fxq '0.1.0'
           /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$RUNNER_TEMP/Linden-Info.plist" | grep -Fxq '1'
       - uses: actions/upload-artifact@v4

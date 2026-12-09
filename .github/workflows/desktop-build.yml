@@ -48,7 +48,7 @@ jobs:
 
       - name: Check Rust formatting
         working-directory: desktop-rust
-        run: rustfmt --edition 2024 --check src/address.rs src/gecko.rs src/service.rs src/storage.rs
+        run: rustfmt --edition 2024 --check src/address.rs src/gecko.rs src/main.rs src/service.rs src/settings.rs src/storage.rs
 
       - name: Run Rust tests
         working-directory: desktop-rust
@@ -67,13 +67,19 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          choco install innosetup --yes --no-progress
+          choco install innosetup imagemagick.app --yes --no-progress
           New-Item -ItemType Directory -Force -Path desktop-rust/dist | Out-Null
           $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (!(Test-Path $compiler)) { throw "Inno Setup compiler not found: $compiler" }
           $binary = (Resolve-Path desktop-rust/target/release/linden.exe).Path
           $searchBinary = (Resolve-Path desktop-rust/target/release/linden-search.exe).Path
-          & $compiler "/DMyAppVersion=0.3.0" "/DBinaryPath=$binary" "/DSearchBinaryPath=$searchBinary" "/O$((Resolve-Path desktop-rust/dist).Path)" desktop-rust/packaging/windows/linden.iss
+          $iconSource = (Join-Path (Resolve-Path desktop-rust/dist).Path 'linden-icon.png')
+          $iconPath = (Join-Path (Resolve-Path desktop-rust/dist).Path 'linden.ico')
+          magick -background '#101113' -density 600 firefox/branding/linden-drop.svg -resize 72%x82% -gravity center -extent 1024x1024 $iconSource
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path $iconSource)) { throw "Could not render Linden SVG icon" }
+          magick $iconSource -define icon:auto-resize=256,128,64,48,32,16 $iconPath
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path $iconPath)) { throw "Could not generate Linden Windows ICO" }
+          & $compiler "/DMyAppVersion=0.3.0" "/DBinaryPath=$binary" "/DSearchBinaryPath=$searchBinary" "/DIconPath=$iconPath" "/O$((Resolve-Path desktop-rust/dist).Path)" desktop-rust/packaging/windows/linden.iss
 
       - name: Smoke test Windows installer and uninstaller
         if: runner.os == 'Windows'
@@ -87,13 +93,18 @@ jobs:
           $binary = Join-Path $installDir 'linden.exe'
           $uninstaller = Join-Path $installDir 'unins000.exe'
           $searchService = Join-Path $installDir 'linden-search.exe'
+          $appIcon = Join-Path $installDir 'linden.ico'
           $shortcut = Join-Path $env:APPDATA 'Microsoft/Windows/Start Menu/Programs/Linden.lnk'
-          if (!(Test-Path $binary) -or !(Test-Path $searchService) -or !(Test-Path $uninstaller) -or !(Test-Path $shortcut)) {
+          if (!(Test-Path $binary) -or !(Test-Path $searchService) -or !(Test-Path $appIcon) -or !(Test-Path $uninstaller) -or !(Test-Path $shortcut)) {
             throw "Installer did not create the expected executable, uninstaller and Start menu shortcut"
           }
           $registered = Get-ItemPropertyValue -Path 'HKCU:\Software\RegisteredApplications' -Name 'Linden'
           if ($registered -ne 'Software\Linden\Linden\Capabilities') {
             throw "Linden was not registered in Windows Default Apps capabilities"
+          }
+          $iconRegistration = Get-ItemPropertyValue -Path 'HKCU:\Software\Classes\LindenHTTPS\DefaultIcon' -Name ''
+          if ($iconRegistration -notlike '*linden.ico*') {
+            throw "Windows HTTP/HTTPS associations are not using the Linden icon"
           }
           $capabilities = 'HKCU:\Software\Linden\Linden\Capabilities'
           $urls = Get-ItemProperty -Path (Join-Path $capabilities 'URLAssociations')
@@ -137,6 +148,7 @@ jobs:
           if ($remove.ExitCode -ne 0) { throw "Uninstaller failed with exit code $($remove.ExitCode)" }
           if (Test-Path $binary) { throw "Uninstaller left the Linden executable behind" }
           if (Test-Path $searchService) { throw "Uninstaller left the Linden Search companion behind" }
+          if (Test-Path $appIcon) { throw "Uninstaller left the Linden app icon behind" }
           if (!(Test-Path $userData)) { throw "Uninstaller removed user settings; browsing data must be preserved" }
           if (Test-Path $shortcut) { throw "Uninstaller left the Start menu shortcut behind" }
           $registeredAfterRemoval = Get-ItemProperty -Path 'HKCU:\Software\RegisteredApplications' -Name 'Linden' -ErrorAction SilentlyContinue
@@ -159,11 +171,25 @@ jobs:
           lipo -create target/aarch64-apple-darwin/release/linden target/x86_64-apple-darwin/release/linden -output dist/linden
           lipo -create target/aarch64-apple-darwin/release/linden-search target/x86_64-apple-darwin/release/linden-search -output dist/linden-search
 
+      - name: Create Linden macOS app icon
+        if: runner.os == 'macOS'
+        run: |
+          brew install imagemagick
+          mkdir -p desktop-rust/dist/Linden.iconset
+          magick -background '#101113' -density 600 firefox/branding/linden-drop.svg -resize 70%x80% -gravity center -extent 1024x1024 desktop-rust/dist/linden-icon-1024.png
+          for size in 16 32 128 256 512; do
+            magick desktop-rust/dist/linden-icon-1024.png -resize "${size}x${size}" "desktop-rust/dist/Linden.iconset/icon_${size}x${size}.png"
+            double=$((size * 2))
+            magick desktop-rust/dist/linden-icon-1024.png -resize "${double}x${double}" "desktop-rust/dist/Linden.iconset/icon_${size}x${size}@2x.png"
+          done
+          iconutil -c icns desktop-rust/dist/Linden.iconset -o desktop-rust/dist/linden.icns
+          test -s desktop-rust/dist/linden.icns
+
       - name: Create macOS application and disk image
         if: runner.os == 'macOS'
         working-directory: desktop-rust
         run: |
-          LINDEN_SEARCH_BINARY="$PWD/dist/linden-search" bash packaging/macos/build-app.sh dist/linden dist/Linden.app 0.3.0
+          LINDEN_SEARCH_BINARY="$PWD/dist/linden-search" bash packaging/macos/build-app.sh dist/linden dist/Linden.app 0.3.0 dist/linden.icns
           ditto -c -k --sequesterRsrc --keepParent dist/Linden.app dist/Linden-macos-universal.zip
           hdiutil create -volname Linden -srcfolder dist/Linden.app -ov -format UDZO dist/Linden-macos-universal.dmg
 
@@ -182,6 +208,8 @@ jobs:
           test -x dist/Linden.app/Contents/MacOS/LindenLaunch
           test -x dist/Linden.app/Contents/MacOS/linden-core
           test -x dist/Linden.app/Contents/MacOS/linden-search
+          test -s dist/Linden.app/Contents/Resources/linden.icns
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIconFile' "$plist" | grep -Fxq 'linden'
           launcher_architectures="$(lipo -archs dist/Linden.app/Contents/MacOS/LindenLaunch)"
           printf 'Launch Services bridge architectures: %s\n' "$launcher_architectures"
           grep -q arm64 <<<"$launcher_architectures"

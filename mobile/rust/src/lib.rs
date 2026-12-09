@@ -1,12 +1,12 @@
 use std::ffi::{CStr, CString, c_char};
 use url::Url;
 
-const QSEARCH_ORIGIN: &str = "https://qsearch.linden.invalid";
+const QSEARCH_ORIGIN: &str = "https://example.org";
 
 pub fn resolve_input(input: &str) -> String {
     let value = input.trim();
     if value.is_empty() {
-        return format!("{QSEARCH_ORIGIN}/");
+        return format!("{QSEARCH_ORIGIN}/search?q=");
     }
 
     if let Ok(url) = Url::parse(value) {
@@ -106,7 +106,7 @@ fn normalize_result_url(value: &str) -> Option<String> {
     };
     let mut url = Url::parse(&candidate).ok()?;
 
-    if url.host_str().is_some_and(|host| host.ends_with("duckduckgo.com"))
+    if url.host_str().is_some_and(|host| host == "duckduckgo.com" || host.ends_with(".duckduckgo.com"))
         && url.path().starts_with("/l/")
     {
         let destination = url
@@ -221,12 +221,12 @@ pub fn render_search_html(query: &str, provider_html: &str) -> String {
 
     let query = query.trim();
     let escaped_query = escape_html(query);
-    let mut result_markup = String::new();
     let results = if query.is_empty() {
         Vec::new()
     } else {
-        parse_search_results(provider_html, 12)
+        parse_search_results(provider_html, 16)
     };
+    let mut result_markup = String::new();
 
     for result in &results {
         let _ = std::fmt::Write::write_fmt(
@@ -248,17 +248,17 @@ pub fn render_search_html(query: &str, provider_html: &str) -> String {
     }
 
     let status = if query.is_empty() {
-        "Busca páginas, información y sitios web desde Linden.".to_owned()
+        "Busca sitios, respuestas y temas en la web.".to_owned()
     } else if results.is_empty() {
-        "QSearch no recibió resultados para esta búsqueda. Comprueba tu conexión e inténtalo de nuevo.".to_owned()
+        "No llegaron resultados en esta consulta. Comprueba la conexión e inténtalo otra vez.".to_owned()
     } else {
         format!("{} resultados · QSearch de Linden", results.len())
     };
-    let hero_class = if query.is_empty() { "hero" } else { "results" };
-    let results_body = if query.is_empty() {
-        r#"<div class="home-hint">Escribe una pregunta o el nombre de un sitio para comenzar.</div>"#.to_owned()
+    let section_class = if query.is_empty() { "home" } else { "results" };
+    let body = if query.is_empty() {
+        r#"<div class="home-hint">Tu punto de partida para explorar la web.</div><div class="quick-links"><span>Web</span><span>Noticias</span><span>Imágenes</span><span>Vídeos</span></div>"#.to_owned()
     } else if results.is_empty() {
-        r#"<div class="empty">No hay resultados que mostrar.</div>"#.to_owned()
+        r#"<div class="empty">No se encontraron resultados para mostrar.</div>"#.to_owned()
     } else {
         result_markup
     };
@@ -267,51 +267,73 @@ pub fn render_search_html(query: &str, provider_html: &str) -> String {
         r##"<!doctype html>
 <html lang="es-MX">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#101113"><title>QSearch | Linden</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101113">
+<title>QSearch | Linden</title>
 <style>
-:root{{color-scheme:dark;font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#101113;color:#e9e8e5}}
-*{{box-sizing:border-box}}body{{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0,#28231b 0,#101113 52%)}}
-main{{width:min(850px,calc(100% - 36px));margin:0 auto;padding:42px 0 70px}}
-.brand{{display:flex;align-items:center;gap:12px;color:#eee4d0;letter-spacing:.13em;font-size:14px;font-weight:650}}
-.brand svg{{width:29px;height:34px;flex:none}}.brand small{{color:#cbb27d;letter-spacing:.19em;font-size:10px;margin-left:2px}}
-.hero{{min-height:66vh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;margin-top:-28px}}
-.hero .brand{{flex-direction:column;gap:7px;font-size:20px;letter-spacing:.2em}}
-.hero .brand svg{{width:64px;height:74px}}.hero .brand small{{font-size:11px}}
-.tagline{{color:#aaa7a0;margin:18px 0 26px;font-size:14px}}
-form{{display:flex;gap:9px;width:100%;padding:7px;border:1px solid #45403a;border-radius:16px;background:#1a1a1b;box-shadow:0 16px 48px #0008}}
-input{{flex:1;min-width:0;padding:12px 14px;border:0;outline:0;background:transparent;color:#f5f1e8;font:inherit}}
-button{{border:1px solid #8a7044;border-radius:10px;padding:9px 18px;background:linear-gradient(135deg,#c7a76b,#8a6938);color:#17130d;font:600 14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer}}
+:root{{color-scheme:dark;font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#101113;color:#e9e8e5;--gold:#c6a76b;--gold-soft:#e7d2a0}}
+*{{box-sizing:border-box}}
+body{{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -8%,#30291e 0,#171719 34%,#101113 72%);}}
+main{{width:min(900px,calc(100% - 36px));margin:0 auto;padding:clamp(22px,5vw,54px) 0 64px}}
+.brand{{display:flex;align-items:center;gap:12px;color:#f0eadf;letter-spacing:.13em;font-size:14px;font-weight:650}}
+.brand svg{{width:32px;height:38px;flex:none;filter:drop-shadow(0 5px 16px #b88d4825)}}
+.brand small{{display:block;margin-top:1px;color:#cbb27d;letter-spacing:.22em;font-size:9px;font-weight:600}}
+.home{{min-height:min(68vh,720px);display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:22px 0 64px}}
+.home .brand{{flex-direction:column;gap:10px;font-size:clamp(22px,3vw,30px);letter-spacing:.22em}}
+.home .brand svg{{width:76px;height:88px}}
+.home .brand small{{font-size:10px}}
+.tagline{{margin:18px 0 27px;color:#aaa7a0;font-size:14px}}
+form{{display:flex;gap:9px;width:min(760px,100%);padding:7px;border:1px solid #4b4336;border-radius:17px;background:rgba(27,27,29,.92);box-shadow:0 18px 60px #0007, inset 0 1px #ffffff0b;backdrop-filter:blur(22px)}}
+input{{flex:1;min-width:0;padding:13px 15px;border:0;outline:0;background:transparent;color:#f5f1e8;font:inherit}}
+input::placeholder{{color:#8d8b87}}
+button{{min-width:94px;border:1px solid #9a7947;border-radius:11px;padding:10px 18px;background:linear-gradient(135deg,#dfc58e,#a98249);color:#17130d;font:650 14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer}}
+button:hover{{filter:brightness(1.08)}}
 button:focus-visible,input:focus-visible,a:focus-visible{{outline:2px solid #dfc58e;outline-offset:3px}}
-.results{{margin-top:30px}}.status{{margin:17px 0 10px;color:#aaa8a2;font-size:13px}}
-.search-result{{padding:17px 0;border-bottom:1px solid #2b2a28}}
-.result-title{{color:#dfc58e;text-decoration:none;font-size:18px;font-weight:550}}
-.result-title:hover{{text-decoration:underline}}.result-url{{margin-top:4px;color:#8fa78e;font-size:12px;overflow-wrap:anywhere}}
-.search-result p{{margin:7px 0 0;color:#c0beb8;font-size:14px}}
-.home-hint,.empty{{margin-top:24px;color:#898781;font-size:13px}}footer{{padding-top:35px;color:#77756e;font-size:11px;text-align:center}}
-@media(max-width:560px){{main{{padding-top:26px}}.hero{{min-height:62vh}}form{{gap:5px}}button{{padding:9px 12px}}.result-title{{font-size:16px}}}}
-</style></head>
-<body><main>
+.home-hint{{margin-top:25px;color:#8f8c85;font-size:13px}}
+.quick-links{{display:flex;flex-wrap:wrap;justify-content:center;gap:9px;margin-top:18px}}
+.quick-links span{{padding:6px 12px;border:1px solid #34302a;border-radius:999px;color:#b5a47f;font-size:11px;letter-spacing:.03em}}
+.results{{margin-top:30px}}
+.results form{{width:100%;margin:18px 0 0}}
+.status{{margin:18px 0 12px;color:#a9a69f;font-size:12px}}
+.search-result{{padding:18px 0;border-bottom:1px solid #2b2a28}}
+.result-title{{color:#dfc58e;text-decoration:none;font-size:clamp(16px,2vw,19px);font-weight:560}}
+.result-title:hover{{text-decoration:underline;text-underline-offset:3px}}
+.result-url{{margin-top:4px;color:#92a58d;font-size:12px;overflow-wrap:anywhere}}
+.search-result p{{margin:7px 0 0;color:#c0beb8;font-size:14px;line-height:1.6}}
+.empty{{margin-top:24px;padding:23px 0;color:#99968f;font-size:13px}}
+footer{{padding-top:38px;color:#73716b;font-size:11px;text-align:center;letter-spacing:.03em}}
+@media(min-width:760px){{main{{width:min(980px,calc(100% - 64px))}}.home{{min-height:70vh}}.search-result{{padding:21px 0}}}}
+@media(max-width:560px){{main{{width:calc(100% - 28px);padding-top:25px}}.home{{min-height:66vh;padding-bottom:48px}}form{{gap:5px}}button{{min-width:76px;padding:9px 12px}}.quick-links{{gap:7px}}.quick-links span{{padding:5px 9px}}}}
+</style>
+</head>
+<body>
+<main>
 <header class="brand">{LOGO}<span>LINDEN <small>QSEARCH</small></span></header>
-<section class="{hero_class}">
+<section class="{section_class}">
 {hero_brand}
-<p class="tagline">El buscador integrado de Linden</p>
-<form id="search-form"><input id="q" name="q" type="search" value="{escaped_query}" placeholder="Buscar en la web" autocomplete="off" aria-label="Buscar en la web" required><button type="submit">Buscar</button></form>
+<p class="tagline">Busca con claridad. Explora sin salir de Linden.</p>
+<form id="search-form" action="https://example.org/search" method="get">
+<input id="q" name="q" type="search" value="{escaped_query}" placeholder="¿Qué quieres encontrar?" autocomplete="off" aria-label="Buscar en la web" required>
+<button type="submit">Buscar</button>
+</form>
 <div class="status" role="status" aria-live="polite">{status}</div>
-<section id="results" aria-label="Resultados de QSearch">{results_body}</section>
+<section id="results" aria-label="Resultados de QSearch">{body}</section>
 </section>
-<footer>QSearch de Linden · Resultados web presentados por Linden</footer>
+<footer>QSearch · Parte de Linden · Resultados web presentados en tu navegador</footer>
 </main>
 <script>
 document.getElementById('search-form').addEventListener('submit',event=>{{
  event.preventDefault();
  const query=document.getElementById('q').value.trim();
  if(!query)return;
- location.href='https://qsearch.linden.invalid/search?q='+encodeURIComponent(query);
+ location.href='https://example.org/search?q='+encodeURIComponent(query);
 }});
-</script></body></html>"##,
+</script>
+</body>
+</html>"##,
         LOGO = LOGO,
-        hero_class = hero_class,
+        section_class = section_class,
         hero_brand = if query.is_empty() {
             format!(r#"<div class="brand">{LOGO}<span>LINDEN <small>QSEARCH</small></span></div>"#)
         } else {
@@ -319,7 +341,7 @@ document.getElementById('search-form').addEventListener('submit',event=>{{
         },
         escaped_query = escaped_query,
         status = escape_html(&status),
-        results_body = results_body,
+        body = body,
     )
 }
 
@@ -423,7 +445,7 @@ mod tests {
     fn ordinary_text_uses_lindens_qsearch_route() {
         assert_eq!(
             resolve_input("linden browser"),
-            "https://qsearch.linden.invalid/search?q=linden+browser"
+            "https://example.org/search?q=linden+browser"
         );
     }
 
@@ -431,20 +453,20 @@ mod tests {
     fn hola_opens_qsearch_instead_of_a_third_party_search_page() {
         assert_eq!(
             resolve_input("hola"),
-            "https://qsearch.linden.invalid/search?q=hola"
+            "https://example.org/search?q=hola"
         );
     }
 
     #[test]
     fn an_empty_address_opens_the_linden_search_home() {
-        assert_eq!(resolve_input(""), "https://qsearch.linden.invalid/");
+        assert_eq!(resolve_input(""), "https://example.org/search?q=");
     }
 
     #[test]
     fn unicode_and_reserved_characters_are_encoded() {
         assert_eq!(
             resolve_input("navegación & privacidad"),
-            "https://qsearch.linden.invalid/search?q=navegaci%C3%B3n+%26+privacidad"
+            "https://example.org/search?q=navegaci%C3%B3n+%26+privacidad"
         );
     }
 
