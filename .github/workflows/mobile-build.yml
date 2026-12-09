@@ -127,7 +127,8 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           script: |
-            set -euo pipefail
+            # The emulator runner executes this script with /bin/sh, not Bash.
+            set -eu
             adb install app/Linden-Android-debug.apk
             adb logcat -c
             adb shell am start -W -n io.linden.browser/.MainActivity -d 'https://example.com/'
@@ -164,7 +165,7 @@ jobs:
           mkdir -p mobile/ios/Frameworks
           lipo -create \
             mobile/rust/target/aarch64-apple-ios-sim/release/liblinden_mobile_core.a \
-            mobile/rust/target/x86_64-apple-ios/release/liblinden_mobile_core.a \
+            mobile/rust/target/x86_64-apple-ios-sim/release/liblinden_mobile_core.a \
             -output mobile/ios/Frameworks/liblinden_mobile_core.a
       - name: Install XcodeGen
         run: brew install xcodegen
