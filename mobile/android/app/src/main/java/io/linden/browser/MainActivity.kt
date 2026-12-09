@@ -29,6 +29,8 @@ class MainActivity : Activity() {
     private var goForward: Button? = null
     private var canGoBack = false
     private var canGoForward = false
+    private var activeSessionCanGoBack = false
+    private var activeSessionCanGoForward = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -129,12 +131,14 @@ class MainActivity : Activity() {
         created.navigationDelegate = object : GeckoSession.NavigationDelegate {
             override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) {
                 if (this@MainActivity.session === session) {
+                    activeSessionCanGoBack = canGoBack
                     runOnUiThread { updateHistoryControls() }
                 }
             }
 
             override fun onCanGoForward(session: GeckoSession, canGoForward: Boolean) {
                 if (this@MainActivity.session === session) {
+                    activeSessionCanGoForward = canGoForward
                     runOnUiThread { updateHistoryControls() }
                 }
             }
@@ -157,6 +161,8 @@ class MainActivity : Activity() {
                 val next = createBrowserSession()
                 next.open(runtime)
                 sessions.add(next)
+                activeSessionCanGoBack = false
+                activeSessionCanGoForward = false
                 this@MainActivity.session = next
                 geckoView.setSession(next)
                 updateHistoryControls()
@@ -168,19 +174,21 @@ class MainActivity : Activity() {
     }
 
     private fun updateHistoryControls() {
-        canGoBack = session.canGoBack || sessions.size > 1
-        canGoForward = session.canGoForward
+        canGoBack = activeSessionCanGoBack || sessions.size > 1
+        canGoForward = activeSessionCanGoForward
         goBack?.isEnabled = canGoBack
         goForward?.isEnabled = canGoForward
     }
 
     private fun navigateBack() {
         when {
-            session.canGoBack -> session.goBack()
+            activeSessionCanGoBack -> session.goBack()
             sessions.size > 1 -> {
                 val closing = sessions.removeAt(sessions.lastIndex)
                 closing.close()
                 session = sessions.last()
+                activeSessionCanGoBack = false
+                activeSessionCanGoForward = false
                 geckoView.setSession(session)
                 updateHistoryControls()
             }
@@ -226,7 +234,7 @@ class MainActivity : Activity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     override fun onBackPressed() {
-        if (::session.isInitialized && (sessions.size > 1 || session.canGoBack)) {
+        if (::session.isInitialized && canGoBack) {
             navigateBack()
         } else {
             super.onBackPressed()
