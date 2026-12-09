@@ -49,11 +49,11 @@ Root: HKCU; Subkey: "Software\Classes\LindenHTML\DefaultIcon"; ValueType: string
 Root: HKCU; Subkey: "Software\Classes\LindenHTML\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\linden.exe"" ""%1"""
 Root: HKCU; Subkey: "Software\Classes\LindenHTTP"; ValueType: string; ValueName: ""; ValueData: "Linden HTTP URL"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\LindenHTTP"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
-Root: HKCU; Subkey: "Software\Classes\LindenHTTP\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\linden.exe,0"
+Root: HKCU; Subkey: "Software\Classes\LindenHTTP\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\linden.ico,0"
 Root: HKCU; Subkey: "Software\Classes\LindenHTTP\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\linden.exe"" ""%1"""
 Root: HKCU; Subkey: "Software\Classes\LindenHTTPS"; ValueType: string; ValueName: ""; ValueData: "Linden HTTPS URL"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\LindenHTTPS"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
-Root: HKCU; Subkey: "Software\Classes\LindenHTTPS\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\linden.exe,0"
+Root: HKCU; Subkey: "Software\Classes\LindenHTTPS\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\linden.ico,0"
 Root: HKCU; Subkey: "Software\Classes\LindenHTTPS\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\linden.exe"" ""%1"""
 Root: HKCU; Subkey: "Software\Linden\Linden\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "Linden"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Linden\Linden\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Browse the web with Linden."
