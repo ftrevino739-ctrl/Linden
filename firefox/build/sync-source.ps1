@@ -1,11 +1,35 @@
 [CmdletBinding()]
 param(
-  [string]$SourceDirectory = (Join-Path (Join-Path $HOME "mozilla-source") "firefox"),
-  [string]$RepositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+  [string]$SourceDirectory,
+  [string]$RepositoryRoot
 )
 
 $ErrorActionPreference = "Stop"
-$lockPath = Join-Path $PSScriptRoot "source-lock.json"
+$scriptRoot = $PSScriptRoot
+if ([string]::IsNullOrWhiteSpace($scriptRoot)) {
+  $scriptPath = $PSCommandPath
+  if ([string]::IsNullOrWhiteSpace($scriptPath)) {
+    $scriptPath = $MyInvocation.MyCommand.Path
+  }
+  if ([string]::IsNullOrWhiteSpace($scriptPath)) {
+    throw "Could not resolve the current Linden PowerShell script path."
+  }
+  $scriptRoot = Split-Path -Parent $scriptPath
+}
+
+if ([string]::IsNullOrWhiteSpace($RepositoryRoot)) {
+  $RepositoryRoot = (Resolve-Path (Join-Path $scriptRoot "..\..")).Path
+}
+if ([string]::IsNullOrWhiteSpace($SourceDirectory)) {
+  $sourceHome = if (-not [string]::IsNullOrWhiteSpace($env:USERPROFILE)) {
+    $env:USERPROFILE
+  } else {
+    $HOME
+  }
+  $SourceDirectory = Join-Path (Join-Path $sourceHome "mozilla-source") "firefox"
+}
+
+$lockPath = Join-Path $scriptRoot "source-lock.json"
 if (-not (Test-Path -LiteralPath $lockPath)) {
   throw "Firefox source lock not found: $lockPath"
 }

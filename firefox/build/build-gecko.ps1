@@ -1,14 +1,38 @@
 [CmdletBinding()]
 param(
-  [string]$SourceDirectory = (Join-Path (Join-Path $HOME "mozilla-source") "firefox"),
-  [string]$RepositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path,
+  [string]$SourceDirectory,
+  [string]$RepositoryRoot,
   [switch]$PrepareOnly,
   [switch]$Package,
   [string]$SignedXpiPath = $env:LINDEN_SIGNED_XPI
 )
 
 $ErrorActionPreference = "Stop"
-$prepareScript = Join-Path $PSScriptRoot "prepare-source.ps1"
+$scriptRoot = $PSScriptRoot
+if ([string]::IsNullOrWhiteSpace($scriptRoot)) {
+  $scriptPath = $PSCommandPath
+  if ([string]::IsNullOrWhiteSpace($scriptPath)) {
+    $scriptPath = $MyInvocation.MyCommand.Path
+  }
+  if ([string]::IsNullOrWhiteSpace($scriptPath)) {
+    throw "Could not resolve the current Linden PowerShell script path."
+  }
+  $scriptRoot = Split-Path -Parent $scriptPath
+}
+
+if ([string]::IsNullOrWhiteSpace($RepositoryRoot)) {
+  $RepositoryRoot = (Resolve-Path (Join-Path $scriptRoot "..\..")).Path
+}
+if ([string]::IsNullOrWhiteSpace($SourceDirectory)) {
+  $sourceHome = if (-not [string]::IsNullOrWhiteSpace($env:USERPROFILE)) {
+    $env:USERPROFILE
+  } else {
+    $HOME
+  }
+  $SourceDirectory = Join-Path (Join-Path $sourceHome "mozilla-source") "firefox"
+}
+
+$prepareScript = Join-Path $scriptRoot "prepare-source.ps1"
 & $prepareScript -SourceDirectory $SourceDirectory -RepositoryRoot $RepositoryRoot
 if ($LASTEXITCODE -ne 0) {
   throw "Pinned Firefox source preparation failed."
@@ -51,7 +75,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $applicationDirectory "application.i
 
 if ($Package) {
   if (-not [string]::IsNullOrWhiteSpace($SignedXpiPath)) {
-    $stageScript = Join-Path $PSScriptRoot "stage-distribution.ps1"
+    $stageScript = Join-Path $scriptRoot "stage-distribution.ps1"
     & $stageScript -FirefoxInstallPath $applicationDirectory -SignedXpiPath $SignedXpiPath
     if ($LASTEXITCODE -ne 0) {
       throw "Linden Start staging failed."

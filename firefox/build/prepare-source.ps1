@@ -1,10 +1,34 @@
 [CmdletBinding()]
 param(
-  [string]$SourceDirectory = (Join-Path (Join-Path $HOME "mozilla-source") "firefox"),
-  [string]$RepositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+  [string]$SourceDirectory,
+  [string]$RepositoryRoot
 )
 
 $ErrorActionPreference = "Stop"
+$scriptRoot = $PSScriptRoot
+if ([string]::IsNullOrWhiteSpace($scriptRoot)) {
+  $scriptPath = $PSCommandPath
+  if ([string]::IsNullOrWhiteSpace($scriptPath)) {
+    $scriptPath = $MyInvocation.MyCommand.Path
+  }
+  if ([string]::IsNullOrWhiteSpace($scriptPath)) {
+    throw "Could not resolve the current Linden PowerShell script path."
+  }
+  $scriptRoot = Split-Path -Parent $scriptPath
+}
+
+if ([string]::IsNullOrWhiteSpace($RepositoryRoot)) {
+  $RepositoryRoot = (Resolve-Path (Join-Path $scriptRoot "..\..")).Path
+}
+if ([string]::IsNullOrWhiteSpace($SourceDirectory)) {
+  $sourceHome = if (-not [string]::IsNullOrWhiteSpace($env:USERPROFILE)) {
+    $env:USERPROFILE
+  } else {
+    $HOME
+  }
+  $SourceDirectory = Join-Path (Join-Path $sourceHome "mozilla-source") "firefox"
+}
+
 $bootstrapUrl = "https://raw.githubusercontent.com/mozilla-firefox/firefox/refs/heads/main/python/mozboot/bin/bootstrap.py"
 $bootstrapDirectory = Split-Path -Parent $SourceDirectory
 $bootstrapPath = Join-Path $bootstrapDirectory "bootstrap.py"
@@ -46,7 +70,7 @@ if (-not (Test-Path (Join-Path $SourceDirectory "mach"))) {
   throw "The bootstrap finished without a Firefox source checkout at $SourceDirectory. Check the destination selected in the bootstrap prompts."
 }
 
-$syncScript = Join-Path $PSScriptRoot "sync-source.ps1"
+$syncScript = Join-Path $scriptRoot "sync-source.ps1"
 & $syncScript -SourceDirectory $SourceDirectory -RepositoryRoot $RepositoryRoot
 if ($LASTEXITCODE -ne 0) {
   throw "Pinned Mozilla source synchronization failed."
