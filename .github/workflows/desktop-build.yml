@@ -84,8 +84,9 @@ jobs:
           $install = Start-Process -FilePath $installer -ArgumentList '/S' -Wait -PassThru
           if ($install.ExitCode -ne 0) { throw "MozillaBuild installer failed: $($install.ExitCode)" }
           $env:MOZILLABUILD = 'C:\mozilla-build'
-          $source = 'C:\mozilla-source\firefox'
-          $script = (Resolve-Path firefox/build/build-gecko.ps1).Path
+          $source = 'C:/mozilla-source/firefox'
+          # MSYS strips Windows backslashes passed through -c; forward slashes survive.
+          $script = (Resolve-Path firefox/build/build-gecko.ps1).Path.Replace('\','/')
           $command = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + $script + '" -SourceDirectory "' + $source + '" -Package'
           & (Join-Path $env:MOZILLABUILD 'start-shell.bat') -no-start -defterm -c $command
           if ($LASTEXITCODE -ne 0) { throw "Linden Gecko source build failed: $LASTEXITCODE" }
