@@ -15,11 +15,15 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.util.Log
 import org.mozilla.geckoview.GeckoRuntime
+import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoView
 
 class MainActivity : Activity() {
     private lateinit var session: GeckoSession
+    private lateinit var runtime: GeckoRuntime
+    private lateinit var geckoView: GeckoView
+    private val sessions = mutableListOf<GeckoSession>()
     private lateinit var address: EditText
     private var goBack: Button? = null
     private var goForward: Button? = null
@@ -85,7 +89,7 @@ class MainActivity : Activity() {
         header.addView(brand, LinearLayout.LayoutParams(-1, dp(22)))
         header.addView(addressRow)
 
-        val geckoView = GeckoView(this)
+        geckoView = GeckoView(this)
         root.addView(header)
         root.addView(geckoView, LinearLayout.LayoutParams(-1, 0, 1f))
 
@@ -95,7 +99,7 @@ class MainActivity : Activity() {
             setPadding(dp(12), dp(6), dp(12), dp(8))
             setBackgroundColor(Color.rgb(21, 22, 25))
         }
-        goBack = controlButton("‹") { if (canGoBack) session.goBack() }.apply { isEnabled = false }
+        goBack = controlButton("‹") { navigateBack() }.apply { isEnabled = false }
         goForward = controlButton("›") { if (canGoForward) session.goForward() }.apply { isEnabled = false }
         val reload = controlButton("↻") { session.reload() }
         controls.addView(goBack, LinearLayout.LayoutParams(0, dp(42), 1f))
@@ -104,21 +108,35 @@ class MainActivity : Activity() {
         root.addView(controls)
         setContentView(root)
 
-        session = GeckoSession()
-        session.setContentDelegate(object : GeckoSession.ContentDelegate {
+        runtime = runtimeInstance ?: GeckoRuntime.create(this.applicationContext).also {
+            runtimeInstance = it
+        }
+        session = createBrowserSession()
+        sessions.add(session)
+        session.open(runtime)
+        geckoView.setSession(session)
+        val initialInput = intent?.dataString ?: "https://search.brave.com/"
+        loadInput(initialInput)
+    }
+
+    private fun createBrowserSession(): GeckoSession {
+        val created = GeckoSession()
+        created.setContentDelegate(object : GeckoSession.ContentDelegate {
             override fun onTitleChange(session: GeckoSession, title: String?) {
                 Log.i("LindenGecko", "TITLE=$title")
             }
         })
-        session.navigationDelegate = object : GeckoSession.NavigationDelegate {
+        created.navigationDelegate = object : GeckoSession.NavigationDelegate {
             override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) {
-                this@MainActivity.canGoBack = canGoBack
-                runOnUiThread { goBack?.isEnabled = canGoBack }
+                if (this@MainActivity.session === session) {
+                    runOnUiThread { updateHistoryControls() }
+                }
             }
 
             override fun onCanGoForward(session: GeckoSession, canGoForward: Boolean) {
-                this@MainActivity.canGoForward = canGoForward
-                runOnUiThread { goForward?.isEnabled = canGoForward }
+                if (this@MainActivity.session === session) {
+                    runOnUiThread { updateHistoryControls() }
+                }
             }
 
             override fun onLocationChange(
@@ -129,23 +147,44 @@ class MainActivity : Activity() {
             ) {
                 Log.i("LindenGecko", "LOCATION=$url")
                 runOnUiThread {
-                    if (!address.hasFocus()) address.setText(url ?: "")
+                    if (this@MainActivity.session === session && !address.hasFocus()) {
+                        address.setText(url ?: "")
+                    }
                 }
             }
+
+            override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession> {
+                val next = createBrowserSession()
+                next.open(runtime)
+                sessions.add(next)
+                this@MainActivity.session = next
+                geckoView.setSession(next)
+                updateHistoryControls()
+                Log.i("LindenGecko", "NEW_SESSION=$uri")
+                return GeckoResult.fromValue(next)
+            }
         }
-        val runtime = runtimeInstance ?: GeckoRuntime.create(this.applicationContext).also {
-            runtimeInstance = it
-        }
-        session.open(runtime)
-        geckoView.setSession(session)
-        val initialInput = intent?.dataString ?: "https://search.brave.com/"
-        loadInput(initialInput)
+        return created
     }
 
-    override fun onNewIntent(intent: android.content.Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        intent.dataString?.let(::loadInput)
+    private fun updateHistoryControls() {
+        canGoBack = session.canGoBack || sessions.size > 1
+        canGoForward = session.canGoForward
+        goBack?.isEnabled = canGoBack
+        goForward?.isEnabled = canGoForward
+    }
+
+    private fun navigateBack() {
+        when {
+            session.canGoBack -> session.goBack()
+            sessions.size > 1 -> {
+                val closing = sessions.removeAt(sessions.lastIndex)
+                closing.close()
+                session = sessions.last()
+                geckoView.setSession(session)
+                updateHistoryControls()
+            }
+        }
     }
 
     private fun loadInput(input: String) {
@@ -155,9 +194,7 @@ class MainActivity : Activity() {
     }
 
     private fun navigate() {
-        val destination = NativeBridge.resolveInputNative(address.text.toString())
-        address.setText(destination)
-        session.loadUri(destination)
+        loadInput(address.text.toString())
         (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
             .hideSoftInputFromWindow(address.windowToken, 0)
         address.clearFocus()
@@ -183,8 +220,8 @@ class MainActivity : Activity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     override fun onBackPressed() {
-        if (::session.isInitialized && canGoBack) {
-            session.goBack()
+        if (::session.isInitialized && sessions.size > 1 || (::session.isInitialized && session.canGoBack)) {
+            navigateBack()
         } else {
             super.onBackPressed()
         }
