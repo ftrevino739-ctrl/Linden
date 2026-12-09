@@ -18,6 +18,8 @@
   let activeController = null;
   let requestNumber = 0;
   let toastTimer = null;
+  let navigationEntries = [];
+  let navigationIndex = -1;
 
   function getRecent() {
     try {
@@ -95,19 +97,39 @@
     toastTimer = window.setTimeout(() => toast.classList.remove("visible"), 2600);
   }
 
+  function updateNavigationControls() {
+    $("#back-button").disabled = navigationIndex <= 0;
+    $("#forward-button").disabled = navigationIndex < 0 || navigationIndex >= navigationEntries.length - 1;
+  }
+
   function setView(searching) {
     homeView.hidden = searching;
     resultsView.hidden = !searching;
     $("#home-button").setAttribute("aria-current", searching ? "false" : "page");
     document.title = searching ? "QSearch · Linden" : "Linden — QSearch";
+    updateNavigationControls();
   }
 
   function updateUrl(query, replace = false) {
+    const normalized = query || "";
     const url = new URL(window.location.href);
-    if (query) url.searchParams.set("q", query);
+    if (normalized) url.searchParams.set("q", normalized);
     else url.searchParams.delete("q");
-    const method = replace ? "replaceState" : "pushState";
-    history[method]({ q: query || "" }, "", url);
+
+    if (replace && navigationIndex >= 0) {
+      navigationEntries[navigationIndex] = normalized;
+    } else {
+      navigationEntries = navigationEntries.slice(0, navigationIndex + 1);
+      navigationEntries.push(normalized);
+      navigationIndex = navigationEntries.length - 1;
+    }
+
+    history[replace ? "replaceState" : "pushState"](
+      { q: normalized, index: navigationIndex },
+      "",
+      url
+    );
+    updateNavigationControls();
   }
 
   function clearResults() {
@@ -284,8 +306,12 @@
     else window.location.reload();
   });
 
-  window.addEventListener("popstate", () => {
+  window.addEventListener("popstate", (event) => {
     const query = new URL(window.location.href).searchParams.get("q") || "";
+    if (Number.isInteger(event.state?.index)) {
+      navigationIndex = event.state.index;
+    }
+    updateNavigationControls();
     if (query) runSearch(query, false);
     else goHome(false);
   });
@@ -303,7 +329,11 @@
   });
 
   renderRecent();
-  const initialQuery = new URL(window.location.href).searchParams.get("q");
+  const initialQuery = new URL(window.location.href).searchParams.get("q") || "";
+  navigationEntries = [initialQuery];
+  navigationIndex = 0;
+  history.replaceState({ q: initialQuery, index: 0 }, "", window.location.href);
+  updateNavigationControls();
   if (initialQuery) runSearch(initialQuery, false);
   else setView(false);
 })();
