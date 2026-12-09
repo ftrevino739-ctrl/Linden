@@ -159,10 +159,13 @@ class MainActivity : Activity() {
 
             override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession> {
                 val next = createBrowserSession()
-                next.open(runtime)
                 sessions.add(next)
                 activeSessionCanGoBack = false
                 activeSessionCanGoForward = false
+
+                // GeckoView opens the returned new session itself. Detach the
+                // current session first so it remains open in our session stack.
+                geckoView.releaseSession()
                 this@MainActivity.session = next
                 geckoView.setSession(next)
                 updateHistoryControls()
@@ -185,6 +188,7 @@ class MainActivity : Activity() {
             activeSessionCanGoBack -> session.goBack()
             sessions.size > 1 -> {
                 val closing = sessions.removeAt(sessions.lastIndex)
+                geckoView.releaseSession()
                 closing.close()
                 session = sessions.last()
                 activeSessionCanGoBack = false
