@@ -63,7 +63,10 @@ mod tests {
         let settings = BrowserSettings::default();
 
         assert_eq!(settings.theme, "dark-glass");
-        assert_eq!(settings.search_template, "http://127.0.0.1:8787/search?q={query}");
+        assert_eq!(
+            settings.search_template,
+            "http://127.0.0.1:8787/search?q={query}"
+        );
         assert_eq!(settings.homepage, "http://127.0.0.1:8787/search");
         assert!(settings.restore_session);
         assert!(settings.show_sidebar);

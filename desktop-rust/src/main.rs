@@ -1,13 +1,13 @@
 pub mod address;
 pub mod gecko;
 pub mod search;
+pub mod service;
 pub mod settings;
 pub mod storage;
-pub mod service;
 
 use std::{env, process::ExitCode};
 
-use address::{resolve_input, search_url, AddressAction};
+use address::{AddressAction, resolve_input, search_url};
 use gecko::{GeckoRuntime, profile_dir, write_profile};
 use settings::BrowserSettings;
 
@@ -32,10 +32,7 @@ enum CliAction {
     Open(String),
 }
 
-fn parse_arguments(
-    arguments: &[String],
-    settings: &BrowserSettings,
-) -> Result<CliAction, String> {
+fn parse_arguments(arguments: &[String], settings: &BrowserSettings) -> Result<CliAction, String> {
     let Some(first_argument) = arguments.first().map(String::as_str) else {
         return Ok(CliAction::Open(settings.homepage.clone()));
     };
@@ -70,9 +67,9 @@ fn parse_arguments(
             };
             Ok(CliAction::Open(target))
         }
-        argument if argument.starts_with('-') => {
-            Err(format!("Opción no reconocida: {argument}. Ejecuta linden --help."))
-        }
+        argument if argument.starts_with('-') => Err(format!(
+            "Opción no reconocida: {argument}. Ejecuta linden --help."
+        )),
         _ => {
             let input = arguments
                 .iter()
@@ -254,23 +251,20 @@ mod tests {
     fn explicit_search_treats_domain_like_text_as_a_query() {
         assert_eq!(
             parse_arguments(&["--search".into(), "example.com".into()], &test_settings()),
-            Ok(CliAction::Open("https://search.example/?q=example.com".into()))
+            Ok(CliAction::Open(
+                "https://search.example/?q=example.com".into()
+            ))
         );
     }
 
     #[test]
     fn open_requires_one_nonempty_target() {
         assert!(parse_arguments(&["--open".into()], &test_settings()).is_err());
-        assert!(parse_arguments(
-            &["--open".into(), " ".into()],
-            &test_settings()
-        )
-        .is_err());
+        assert!(parse_arguments(&["--open".into(), " ".into()], &test_settings()).is_err());
     }
 
     #[test]
     fn unknown_options_are_rejected() {
         assert!(parse_arguments(&["--unknown".into()], &test_settings()).is_err());
     }
-
 }

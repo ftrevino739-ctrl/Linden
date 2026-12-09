@@ -13,6 +13,7 @@ targets:
       - path: Linden
       - path: Frameworks/linden_mobile_core.h
     info:
+      path: Linden/Info.plist
       properties:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
