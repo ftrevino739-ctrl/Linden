@@ -305,10 +305,10 @@ impl Gateway {
     async fn search_maps(&self, query: &str) -> Result<Value, String> {
         {
             let cache = self.map_cache.lock().await;
-            if let Some((expires, value)) = cache.get(&query.to_lowercase()) {
-                if *expires > Instant::now() {
-                    return Ok(value.clone());
-                }
+            if let Some((expires, value)) = cache.get(&query.to_lowercase())
+                && *expires > Instant::now()
+            {
+                return Ok(value.clone());
             }
         }
 
@@ -372,10 +372,10 @@ impl Gateway {
             "results": results
         });
         let mut cache = self.map_cache.lock().await;
-        if cache.len() > 100 {
-            if let Some(oldest) = cache.keys().next().cloned() {
-                cache.remove(&oldest);
-            }
+        if cache.len() > 100
+            && let Some(oldest) = cache.keys().next().cloned()
+        {
+            cache.remove(&oldest);
         }
         cache.insert(
             query.to_lowercase(),
