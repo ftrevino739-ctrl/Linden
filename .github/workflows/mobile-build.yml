@@ -143,7 +143,7 @@ jobs:
           cargo build --manifest-path mobile/rust/Cargo.toml --release --target aarch64-apple-ios
           library="mobile/rust/target/aarch64-apple-ios/release/liblinden_mobile_core.a"
           test -s "$library"
-          lipo -verify_arch arm64 "$library"
+          lipo "$library" -verify_arch arm64
           nm -gU "$library" | grep -q ' _linden_resolve_input$'
           nm -gU "$library" | grep -q ' _linden_string_free$'
           mkdir -p mobile/ios/Frameworks
@@ -168,7 +168,7 @@ jobs:
           app="$RUNNER_TEMP/LindenDerivedData/Build/Products/Release-iphoneos/Linden.app"
           test -d "$app"
           test -s "$app/Linden"
-          lipo -verify_arch arm64 "$app/Linden"
+          lipo "$app/Linden" -verify_arch arm64
           bundle_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
           [[ "$bundle_id" == "io.linden.browser.mobile" ]]
           mkdir -p "$RUNNER_TEMP/LindenPackage/Payload"
