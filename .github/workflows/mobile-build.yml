@@ -116,13 +116,16 @@ jobs:
           path: app
       - name: Boot emulator, install and verify Gecko navigation
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -memory 2048
           disable-animations: true
+          emulator-boot-timeout: 900
           script: |
             set -euo pipefail
             adb install app/Linden-Android-debug.apk
