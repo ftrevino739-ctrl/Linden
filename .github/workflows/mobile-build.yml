@@ -236,6 +236,18 @@ jobs:
           lipo "$app/Linden" -verify_arch arm64
           bundle_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
           [[ "$bundle_id" == "io.linden.browser.mobile" ]]
+          set_plist_value() {
+            local key="$1" value="$2" plist="$3"
+            if /usr/libexec/PlistBuddy -c "Print :$key" "$plist" >/dev/null 2>&1; then
+              /usr/libexec/PlistBuddy -c "Set :$key $value" "$plist"
+            else
+              /usr/libexec/PlistBuddy -c "Add :$key string $value" "$plist"
+            fi
+          }
+          set_plist_value CFBundleShortVersionString 0.1.0 "$app/Info.plist"
+          set_plist_value CFBundleVersion 1 "$app/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist" | grep -Fxq '0.1.0'
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Info.plist" | grep -Fxq '1'
           mkdir -p "$RUNNER_TEMP/LindenPackage/Payload"
           ditto "$app" "$RUNNER_TEMP/LindenPackage/Payload/Linden.app"
           (cd "$RUNNER_TEMP/LindenPackage" && /usr/bin/zip -qry "$GITHUB_WORKSPACE/Linden-iOS-Sideloadly.ipa" Payload)
@@ -244,6 +256,8 @@ jobs:
           unzip -p Linden-iOS-Sideloadly.ipa Payload/Linden.app/Info.plist > "$RUNNER_TEMP/Linden-Info.plist"
           packaged_bundle_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$RUNNER_TEMP/Linden-Info.plist")
           [[ "$packaged_bundle_id" == "io.linden.browser.mobile" ]]
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$RUNNER_TEMP/Linden-Info.plist" | grep -Fxq '0.1.0'
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$RUNNER_TEMP/Linden-Info.plist" | grep -Fxq '1'
       - uses: actions/upload-artifact@v4
         with:
           name: linden-ios-sideloadly-ipa
