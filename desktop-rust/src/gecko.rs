@@ -286,10 +286,11 @@ mod tests {
     #[test]
     fn profile_preferences_escape_user_supplied_strings() {
         let directory = tempdir().unwrap();
-        let mut settings = BrowserSettings::default();
-        settings.homepage =
-            r#"https://example.test/"); user_pref("browser.startup.homepage", "about:config");//"#
-                .into();
+        let settings = BrowserSettings {
+            homepage: r#"https://example.test/"); user_pref("browser.startup.homepage", "about:config");//"#
+                .into(),
+            ..BrowserSettings::default()
+        };
 
         write_profile(directory.path(), &settings).unwrap();
 
