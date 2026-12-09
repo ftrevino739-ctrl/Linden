@@ -79,10 +79,10 @@ final class LindenAppDelegate: NSObject, NSApplicationDelegate {
             allRequestsStarted = false
         }
 
-        // Keep this lightweight bridge alive briefly so Launch Services can send
-        // consecutive URL/file opens to the same application instance.
+        // Keep the bridge alive long enough for Launch Services to deliver a
+        // burst of URL and file-open events to the same application instance.
         terminationTimer = Timer.scheduledTimer(
-            timeInterval: 0.75,
+            timeInterval: 5.0,
             target: self,
             selector: #selector(terminateAfterIdle),
             userInfo: nil,
