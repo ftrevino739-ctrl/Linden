@@ -85,13 +85,13 @@ test("Firefox layer does not bundle a Chromium or Electron runtime", () => {
 });
 
 
-test("Linden Search keeps Google and Bing out of its upstream engine allow-list", () => {
+test("Linden Search uses Qwant and Wikimedia while excluding Brave, DuckDuckGo, Google and Bing", () => {
   const config = fs.readFileSync(path.join(root, "firefox", "search-engine", "searxng", "settings.yml"), "utf8");
   assert.match(config, /keep_only:/);
-  for (const engine of ["brave", "brave.images", "brave.news", "brave.videos", "wikipedia", "wikinews"]) {
-    assert.match(config, new RegExp("- " + engine.replace(".", "\\.")));
+  for (const engine of ["qwant", "qwant news", "qwant images", "qwant videos", "wikipedia", "wikinews"]) {
+    assert.ok(config.includes("- " + engine), "Missing configured engine: " + engine);
   }
-  assert.doesNotMatch(config, /^\s*- (?:google|bing)(?:\s|$)/m);
+  assert.doesNotMatch(config, /brave|duckduckgo|google|bing/i);
   assert.match(config, /formats:\s*\n\s*- html\s*\n\s*- json/);
 });
 
