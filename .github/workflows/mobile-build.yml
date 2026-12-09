@@ -108,7 +108,7 @@ jobs:
   android-emulator-smoke:
     name: Android Gecko navigation and search smoke test
     needs: [android]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -121,7 +121,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          emulator-options: -no-window -no-audio -no-boot-anim
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048
           disable-animations: true
           script: |
             set -euo pipefail
