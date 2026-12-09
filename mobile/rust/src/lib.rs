@@ -423,7 +423,7 @@ mod tests {
     fn ordinary_text_uses_lindens_qsearch_route() {
         assert_eq!(
             resolve_input("linden browser"),
-            "https://qsearch.linden.invalid/search?q=linden%20browser"
+            "https://qsearch.linden.invalid/search?q=linden+browser"
         );
     }
 
@@ -444,7 +444,7 @@ mod tests {
     fn unicode_and_reserved_characters_are_encoded() {
         assert_eq!(
             resolve_input("navegación & privacidad"),
-            "https://qsearch.linden.invalid/search?q=navegaci%C3%B3n%20%26%20privacidad"
+            "https://qsearch.linden.invalid/search?q=navegaci%C3%B3n+%26+privacidad"
         );
     }
 
