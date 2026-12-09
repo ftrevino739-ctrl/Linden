@@ -217,7 +217,7 @@ fn escape_html(value: &str) -> String {
 }
 
 pub fn render_search_html(query: &str, provider_html: &str) -> String {
-    const LOGO: &str = r#"<svg viewBox="0 0 96 112" role="img" aria-label="Linden" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="gold" x1="18" y1="8" x2="78" y2="104" gradientUnits="userSpaceOnUse"><stop stop-color="#E7D2A0"/><stop offset=".48" stop-color="#B88D48"/><stop offset="1" stop-color="#80602F"/></linearGradient></defs><path d="M48 5C39 21 13 49 13 73a35 35 0 0 0 70 0C83 49 57 21 48 5Z" fill="url(#gold)"/><path d="M46 20C37 36 25 51 25 69c0 11 5 20 13 25-12-3-20-14-20-27 0-18 17-39 28-47Z" fill="#FFF8E8" fill-opacity=".45"/></svg>"#;
+    const LOGO: &str = r##"<svg viewBox="0 0 96 112" role="img" aria-label="Linden" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="gold" x1="18" y1="8" x2="78" y2="104" gradientUnits="userSpaceOnUse"><stop stop-color="#E7D2A0"/><stop offset=".48" stop-color="#B88D48"/><stop offset="1" stop-color="#80602F"/></linearGradient></defs><path d="M48 5C39 21 13 49 13 73a35 35 0 0 0 70 0C83 49 57 21 48 5Z" fill="url(#gold)"/><path d="M46 20C37 36 25 51 25 69c0 11 5 20 13 25-12-3-20-14-20-27 0-18 17-39 28-47Z" fill="#FFF8E8" fill-opacity=".45"/></svg>"##;
 
     let query = query.trim();
     let escaped_query = escape_html(query);
@@ -264,7 +264,7 @@ pub fn render_search_html(query: &str, provider_html: &str) -> String {
     };
 
     format!(
-        r#"<!doctype html>
+        r##"<!doctype html>
 <html lang="es-MX">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -281,7 +281,7 @@ main{{width:min(850px,calc(100% - 36px));margin:0 auto;padding:42px 0 70px}}
 .tagline{{color:#aaa7a0;margin:18px 0 26px;font-size:14px}}
 form{{display:flex;gap:9px;width:100%;padding:7px;border:1px solid #45403a;border-radius:16px;background:#1a1a1b;box-shadow:0 16px 48px #0008}}
 input{{flex:1;min-width:0;padding:12px 14px;border:0;outline:0;background:transparent;color:#f5f1e8;font:inherit}}
-button{{border:1px solid #8a7044;border-radius:10px;padding:9px 18px;background:linear-gradient(135deg,#c7a76b,#8a6938);color:#17130d;font:600 14px inherit;cursor:pointer}}
+button{{border:1px solid #8a7044;border-radius:10px;padding:9px 18px;background:linear-gradient(135deg,#c7a76b,#8a6938);color:#17130d;font:600 14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer}}
 button:focus-visible,input:focus-visible,a:focus-visible{{outline:2px solid #dfc58e;outline-offset:3px}}
 .results{{margin-top:30px}}.status{{margin:17px 0 10px;color:#aaa8a2;font-size:13px}}
 .search-result{{padding:17px 0;border-bottom:1px solid #2b2a28}}
@@ -309,7 +309,7 @@ document.getElementById('search-form').addEventListener('submit',event=>{{
  if(!query)return;
  location.href='https://qsearch.linden.invalid/search?q='+encodeURIComponent(query);
 }});
-</script></body></html>"#,
+</script></body></html>"##,
         LOGO = LOGO,
         hero_class = hero_class,
         hero_brand = if query.is_empty() {
