@@ -105,7 +105,11 @@ class MainActivity : Activity() {
         setContentView(root)
 
         session = GeckoSession()
-        session.setContentDelegate(object : GeckoSession.ContentDelegate {})
+        session.setContentDelegate(object : GeckoSession.ContentDelegate {
+            override fun onTitleChange(session: GeckoSession, title: String?) {
+                Log.i("LindenGecko", "TITLE=$title")
+            }
+        })
         session.navigationDelegate = object : GeckoSession.NavigationDelegate {
             override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) {
                 this@MainActivity.canGoBack = canGoBack
@@ -135,9 +139,19 @@ class MainActivity : Activity() {
         session.open(runtime)
         geckoView.setSession(session)
         val initialInput = intent?.dataString ?: "https://search.brave.com/"
-        val initialUrl = NativeBridge.resolveInputNative(initialInput)
-        address.setText(initialUrl)
-        session.loadUri(initialUrl)
+        loadInput(initialInput)
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.dataString?.let(::loadInput)
+    }
+
+    private fun loadInput(input: String) {
+        val destination = NativeBridge.resolveInputNative(input)
+        address.setText(destination)
+        session.loadUri(destination)
     }
 
     private fun navigate() {
