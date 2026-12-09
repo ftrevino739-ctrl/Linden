@@ -157,16 +157,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-apple-ios-sim,x86_64-apple-ios-sim
-      - name: Build Rust core for iOS simulators
+          targets: aarch64-apple-ios-sim
+      - name: Build Rust core for Apple Silicon iOS simulators
         run: |
           cargo build --manifest-path mobile/rust/Cargo.toml --release --target aarch64-apple-ios-sim
-          cargo build --manifest-path mobile/rust/Cargo.toml --release --target x86_64-apple-ios-sim
           mkdir -p mobile/ios/Frameworks
-          lipo -create \
-            mobile/rust/target/aarch64-apple-ios-sim/release/liblinden_mobile_core.a \
-            mobile/rust/target/x86_64-apple-ios-sim/release/liblinden_mobile_core.a \
-            -output mobile/ios/Frameworks/liblinden_mobile_core.a
+          cp mobile/rust/target/aarch64-apple-ios-sim/release/liblinden_mobile_core.a mobile/ios/Frameworks/liblinden_mobile_core.a
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate Xcode project
