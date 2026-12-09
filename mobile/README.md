@@ -1,22 +1,22 @@
 # Linden Mobile
 
-Android and iOS use one shared Rust core for address resolution and rendering Linden's branded QSearch results page. Searches are intercepted by the browser app and rendered inside the current browser surface. Linden does not open a Brave, DuckDuckGo or other provider results website.
+Android and iOS share a Rust core for address resolution, safe result parsing and Linden's native **Search** page. Search submissions use the virtual route `https://example.org/search?q=...`, intercepted by the application; it is not a request to the example.org website.
 
-## QSearch
+## Search
 
-- Typing ordinary text in Linden's address bar resolves in Rust to the QSearch route `https://example.org/search?q=...`. The host and `/search` path are a virtual route intercepted by the mobile browser, not an external navigation to the reserved example.org website.
-- The mobile browser fetches upstream search data as HTML in a background network task.
-- Rust parses the result links and snippets, removes provider redirect wrappers, escapes page content and renders the QSearch HTML with Linden's gold drop logo and visual identity.
-- Result links navigate in the current browser session. QSearch form submissions are intercepted and rendered again inside Linden.
-- This is a Linden-owned search interface and result renderer, not yet a fully independent full-web index. The current mobile prototype uses DuckDuckGo's HTML search response as an upstream data source. The first-party Linden crawler/index remains small and is not yet a complete substitute for a global web index. Do not describe it as independent web-wide search until that index has meaningful coverage.
+- Typing ordinary text resolves in Rust to `/search?q=...`.
+- Android and iOS currently query the public Wikimedia Search API over HTTPS and pass its JSON response to the shared Rust renderer.
+- Rust parses result titles and snippets, constructs safe Wikipedia article URLs, escapes content and renders the Linden Search page.
+- Mobile clients no longer use DuckDuckGo or Brave as search-data sources.
+- This is a working encyclopedia-search integration, not a full-web search engine. The first-party Linden crawler/index remains small and paused pending safe live-crawl validation.
 
-Android uses Mozilla GeckoView 159 with Kotlin browser UI and the Rust core through JNI. QSearch is loaded as generated HTML in the same GeckoSession. The Android layout centers its browser surface on wide screens and includes the Linden gold-drop launcher icon.
+Android embeds Mozilla GeckoView 159 and uses a native Kotlin UI plus the shared Rust core through JNI. GeckoView renders actual pages and Linden Search results.
+
+iOS uses Apple's WKWebView with the same Rust core through a C interface. This iOS target is not Gecko; GeckoView is the Android embedding component, while iOS uses the platform WebKit engine.
 
 ## Android
 
-The Android app has a native address bar and navigation controls. URL parsing and QSearch rendering happen in Rust; Kotlin handles GeckoView, network fetching and the JNI bridge.
-
-To build the debug APK locally, use JDK 17, Android SDK/NDK and Gradle 9.8.2. The same Rust core should be built before Gradle:
+To build the debug APK locally, use JDK 17, Android SDK/NDK and Gradle 9.8.2:
 
     cd mobile/rust
     cargo install cargo-ndk --locked
@@ -24,14 +24,15 @@ To build the debug APK locally, use JDK 17, Android SDK/NDK and Gradle 9.8.2. Th
     cd ../android
     gradle --no-daemon :app:assembleDebug
 
-The app pins Mozilla's stable `org.mozilla.geckoview:geckoview` artifact at `159.0.20261102144711`. The output is `mobile/android/app/build/outputs/apk/debug/app-debug.apk`. The CI APK is signed with the Android debug key for testing; it is not a Play Store release.
+The app pins Mozilla's stable GeckoView artifact at `159.0.20261102144711`. The debug APK is for testing, not a Play Store release.
 
 ## iOS
 
-The app uses Apple's WKWebView and calls the same Rust address resolver and QSearch HTML renderer through a C interface. iOS browser-engine availability is subject to Apple's regional entitlement rules; this target uses WKWebView. QSearch results are rendered in the existing WKWebView and links remain inside Linden.
+The iOS target uses WKWebView and the shared Rust resolver/renderer. CI generates the Linden gold-drop app icon and image asset from the source SVG, includes the AppIcon asset catalog in the Xcode build and produces an unsigned arm64 iPhone/iPad build. Physical device installation still requires signing/provisioning. For a local build on macOS, install XcodeGen and ImageMagick 7, then run:
 
-CI builds an unsigned arm64 iPhone/iPad IPA for Sideloadly, includes a generated Linden AppIcon and the gold-drop brand asset, supports portrait and landscape orientations, and uses a centered maximum-width browser surface on iPad. For a local iOS build on macOS, install XcodeGen and ImageMagick 7, then run `bash mobile/ios/generate-brand-assets.sh` before `xcodegen generate --spec mobile/ios/project.yml`. An Apple signing identity and provisioning profile are needed to install it on a physical iPhone or iPad.
+    bash mobile/ios/generate-brand-assets.sh
+    xcodegen generate --spec mobile/ios/project.yml
 
 ## Rust core
 
-The C/JNI bridge in `mobile/rust` owns shared URL resolution, safe result-link extraction and QSearch page rendering. Platform code performs the HTTPS request for upstream search data and passes the returned HTML to Rust. Keep page rendering and query handling shared; keep the platform network and browser surfaces native.
+The shared Rust library owns address resolution, JSON result parsing, safe link construction and HTML rendering. Platform code retrieves the JSON payload and passes it to Rust. Gecko rendering itself is provided by GeckoView on Android; iOS uses WKWebView.

@@ -106,7 +106,7 @@
     homeView.hidden = searching;
     resultsView.hidden = !searching;
     $("#home-button").setAttribute("aria-current", searching ? "false" : "page");
-    document.title = searching ? "QSearch · Linden" : "Linden — QSearch";
+    document.title = searching ? "Search · Linden" : "Linden — Search";
     updateNavigationControls();
   }
 

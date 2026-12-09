@@ -173,15 +173,15 @@ impl Gateway {
             "category": category,
             "total": remote_total + local.len(),
             "source": if local.is_empty() {
-                "Brave Search independiente vía SearXNG"
+                "Qwant vía SearXNG"
             } else {
-                "Linden Index + Brave Search independiente vía SearXNG"
+                "Linden Index + Qwant vía SearXNG"
             },
             "results": results
         });
         if let Some(error) = remote_error {
             response["notice"] = json!(format!(
-                "Brave no respondió; se muestran coincidencias del índice local de Linden. ({error})"
+                "Los proveedores configurados no respondieron; se muestran coincidencias del índice local de Linden. ({error})"
             ));
         }
         Ok(response)

@@ -20,7 +20,7 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
     private let surface = UIColor(red: 28.0 / 255.0, green: 30.0 / 255.0, blue: 33.0 / 255.0, alpha: 1)
     private let brass = UIColor(red: 214.0 / 255.0, green: 196.0 / 255.0, blue: 155.0 / 255.0, alpha: 1)
     private var currentQuery = ""
-    private var isShowingQSearch = true
+    private var isShowingSearch = true
     private var searchTask: URLSessionDataTask?
     private var searchRequestID = 0
 
@@ -29,7 +29,7 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
         view.backgroundColor = background
         configureWebView()
         buildBrowserChrome()
-        performQSearch(query: "")
+        performSearch(query: "")
     }
 
     private func configureWebView() {
@@ -76,7 +76,7 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
         name.textAlignment = .left
 
         let subtitle = UILabel()
-        subtitle.text = "QSEARCH  ·  BROWSER"
+        subtitle.text = "SEARCH  ·  BROWSER"
         subtitle.textColor = UIColor(red: 151.0 / 255.0, green: 139.0 / 255.0, blue: 115.0 / 255.0, alpha: 1)
         subtitle.font = .systemFont(ofSize: 9, weight: .medium)
         subtitle.textAlignment = .left
@@ -193,80 +193,89 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
 
         let resolved = text.withCString { input -> String in
             guard let value = linden_resolve_input(input) else {
-                return Self.qsearchBaseURL.absoluteString
+                return Self.searchBaseURL.absoluteString
             }
             defer { linden_string_free(value) }
             return String(cString: value)
         }
 
         guard let url = URL(string: resolved) else { return }
-        if Self.isQSearchURL(url) {
+        if Self.isSearchURL(url) {
             let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?
                 .queryItems?.first(where: { $0.name == "q" })?.value ?? ""
-            performQSearch(query: query)
+            performSearch(query: query)
         } else {
-            isShowingQSearch = false
+            isShowingSearch = false
             addressField.text = resolved
             webView.load(URLRequest(url: url))
         }
         addressField.resignFirstResponder()
     }
 
-    private func performQSearch(query rawQuery: String) {
+    private func performSearch(query rawQuery: String) {
         let query = String(rawQuery.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
         currentQuery = query
-        isShowingQSearch = true
+        isShowingSearch = true
         searchRequestID += 1
         let requestID = searchRequestID
         searchTask?.cancel()
         addressField.text = query
 
         guard !query.isEmpty else {
-            let html = renderQSearchHTML(query: "", providerHTML: "")
-            webView.loadHTMLString(html, baseURL: Self.qsearchBaseURL)
+            let html = renderSearchHTML(query: "", providerJSON: "")
+            webView.loadHTMLString(html, baseURL: Self.searchBaseURL)
             return
         }
 
-        var components = URLComponents(string: Self.searchProviderURL)!
-        components.queryItems = [URLQueryItem(name: "q", value: query)]
+        var components = URLComponents(string: Self.searchAPIURL)!
+        components.queryItems = [
+            URLQueryItem(name: "action", value: "query"),
+            URLQueryItem(name: "list", value: "search"),
+            URLQueryItem(name: "srsearch", value: query),
+            URLQueryItem(name: "srlimit", value: "16"),
+            URLQueryItem(name: "format", value: "json"),
+            URLQueryItem(name: "formatversion", value: "2"),
+            URLQueryItem(name: "utf8", value: "1"),
+            URLQueryItem(name: "origin", value: "*")
+        ]
         guard let url = components.url else {
-            let html = renderQSearchHTML(query: query, providerHTML: "")
-            webView.loadHTMLString(html, baseURL: Self.qsearchBaseURL)
+            let html = renderSearchHTML(query: query, providerJSON: "")
+            webView.loadHTMLString(html, baseURL: Self.searchBaseURL)
             return
         }
 
         var request = URLRequest(url: url, timeoutInterval: 15)
         request.setValue(
-            "Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1",
+            "LindenBrowser/0.3 (iOS; WebKit)",
             forHTTPHeaderField: "User-Agent"
         )
-        request.setValue("text/html,application/xhtml+xml", forHTTPHeaderField: "Accept")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
 
         searchTask = URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-            let providerHTML: String
+            let providerJSON: String
             if error == nil, (200..<300).contains(status), let data, data.count <= Self.maxProviderBytes {
-                providerHTML = String(data: data, encoding: .utf8) ?? ""
+                providerJSON = String(data: data, encoding: .utf8) ?? ""
             } else {
-                NSLog("Linden QSearch request failed: %@ (HTTP %ld)", error?.localizedDescription ?? "invalid response", status)
-                providerHTML = ""
+                NSLog("Linden Search request failed: %@ (HTTP %ld)", error?.localizedDescription ?? "invalid response", status)
+                providerJSON = ""
             }
 
-            let html = self?.renderQSearchHTML(query: query, providerHTML: providerHTML) ?? ""
+            let html = self?.renderSearchHTML(query: query, providerJSON: providerJSON) ?? ""
             DispatchQueue.main.async {
                 guard let self, self.searchRequestID == requestID,
                       !self.isBeingDismissed, self.viewIfLoaded?.window != nil else { return }
-                self.webView.loadHTMLString(html, baseURL: Self.qsearchBaseURL)
+                self.webView.loadHTMLString(html, baseURL: Self.searchBaseURL)
             }
         }
         searchTask?.resume()
     }
 
-    private func renderQSearchHTML(query: String, providerHTML: String) -> String {
+    private func renderSearchHTML(query: String, providerJSON: String) -> String {
         query.withCString { queryPointer in
-            providerHTML.withCString { htmlPointer in
+            providerJSON.withCString { htmlPointer in
                 guard let value = linden_render_search_html(queryPointer, htmlPointer) else {
-                    return "<html><body style='background:#101113;color:white'>QSearch de Linden no pudo renderizarse.</body></html>"
+                    return "<html><body style='background:#101113;color:white'>Search de Linden no pudo renderizarse.</body></html>"
                 }
                 defer { linden_string_free(value) }
                 return String(cString: value)
@@ -275,7 +284,7 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
     }
 
     @objc private func goHome() {
-        performQSearch(query: "")
+        performSearch(query: "")
     }
 
     @objc private func goBack() {
@@ -287,8 +296,8 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
     }
 
     @objc private func reloadPage() {
-        if isShowingQSearch {
-            performQSearch(query: currentQuery)
+        if isShowingSearch {
+            performSearch(query: currentQuery)
         } else {
             webView.reload()
         }
@@ -299,16 +308,16 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
         return true
     }
 
-    private static func isQSearchURL(_ url: URL) -> Bool {
+    private static func isSearchURL(_ url: URL) -> Bool {
         url.scheme?.lowercased() == "https" &&
-            url.host?.lowercased() == qsearchHost &&
-            url.path == qsearchPath
+            url.host?.lowercased() == searchHost &&
+            url.path == searchPath
     }
 
-    private static let qsearchHost = "example.org"
-    private static let qsearchPath = "/search"
-    private static let qsearchBaseURL = URL(string: "https://example.org/search?q=")!
-    private static let searchProviderURL = "https://html.duckduckgo.com/html/"
+    private static let searchHost = "example.org"
+    private static let searchPath = "/search"
+    private static let searchBaseURL = URL(string: "https://example.org/search?q=")!
+    private static let searchAPIURL = "https://es.wikipedia.org/w/api.php"
     private static let maxProviderBytes = 1_500_000
 }
 
@@ -346,25 +355,25 @@ extension LindenBrowserController: WKNavigationDelegate {
         decidePolicyFor navigationAction: WKNavigationAction,
         decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
     ) {
-        if let url = navigationAction.request.url, Self.isQSearchURL(url) {
+        if let url = navigationAction.request.url, Self.isSearchURL(url) {
             let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?
                 .queryItems?.first(where: { $0.name == "q" })?.value ?? ""
             decisionHandler(.cancel)
-            performQSearch(query: query)
+            performSearch(query: query)
             return
         }
         decisionHandler(.allow)
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-        guard let url = webView.url, !Self.isQSearchURL(url) else { return }
-        isShowingQSearch = false
+        guard let url = webView.url, !Self.isSearchURL(url) else { return }
+        isShowingSearch = false
         addressField.text = url.absoluteString
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        guard let url = webView.url, !Self.isQSearchURL(url) else { return }
-        isShowingQSearch = false
+        guard let url = webView.url, !Self.isSearchURL(url) else { return }
+        isShowingSearch = false
         addressField.text = url.absoluteString
     }
 }

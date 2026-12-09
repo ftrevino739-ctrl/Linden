@@ -94,7 +94,7 @@ class MainActivity : Activity() {
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }
         val brandSubtitle = TextView(this).apply {
-            text = "QSEARCH  ·  BROWSER"
+            text = "SEARCH  ·  BROWSER"
             textSize = 9f
             letterSpacing = 0.14f
             setTextColor(Color.rgb(151, 139, 115))
@@ -196,7 +196,7 @@ class MainActivity : Activity() {
             ) {
                 Log.i("LindenGecko", "LOCATION=$url")
                 val currentUri = url?.let(Uri::parse)
-                if (url.isNullOrEmpty() || url.startsWith("data:") || currentUri?.let(::isQSearchUri) == true) return
+                if (url.isNullOrEmpty() || url.startsWith("data:") || currentUri?.let(::isSearchUri) == true) return
                 runOnUiThread {
                     if (this@MainActivity.session === session && !address.hasFocus()) {
                         address.setText(url)
@@ -209,9 +209,9 @@ class MainActivity : Activity() {
                 request: GeckoSession.NavigationDelegate.LoadRequest
             ): GeckoResult<AllowOrDeny> {
                 val uri = Uri.parse(request.uri)
-                if (isQSearchUri(uri)) {
+                if (isSearchUri(uri)) {
                     if (this@MainActivity.session === session) {
-                        startQSearch(uri.getQueryParameter("q").orEmpty())
+                        startSearch(uri.getQueryParameter("q").orEmpty())
                     }
                     return GeckoResult.fromValue(AllowOrDeny.DENY)
                 }
@@ -266,58 +266,53 @@ class MainActivity : Activity() {
     private fun loadInput(input: String) {
         val destination = NativeBridge.resolveInputNative(input)
         val uri = Uri.parse(destination)
-        if (isQSearchUri(uri)) {
-            startQSearch(uri.getQueryParameter("q").orEmpty())
+        if (isSearchUri(uri)) {
+            startSearch(uri.getQueryParameter("q").orEmpty())
             return
         }
         address.setText(destination)
         session.loadUri(destination)
     }
 
-    private fun startQSearch(input: String) {
+    private fun startSearch(input: String) {
         val query = input.trim().take(MAX_QUERY_LENGTH)
         val requestId = searchRequestId.incrementAndGet()
-        runOnUiThread {
-            address.setText(query)
-        }
-        Log.i("LindenGecko", "QSEARCH_QUERY=$query")
+        runOnUiThread { address.setText(query) }
+        Log.i("LindenGecko", "SEARCH_QUERY=$query")
 
         searchExecutor.execute {
-            val providerHtml = try {
-                if (query.isEmpty()) "" else fetchProviderResults(query)
+            val providerJson = try {
+                if (query.isEmpty()) "" else fetchSearchResults(query)
             } catch (error: Exception) {
-                Log.e("LindenGecko", "QSEARCH_NETWORK_ERROR=" + (error.message ?: "unknown"))
+                Log.e("LindenGecko", "SEARCH_NETWORK_ERROR=" + (error.message ?: "unknown"))
                 ""
             }
             if (requestId != searchRequestId.get()) return@execute
-            val html = NativeBridge.renderSearchResultsNative(query, providerHtml)
+            val html = NativeBridge.renderSearchResultsNative(query, providerJson)
             val resultCount = Regex("class=\"search-result\"").findAll(html).count()
             runOnUiThread {
                 if (isFinishing || isDestroyed || requestId != searchRequestId.get()) return@runOnUiThread
-                Log.i("LindenGecko", "QSEARCH_RESULTS=$resultCount")
-                Log.i("LindenGecko", "QSEARCH_RENDERED=$query")
+                Log.i("LindenGecko", "SEARCH_RESULTS=$resultCount")
+                Log.i("LindenGecko", "SEARCH_RENDERED=$query")
                 session.load(GeckoSession.Loader().data(html, "text/html"))
             }
         }
     }
 
     @Throws(IOException::class)
-    private fun fetchProviderResults(query: String): String {
+    private fun fetchSearchResults(query: String): String {
         val encoded = URLEncoder.encode(query, "UTF-8")
-        val connection = (URL("$SEARCH_PROVIDER_URL?q=$encoded")
-            .openConnection() as HttpURLConnection)
+        val target = URL("$SEARCH_API_URL?action=query&list=search&srsearch=$encoded&srlimit=16&format=json&formatversion=2&utf8=1&origin=*")
+        val connection = target.openConnection() as HttpURLConnection
         connection.requestMethod = "GET"
         connection.connectTimeout = 10_000
         connection.readTimeout = 15_000
         connection.instanceFollowRedirects = true
-        connection.setRequestProperty(
-            "User-Agent",
-            "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Mobile Safari/537.36"
-        )
-        connection.setRequestProperty("Accept", "text/html,application/xhtml+xml")
+        connection.setRequestProperty("User-Agent", "LindenBrowser/0.3 (Android; GeckoView)")
+        connection.setRequestProperty("Accept", "application/json")
         return try {
             val status = connection.responseCode
-            if (status !in 200..299) throw IOException("Search provider returned HTTP " + status)
+            if (status !in 200..299) throw IOException("Search API returned HTTP " + status)
             connection.inputStream.use { stream ->
                 val output = ByteArrayOutputStream()
                 val buffer = ByteArray(8192)
@@ -336,10 +331,10 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun isQSearchUri(uri: Uri): Boolean =
+    private fun isSearchUri(uri: Uri): Boolean =
         uri.scheme.equals("https", ignoreCase = true) &&
-            uri.host.equals(QSEARCH_HOST, ignoreCase = true) &&
-            uri.path == QSEARCH_PATH
+            uri.host.equals(SEARCH_HOST, ignoreCase = true) &&
+            uri.path == SEARCH_PATH
 
     private fun navigate() {
         loadInput(address.text.toString())
@@ -381,9 +376,9 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        private const val QSEARCH_HOST = "example.org"
-        private const val QSEARCH_PATH = "/search"
-        private const val SEARCH_PROVIDER_URL = "https://html.duckduckgo.com/html/"
+        private const val SEARCH_HOST = "example.org"
+        private const val SEARCH_PATH = "/search"
+        private const val SEARCH_API_URL = "https://es.wikipedia.org/w/api.php"
         private const val MAX_QUERY_LENGTH = 200
         private const val MAX_PROVIDER_BYTES = 1_500_000
 
