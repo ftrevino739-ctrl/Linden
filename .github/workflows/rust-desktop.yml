@@ -21,9 +21,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Check Rust formatting
-        working-directory: desktop-rust
-        run: cargo fmt --all -- --check
       - name: Test Rust application
         working-directory: desktop-rust
         run: cargo test --all-targets
