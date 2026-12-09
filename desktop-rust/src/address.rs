@@ -43,20 +43,20 @@ pub fn resolve_input(input: &str, template: &str) -> AddressAction {
         }
     }
 
-    if let Ok(url) = Url::parse(value) {
-        if matches!(url.scheme(), "http" | "https") && url.host_str().is_some() {
-            return AddressAction::Navigate(url.to_string());
-        }
+    if let Ok(url) = Url::parse(value)
+        && matches!(url.scheme(), "http" | "https")
+        && url.host_str().is_some()
+    {
+        return AddressAction::Navigate(url.to_string());
     }
 
     let candidate = format!("https://{value}");
-    if let Ok(url) = Url::parse(&candidate) {
-        if value.contains('.')
-            && !value.chars().any(char::is_whitespace)
-            && url.host_str().is_some()
-        {
-            return AddressAction::Navigate(url.to_string());
-        }
+    if let Ok(url) = Url::parse(&candidate)
+        && value.contains('.')
+        && !value.chars().any(char::is_whitespace)
+        && url.host_str().is_some()
+    {
+        return AddressAction::Navigate(url.to_string());
     }
 
     AddressAction::Search(search_url(value, template))
