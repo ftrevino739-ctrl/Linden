@@ -215,7 +215,11 @@ mod tests {
 
     #[test]
     fn runtime_allow_list_uses_only_linden_named_gecko() {
-        assert!(gecko_names().iter().all(|name| !name.to_ascii_lowercase().contains("firefox")));
+        assert!(
+            gecko_names()
+                .iter()
+                .all(|name| !name.to_ascii_lowercase().contains("firefox"))
+        );
         assert!(gecko_names().iter().any(|name| name.starts_with("linden")));
     }
 
