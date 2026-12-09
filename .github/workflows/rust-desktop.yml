@@ -14,18 +14,25 @@ on:
 jobs:
   rust:
     strategy:
+      fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - name: Check Rust formatting
+        working-directory: desktop-rust
+        run: cargo fmt --all -- --check
       - name: Test Rust application
         working-directory: desktop-rust
         run: cargo test --all-targets
-      - name: Lint Rust
+      - name: Build Rust release binaries
         working-directory: desktop-rust
-        run: cargo clippy --all-targets
+        run: cargo build --release --bins
+      - name: Lint Rust without warnings
+        working-directory: desktop-rust
+        run: cargo clippy --all-targets -- -D warnings
       - name: Validate Windows Gecko source synchronizer
         if: runner.os == 'Windows'
         shell: pwsh
