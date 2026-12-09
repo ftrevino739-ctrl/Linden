@@ -1,0 +1,309 @@
+(() => {
+  "use strict";
+
+  const API = "https://es.wikipedia.org/w/api.php";
+  const RECENT_KEY = "linden-web-preview-recent-v1";
+  const MAX_RECENT = 6;
+
+  const $ = (selector) => document.querySelector(selector);
+  const homeView = $("#home-view");
+  const resultsView = $("#results-view");
+  const homeInput = $("#query");
+  const resultInput = $("#results-query");
+  const resultList = $("#result-list");
+  const resultStatus = $("#results-status");
+  const toast = $("#toast");
+  const aboutDialog = $("#about-dialog");
+
+  let activeController = null;
+  let requestNumber = 0;
+  let toastTimer = null;
+
+  function getRecent() {
+    try {
+      const data = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
+      return Array.isArray(data) ? data.filter((item) => item && typeof item.query === "string") : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveRecent(query) {
+    const normalized = query.trim();
+    if (!normalized) return;
+    const entries = getRecent().filter((item) => item.query.toLowerCase() !== normalized.toLowerCase());
+    entries.unshift({ query: normalized, time: Date.now() });
+    try {
+      localStorage.setItem(RECENT_KEY, JSON.stringify(entries.slice(0, MAX_RECENT)));
+    } catch {
+      showToast("El navegador no permitió guardar el historial local.");
+    }
+    renderRecent();
+  }
+
+  function renderRecent() {
+    const host = $("#recent-list");
+    const entries = getRecent();
+    host.replaceChildren();
+
+    if (!entries.length) {
+      const empty = document.createElement("p");
+      empty.className = "empty-recent";
+      empty.textContent = "Tus búsquedas aparecerán aquí.";
+      host.append(empty);
+      return;
+    }
+
+    for (const entry of entries) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "recent-item";
+      button.addEventListener("click", () => runSearch(entry.query, true));
+
+      const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      icon.setAttribute("viewBox", "0 0 24 24");
+      icon.setAttribute("aria-hidden", "true");
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", "M12 7v5l3 2M21 12a9 9 0 1 1-2.64-6.36M21 4v5h-5");
+      icon.append(path);
+
+      const label = document.createElement("span");
+      label.className = "recent-query";
+      label.textContent = entry.query;
+
+      const time = document.createElement("small");
+      time.className = "recent-time";
+      time.textContent = relativeTime(entry.time);
+
+      button.append(icon, label, time);
+      host.append(button);
+    }
+  }
+
+  function relativeTime(value) {
+    const seconds = Math.max(0, Math.floor((Date.now() - Number(value || 0)) / 1000));
+    if (seconds < 60) return "ahora";
+    if (seconds < 3600) return Math.floor(seconds / 60) + " min";
+    if (seconds < 86400) return Math.floor(seconds / 3600) + " h";
+    return Math.floor(seconds / 86400) + " d";
+  }
+
+  function showToast(message) {
+    toast.textContent = message;
+    toast.classList.add("visible");
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => toast.classList.remove("visible"), 2600);
+  }
+
+  function setView(searching) {
+    homeView.hidden = searching;
+    resultsView.hidden = !searching;
+    $("#home-button").setAttribute("aria-current", searching ? "false" : "page");
+    document.title = searching ? "QSearch · Linden" : "Linden — QSearch";
+  }
+
+  function updateUrl(query, replace = false) {
+    const url = new URL(window.location.href);
+    if (query) url.searchParams.set("q", query);
+    else url.searchParams.delete("q");
+    const method = replace ? "replaceState" : "pushState";
+    history[method]({ q: query || "" }, "", url);
+  }
+
+  function clearResults() {
+    resultList.replaceChildren();
+  }
+
+  function showLoading(query) {
+    clearResults();
+    const state = document.createElement("div");
+    state.className = "search-state";
+    const spinner = document.createElement("span");
+    spinner.className = "spinner";
+    spinner.setAttribute("aria-hidden", "true");
+    const text = document.createElement("span");
+    text.textContent = "Buscando “" + query + "” en Wikipedia…";
+    state.append(spinner, text);
+    resultList.append(state);
+    resultStatus.textContent = "Consultando una fuente pública de demostración.";
+  }
+
+  function showMessage(message, kind = "error") {
+    clearResults();
+    const card = document.createElement("div");
+    card.className = kind === "error" ? "error-state" : "search-state";
+    card.textContent = message;
+    resultList.append(card);
+    resultStatus.textContent = "";
+  }
+
+  function safeSnippet(markup) {
+    const parsed = new DOMParser().parseFromString(String(markup || ""), "text/html");
+    return (parsed.body.textContent || "").replace(/\s+/g, " ").trim();
+  }
+
+  function createResult(item, index) {
+    const article = document.createElement("article");
+    article.className = "result-card";
+
+    const site = document.createElement("div");
+    site.className = "result-site";
+    const mark = document.createElement("span");
+    mark.className = "result-site-mark";
+    mark.textContent = "W";
+    const host = document.createElement("span");
+    host.textContent = "es.wikipedia.org";
+    site.append(mark, host);
+
+    const title = document.createElement("a");
+    title.className = "result-title";
+    title.href = "https://es.wikipedia.org/wiki/" + encodeURIComponent(String(item.title || "").replace(/ /g, "_"));
+    title.target = "_blank";
+    title.rel = "noopener noreferrer";
+    title.textContent = item.title || "Resultado de Wikipedia";
+    title.addEventListener("click", () => {
+      const recent = getRecent();
+      const query = resultInput.value.trim();
+      if (query) saveRecent(query);
+      void recent;
+    });
+
+    const snippet = document.createElement("p");
+    snippet.className = "result-snippet";
+    snippet.textContent = safeSnippet(item.snippet) || "Abrir el artículo para leer más información.";
+
+    const meta = document.createElement("div");
+    meta.className = "result-meta";
+    const wordCount = Number(item.wordcount);
+    meta.textContent = Number.isFinite(wordCount) && wordCount > 0
+      ? wordCount.toLocaleString("es-MX") + " palabras · Resultado " + (index + 1)
+      : "Resultado " + (index + 1);
+
+    article.append(site, title, snippet, meta);
+    return article;
+  }
+
+  async function runSearch(rawQuery, pushState = true) {
+    const query = String(rawQuery || "").trim();
+    if (!query) {
+      showToast("Escribe algo para comenzar a buscar.");
+      return;
+    }
+
+    if (activeController) activeController.abort();
+    activeController = new AbortController();
+    const id = ++requestNumber;
+
+    if (pushState) updateUrl(query);
+    setView(true);
+    homeInput.value = query;
+    resultInput.value = query;
+    showLoading(query);
+    saveRecent(query);
+
+    const endpoint = new URL(API);
+    endpoint.search = new URLSearchParams({
+      action: "query",
+      list: "search",
+      srsearch: query,
+      srlimit: "12",
+      format: "json",
+      formatversion: "2",
+      utf8: "1",
+      origin: "*"
+    }).toString();
+
+    try {
+      const response = await fetch(endpoint.toString(), {
+        method: "GET",
+        headers: { Accept: "application/json" },
+        signal: activeController.signal
+      });
+      if (!response.ok) throw new Error("La fuente de prueba respondió HTTP " + response.status + ".");
+      const payload = await response.json();
+      if (id !== requestNumber) return;
+
+      const items = payload?.query?.search;
+      if (!Array.isArray(items)) throw new Error("La respuesta no contenía resultados de búsqueda.");
+
+      clearResults();
+      if (!items.length) {
+        showMessage("No encontramos resultados para “" + query + "”. Prueba con otras palabras.", "empty");
+        resultStatus.textContent = "0 resultados";
+        return;
+      }
+
+      const fragment = document.createDocumentFragment();
+      items.forEach((item, index) => fragment.append(createResult(item, index)));
+      resultList.append(fragment);
+      resultStatus.textContent = items.length + " resultados · Fuente pública: Wikipedia";
+      $("#results-title").textContent = "Resultados para “" + query + "”";
+    } catch (error) {
+      if (error?.name === "AbortError") return;
+      if (id !== requestNumber) return;
+      showMessage((error?.message || "No se pudo completar la búsqueda.") + " Comprueba tu conexión e inténtalo de nuevo.");
+    }
+  }
+
+  function goHome(updateHistory = true) {
+    if (activeController) activeController.abort();
+    requestNumber += 1;
+    if (updateHistory) updateUrl("");
+    setView(false);
+    homeInput.value = "";
+    resultInput.value = "";
+    $("#results-title").textContent = "Resultados";
+    renderRecent();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  $("#search-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    runSearch(homeInput.value);
+  });
+
+  $("#results-search-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    runSearch(resultInput.value);
+  });
+
+  $("#home-button").addEventListener("click", () => goHome());
+  $("#brand-home").addEventListener("click", (event) => {
+    event.preventDefault();
+    goHome();
+  });
+
+  $("#back-button").addEventListener("click", () => {
+    if (history.state && history.length > 1) history.back();
+    else goHome();
+  });
+  $("#forward-button").addEventListener("click", () => history.forward());
+  $("#reload-button").addEventListener("click", () => {
+    const query = new URL(window.location.href).searchParams.get("q");
+    if (query) runSearch(query, false);
+    else window.location.reload();
+  });
+
+  window.addEventListener("popstate", () => {
+    const query = new URL(window.location.href).searchParams.get("q") || "";
+    if (query) runSearch(query, false);
+    else goHome(false);
+  });
+
+  $("#clear-recent").addEventListener("click", () => {
+    try { localStorage.removeItem(RECENT_KEY); } catch {}
+    renderRecent();
+    showToast("Historial local eliminado.");
+  });
+
+  $("#about-button").addEventListener("click", () => aboutDialog.showModal());
+  $("#close-about").addEventListener("click", () => aboutDialog.close());
+  aboutDialog.addEventListener("click", (event) => {
+    if (event.target === aboutDialog) aboutDialog.close();
+  });
+
+  renderRecent();
+  const initialQuery = new URL(window.location.href).searchParams.get("q");
+  if (initialQuery) runSearch(initialQuery, false);
+  else setView(false);
+})();

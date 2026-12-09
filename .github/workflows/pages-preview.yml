@@ -1,0 +1,68 @@
+name: Linden Web Preview (GitHub Pages)
+
+on:
+  push:
+    branches:
+      - main
+      - feature/rust-os-integration
+    paths:
+      - "web-demo/**"
+      - ".github/workflows/pages-preview.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: linden-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Validate static web preview
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out Linden
+        uses: actions/checkout@v4
+      - name: Validate web assets
+        run: |
+          set -euo pipefail
+          test -s web-demo/index.html
+          test -s web-demo/styles.css
+          test -s web-demo/app.js
+          test -s web-demo/assets/linden-drop.svg
+          node --check web-demo/app.js
+          grep -Fq 'QSEARCH' web-demo/index.html
+          grep -Fq 'example.org/search?q=' web-demo/README.md || grep -Fq '/search?q=' web-demo/README.md
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          class Check(HTMLParser):
+              def error(self, message):
+                  raise RuntimeError(message)
+          parser = Check()
+          parser.feed(Path("web-demo/index.html").read_text(encoding="utf-8"))
+          print("Linden web preview HTML parsed successfully.")
+          PY
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: web-demo
+
+  deploy:
+    name: Publish Linden Web Preview
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
