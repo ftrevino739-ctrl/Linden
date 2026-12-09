@@ -67,8 +67,10 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          choco install innosetup imagemagick.app --yes --no-progress
+          choco install innosetup imagemagick.app firefox --yes --no-progress
           New-Item -ItemType Directory -Force -Path desktop-rust/dist | Out-Null
+          $geckoDirectory = Join-Path $env:ProgramFiles 'Mozilla Firefox'
+          if (!(Test-Path (Join-Path $geckoDirectory 'firefox.exe'))) { throw "Mozilla Gecko runtime was not installed for packaging" }
           $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (!(Test-Path $compiler)) { throw "Inno Setup compiler not found: $compiler" }
           $binary = (Resolve-Path desktop-rust/target/release/linden.exe).Path
@@ -79,7 +81,7 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or !(Test-Path $iconSource)) { throw "Could not render Linden SVG icon" }
           magick $iconSource -define icon:auto-resize=256,128,64,48,32,16 $iconPath
           if ($LASTEXITCODE -ne 0 -or !(Test-Path $iconPath)) { throw "Could not generate Linden Windows ICO" }
-          & $compiler "/DMyAppVersion=0.3.0" "/DBinaryPath=$binary" "/DSearchBinaryPath=$searchBinary" "/DIconPath=$iconPath" "/O$((Resolve-Path desktop-rust/dist).Path)" desktop-rust/packaging/windows/linden.iss
+          & $compiler "/DMyAppVersion=0.3.0" "/DBinaryPath=$binary" "/DSearchBinaryPath=$searchBinary" "/DIconPath=$iconPath" "/DGeckoDirectory=$geckoDirectory" "/O$((Resolve-Path desktop-rust/dist).Path)" desktop-rust/packaging/windows/linden.iss
 
       - name: Smoke test Windows installer and uninstaller
         if: runner.os == 'Windows'
@@ -93,10 +95,15 @@ jobs:
           $binary = Join-Path $installDir 'linden.exe'
           $uninstaller = Join-Path $installDir 'unins000.exe'
           $searchService = Join-Path $installDir 'linden-search.exe'
+          $geckoBinary = Join-Path $installDir 'gecko/firefox.exe'
           $appIcon = Join-Path $installDir 'linden.ico'
           $shortcut = Join-Path $env:APPDATA 'Microsoft/Windows/Start Menu/Programs/Linden.lnk'
-          if (!(Test-Path $binary) -or !(Test-Path $searchService) -or !(Test-Path $appIcon) -or !(Test-Path $uninstaller) -or !(Test-Path $shortcut)) {
-            throw "Installer did not create the expected executable, uninstaller and Start menu shortcut"
+          if (!(Test-Path $binary) -or !(Test-Path $searchService) -or !(Test-Path $geckoBinary) -or !(Test-Path $appIcon) -or !(Test-Path $uninstaller) -or !(Test-Path $shortcut)) {
+            throw "Installer did not create the Linden executable, bundled Gecko runtime, icon and Start menu shortcut"
+          }
+          $selectedGecko = (& $binary --print-gecko).Trim()
+          if ($LASTEXITCODE -ne 0 -or $selectedGecko -ne $geckoBinary) {
+            throw "Linden did not select the Gecko runtime inside the installer: $selectedGecko"
           }
           $registered = Get-ItemPropertyValue -Path 'HKCU:\Software\RegisteredApplications' -Name 'Linden'
           if ($registered -ne 'Software\Linden\Linden\Capabilities') {
@@ -150,6 +157,7 @@ jobs:
           if (Test-Path $binary) { throw "Uninstaller left the Linden executable behind" }
           if (Test-Path $searchService) { throw "Uninstaller left the Linden Search companion behind" }
           if (Test-Path $appIcon) { throw "Uninstaller left the Linden app icon behind" }
+          if (Test-Path $geckoBinary) { throw "Uninstaller left the bundled Gecko runtime behind" }
           if (!(Test-Path $userData)) { throw "Uninstaller removed user settings; browsing data must be preserved" }
           if (Test-Path $shortcut) { throw "Uninstaller left the Start menu shortcut behind" }
           $registeredAfterRemoval = Get-ItemProperty -Path 'HKCU:\Software\RegisteredApplications' -Name 'Linden' -ErrorAction SilentlyContinue
@@ -186,11 +194,22 @@ jobs:
           iconutil -c icns desktop-rust/dist/Linden.iconset -o desktop-rust/dist/linden.icns
           test -s desktop-rust/dist/linden.icns
 
+      - name: Download Gecko runtime for macOS bundle
+        if: runner.os == 'macOS'
+        working-directory: desktop-rust
+        run: |
+          mkdir -p dist/gecko "$RUNNER_TEMP/firefox-mount"
+          curl --fail --location --retry 3 "https://download.mozilla.org/?product=firefox-latest-ssl&os=osx&lang=en-US" --output "$RUNNER_TEMP/firefox-macos.dmg"
+          hdiutil attach "$RUNNER_TEMP/firefox-macos.dmg" -nobrowse -quiet -mountpoint "$RUNNER_TEMP/firefox-mount"
+          ditto "$RUNNER_TEMP/firefox-mount/Firefox.app" dist/gecko/Firefox.app
+          hdiutil detach "$RUNNER_TEMP/firefox-mount" -quiet
+          test -x dist/gecko/Firefox.app/Contents/MacOS/firefox
+
       - name: Create macOS application and disk image
         if: runner.os == 'macOS'
         working-directory: desktop-rust
         run: |
-          LINDEN_SEARCH_BINARY="$PWD/dist/linden-search" bash packaging/macos/build-app.sh dist/linden dist/Linden.app 0.3.0 dist/linden.icns
+          LINDEN_SEARCH_BINARY="$PWD/dist/linden-search" bash packaging/macos/build-app.sh dist/linden dist/Linden.app 0.3.0 dist/linden.icns "$PWD/dist/gecko"
           ditto -c -k --sequesterRsrc --keepParent dist/Linden.app dist/Linden-macos-universal.zip
           hdiutil create -volname Linden -srcfolder dist/Linden.app -ov -format UDZO dist/Linden-macos-universal.dmg
 
@@ -210,6 +229,9 @@ jobs:
           test -x dist/Linden.app/Contents/MacOS/linden-core
           test -x dist/Linden.app/Contents/MacOS/linden-search
           test -s dist/Linden.app/Contents/Resources/linden.icns
+          test -x dist/Linden.app/Contents/Resources/Gecko/Firefox.app/Contents/MacOS/firefox
+          selected_gecko="$(dist/Linden.app/Contents/MacOS/linden-core --print-gecko)"
+          test "$selected_gecko" = "$PWD/dist/Linden.app/Contents/Resources/Gecko/Firefox.app/Contents/MacOS/firefox"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIconFile' "$plist" | grep -Fxq 'linden'
           launcher_architectures="$(lipo -archs dist/Linden.app/Contents/MacOS/LindenLaunch)"
           printf 'Launch Services bridge architectures: %s\n' "$launcher_architectures"
@@ -299,7 +321,11 @@ jobs:
         working-directory: desktop-rust
         run: |
           cargo build --release --bins
-          LINDEN_SEARCH_BINARY="$PWD/target/release/linden-search" bash packaging/linux/build-packages.sh target/release/linden dist 0.3.0
+          mkdir -p dist/gecko
+          curl --fail --location --retry 3 "https://download.mozilla.org/?product=firefox-latest-ssl&os=linux64&lang=en-US" --output "$RUNNER_TEMP/firefox-linux.tar.xz"
+          tar -xJf "$RUNNER_TEMP/firefox-linux.tar.xz" -C dist/gecko
+          test -x dist/gecko/firefox/firefox
+          LINDEN_SEARCH_BINARY="$PWD/target/release/linden-search" bash packaging/linux/build-packages.sh target/release/linden dist 0.3.0 "$PWD/dist/gecko/firefox"
           bash packaging/linux/test-packages.sh dist
 
       - name: Upload Windows installer

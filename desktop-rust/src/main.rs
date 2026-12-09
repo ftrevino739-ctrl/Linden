@@ -18,10 +18,11 @@ Uso:
   linden --open URL
   linden --search TEXTO
   linden --print-config
+  linden --print-gecko
   linden --version
   linden --help
 
-Linden inicia Firefox con un perfil separado y el servicio local de búsqueda cuando está empaquetado. Firefox/Gecko debe estar instalado.
+Linden inicia el motor Gecko incluido en su paquete, con un perfil propio y servicios Rust locales. No abre una instalación externa de Firefox.
 ";
 
 #[derive(Debug, PartialEq, Eq)]
@@ -29,6 +30,7 @@ enum CliAction {
     Help,
     Version,
     PrintConfig,
+    PrintGecko,
     Open(String),
 }
 
@@ -42,6 +44,8 @@ fn parse_arguments(arguments: &[String], settings: &BrowserSettings) -> Result<C
         "--version" | "-V" => Ok(CliAction::Version),
         "--print-config" if arguments.len() == 1 => Ok(CliAction::PrintConfig),
         "--print-config" => Err("No se esperan argumentos después de --print-config.".into()),
+        "--print-gecko" if arguments.len() == 1 => Ok(CliAction::PrintGecko),
+        "--print-gecko" => Err("No se esperan argumentos después de --print-gecko.".into()),
         "--search" => {
             let query = arguments
                 .iter()
@@ -155,6 +159,18 @@ fn main() -> ExitCode {
         );
         return ExitCode::SUCCESS;
     }
+    if action == CliAction::PrintGecko {
+        return match GeckoRuntime::locate() {
+            Ok(runtime) => {
+                println!("{}", runtime.executable().display());
+                ExitCode::SUCCESS
+            }
+            Err(error) => {
+                eprintln!("{error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
 
     let CliAction::Open(target) = action else {
         return ExitCode::FAILURE;
@@ -231,6 +247,14 @@ mod tests {
         assert_eq!(
             parse_arguments(&["--print-config".into()], &test_settings()),
             Ok(CliAction::PrintConfig)
+        );
+    }
+
+    #[test]
+    fn print_gecko_is_a_supported_command() {
+        assert_eq!(
+            parse_arguments(&["--print-gecko".into()], &test_settings()),
+            Ok(CliAction::PrintGecko)
         );
     }
 

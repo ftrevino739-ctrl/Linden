@@ -18,4 +18,4 @@ fi
 if command -v update-desktop-database >/dev/null 2>&1; then
   update-desktop-database "$app_dir" >/dev/null 2>&1 || true
 fi
-printf '%s\n' 'Linden and its local Rust search service are installed in ~/.local. Mozilla Firefox must still be installed separately until Linden ships its own Gecko build.'
+printf '%s\n' 'Linden and its local Rust search service are installed in ~/.local. The bundled Gecko runtime is installed in ~/.local/share/linden/gecko; no system Firefox installation is used.'

@@ -43,25 +43,8 @@ impl GeckoRuntime {
             return Ok(Self { executable });
         }
 
-        if let Some(path) = env::var_os("LINDEN_FIREFOX_BIN") {
-            let executable = PathBuf::from(path);
-            if executable.is_file() {
-                return Ok(Self { executable });
-            }
-            return Err(format!(
-                "LINDEN_FIREFOX_BIN apunta a un archivo que no existe: {}",
-                executable.display()
-            ));
-        }
-
-        let system = system_candidates();
-        if let Some(executable) = first_existing(system) {
-            return Ok(Self { executable });
-        }
-
         Err(
-            "No se encontró el runtime Gecko de Linden ni una instalación compatible de Firefox. \
-             Reinstala Linden para recuperar los archivos del runtime o define LINDEN_GECKO_BIN."
+            "No se encontró el motor Gecko incluido en Linden. Reinstala el paquete completo; no se abrirá un navegador externo."
                 .into(),
         )
     }
@@ -191,7 +174,13 @@ fn bundled_candidates() -> Vec<PathBuf> {
             candidates.push(gecko_directory.join("Firefox.app/Contents/MacOS/firefox"));
         }
     } else if cfg!(target_os = "linux") {
-        // /usr/bin/linden -> /usr/lib/linden/gecko/linden
+        // Portable installation: ~/.local/share/linden/gecko/<binary>.
+        if let Ok(data_directory) = storage::data_dir() {
+            for &name in gecko_names() {
+                candidates.push(data_directory.join("gecko").join(name));
+            }
+        }
+        // /usr/bin/linden -> /usr/lib/linden/gecko/<binary>.
         for &name in gecko_names() {
             candidates.push(application_directory.join("../lib/linden/gecko").join(name));
             candidates.push(
@@ -205,53 +194,6 @@ fn bundled_candidates() -> Vec<PathBuf> {
                     .join(name),
             );
         }
-    }
-
-    candidates
-}
-
-fn system_candidates() -> Vec<PathBuf> {
-    let mut candidates = Vec::new();
-
-    if cfg!(target_os = "windows") {
-        for root in [
-            env::var_os("PROGRAMFILES"),
-            env::var_os("PROGRAMFILES(X86)"),
-            env::var_os("LOCALAPPDATA"),
-        ]
-        .into_iter()
-        .flatten()
-        {
-            let base = PathBuf::from(root);
-            candidates.push(base.join("Mozilla Firefox/firefox.exe"));
-            candidates.push(base.join("Programs/Firefox/firefox.exe"));
-        }
-    } else if cfg!(target_os = "macos") {
-        candidates.push(PathBuf::from(
-            "/Applications/Firefox.app/Contents/MacOS/firefox",
-        ));
-        if let Some(home) = env::var_os("HOME") {
-            candidates
-                .push(PathBuf::from(home).join("Applications/Firefox.app/Contents/MacOS/firefox"));
-        }
-    } else {
-        candidates.extend(
-            [
-                "/usr/bin/firefox",
-                "/usr/bin/firefox-esr",
-                "/snap/bin/firefox",
-            ]
-            .map(PathBuf::from),
-        );
-    }
-
-    let executable_names = gecko_names();
-    if let Some(path) = env::var_os("PATH") {
-        candidates.extend(env::split_paths(&path).flat_map(|directory| {
-            executable_names
-                .iter()
-                .map(move |name| directory.join(name))
-        }));
     }
 
     candidates

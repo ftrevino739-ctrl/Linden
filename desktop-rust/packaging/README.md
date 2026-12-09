@@ -1,37 +1,42 @@
 # Linden desktop packages
 
-The desktop Rust crate and current CI packages are version `0.3.0`. These packages provide Linden's Rust launcher, the local `linden-search` companion service and operating-system registration. The search service starts automatically when Linden opens and binds to loopback (127.0.0.1:8787); a fresh profile opens Linden QSearch. Its index and crawl queue default to the private Linden user-data directory. The packages currently ship the Linden mark as Windows ICO, macOS ICNS, and scalable Linux SVG assets.
-
-**Important desktop runtime limitation:** the current packaged launcher still locates and starts a Gecko/Firefox executable as a separate process. The packages do not yet bundle an independently built, Linden-branded Gecko runtime; on Windows, macOS and Fedora a compatible Firefox/Gecko installation is still required. Do not describe the desktop builds as standalone until a bundled Gecko runtime has been built and tested on clean systems. This is the remaining desktop release blocker.
+Linden desktop packages ship a Rust launcher, local Rust `linden-search` service, Linden branding and an included Mozilla Gecko browser runtime. The application is installed and launched as **Linden** with its own Gecko profile and user data. It does not search for or launch a separately installed Firefox. The included Gecko executable is currently taken from the official Mozilla binary distribution; it is not yet a custom Gecko binary compiled from Linden's modified Mozilla source tree.
 
 ## Packages
 
-- Windows: Linden-Setup-x64.exe
-- macOS: Linden-macos-universal.dmg and Linden-macos-universal.zip
-- Debian/Ubuntu: Linden-linux-x86_64.deb
-- Fedora/RHEL: Linden-linux-x86_64.rpm
-- Other Linux distributions: Linden-linux-x86_64.tar.gz
+- Windows: `Linden-Setup-x64.exe`
+- macOS: `Linden-macos-universal.dmg` and `Linden-macos-universal.zip`
+- Debian/Ubuntu: `Linden-linux-x86_64.deb`
+- Fedora/RHEL: `Linden-linux-x86_64.rpm`
+- Portable Linux: `linden-*-linux-x86_64.tar.gz`
 
-## Local build
+Bundled runtime locations:
+- Windows: `{app}/gecko/firefox.exe`
+- macOS: `Linden.app/Contents/Resources/Gecko/Firefox.app/Contents/MacOS/firefox`
+- Debian/Fedora: `/usr/lib/linden/gecko/firefox`
+- Portable Linux after installation: `~/.local/share/linden/gecko/firefox`
 
-From desktop-rust, run `cargo test --all-targets`, `cargo clippy --all-targets` and `cargo build --release --bins`. The build produces both `linden` and `linden-search`; package both binaries together.
+## Runtime policy
 
-For Windows, pass `BinaryPath` and `SearchBinaryPath` to Inno Setup, plus the full staged Firefox directory using the optional `GeckoDirectory` define. On macOS, set `LINDEN_SEARCH_BINARY` when running `build-app.sh`; the script places it beside the Rust core in `Linden.app/Contents/MacOS`. On Linux, set `LINDEN_SEARCH_BINARY` when running `build-packages.sh`; DEB, RPM and portable packages install the companion beside the launcher. Optional Gecko payloads remain supported on all platforms.
+The launcher accepts explicit developer overrides `LINDEN_GECKO_BIN` and `LINDEN_GECKO_DIR`, then searches only Linden's own bundled runtime locations. It never falls back to `LINDEN_FIREFOX_BIN`, system Firefox locations or PATH. Without a bundled or explicit Gecko runtime, it reports an error instead of opening another browser.
 
-The launcher checks explicit Gecko runtime overrides first, then a packaged Gecko runtime when one is supplied, then the compatibility override and system Firefox. It starts the adjacent `linden-search` companion only when the health endpoint is not already responding. Uninstalling Linden removes application files but preserves the user's profile, search index and settings.
+Run `linden --print-gecko` to show the exact Gecko executable selected from Linden's bundle, or `linden --print-config` to print the current Rust configuration. The search companion starts on loopback when Linden opens and stores its data under Linden's private user-data directory.
 
-The desktop release workflow does not yet sign Windows installers or notarize the macOS app.
+## Build and verification
 
+Run `cargo test --all-targets`, `cargo clippy --all-targets` and `cargo build --release --bins` from `desktop-rust`. Package both Rust binaries and the Gecko runtime for the target OS. CI inspects installer contents and runs the launcher with a test Gecko executable placed inside the bundle, without a system-browser fallback.
 
-## Operating-system browser integration
+This creates an independently installed Linden application that includes Gecko, but Gecko itself remains Mozilla's browser runtime and browser chrome. The next stage is to complete the Mozilla source build pipeline and integrate Linden's changes into that source build. The current desktop release workflow does not yet sign Windows installers or notarize the macOS app.
 
-Linden declares HTTP/HTTPS URL and HTML/XHTML document handling without silently taking over the user's defaults:
+## Operating-system integration
 
-- Windows installs per-user protocol/file ProgIDs and registers its browser capabilities with Windows Default Apps. The user chooses Linden in Windows Settings.
-- macOS declares HTTP/HTTPS URL schemes and HTML/XHTML document types in the app bundle. A small universal Swift/AppKit delegate receives Launch Services open events and forwards the targets to the Rust core; it contains no browser policy or navigation logic.
-- Linux desktop entries advertise the MIME types and URL schemes. The portable installer refreshes the desktop application cache when `update-desktop-database` is available.
+Linden registers HTTP/HTTPS and HTML/XHTML handling without silently taking over the user's defaults:
 
-On Linux, a user may explicitly select Linden as the handler with:
+- Windows registers per-user protocol/file ProgIDs and browser capabilities; the user chooses Linden in Windows Settings.
+- macOS declares HTTP/HTTPS URL schemes and HTML/XHTML document types; the native Launch Services bridge forwards open events to the Rust core.
+- Linux desktop entries advertise MIME types and URL schemes. The portable installer registers desktop metadata when the relevant utilities are present.
+
+On Linux, a user may explicitly select Linden with:
 
 ```sh
 xdg-mime default linden.desktop x-scheme-handler/http
@@ -39,4 +44,4 @@ xdg-mime default linden.desktop x-scheme-handler/https
 xdg-mime default linden.desktop text/html
 ```
 
-The Rust launcher starts Gecko without waiting for the browser window to close, which lets desktop environments return control to the calling application promptly. The user's normal browser remains the default until the user changes it.
+Linden's Gecko profile, cookies, settings and browsing data are separate from a user's regular Firefox profile. Uninstalling Linden removes its application files but preserves Linden's user-data directory.

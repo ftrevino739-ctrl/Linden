@@ -26,6 +26,7 @@ grep -Fq './usr/bin/linden' <<<"$deb_contents"
 grep -Fq './usr/bin/linden-search' <<<"$deb_contents"
 grep -Fq './usr/share/applications/linden.desktop' <<<"$deb_contents"
 grep -Fq './usr/share/icons/hicolor/scalable/apps/linden.svg' <<<"$deb_contents"
+grep -Fq './usr/lib/linden/gecko/firefox' <<<"$deb_contents"
 
 work="$(mktemp -d)"
 search_pid=""
@@ -54,6 +55,7 @@ grep -Fxq '/usr/bin/linden' <<<"$rpm_contents"
 grep -Fxq '/usr/bin/linden-search' <<<"$rpm_contents"
 grep -Fxq '/usr/share/applications/linden.desktop' <<<"$rpm_contents"
 grep -Fxq '/usr/share/icons/hicolor/scalable/apps/linden.svg' <<<"$rpm_contents"
+grep -Fxq '/usr/lib/linden/gecko/firefox' <<<"$rpm_contents"
 if grep -Fxq '/usr/lib/linden/gecko/firefox' <<<"$rpm_contents"; then
   echo "Bundled Gecko runtime is present in the RPM."
 fi
@@ -71,25 +73,22 @@ for required in linden linden-search linden.desktop linden.svg install.sh uninst
   }
 done
 [[ -x "$portable/linden" && -x "$portable/linden-search" && -x "$portable/install.sh" && -x "$portable/uninstall.sh" ]]
-if [[ -d "$portable/gecko" ]]; then
-  [[ -x "$portable/gecko/firefox" ]] || {
-    echo "Portable Gecko runtime is missing its Firefox executable" >&2
-    exit 1
-  }
-fi
+[[ -x "$portable/gecko/firefox" ]] || {
+  echo "Portable Linden package does not include its Gecko runtime" >&2
+  exit 1
+}
 
 home="$work/home with spaces"
 mkdir -p "$home"
 export HOME="$home"
 export XDG_DATA_HOME="$home/.local/share"
-fake_firefox="$work/fake-firefox"
-cat > "$fake_firefox" <<'FAKE'
+cat > "$portable/gecko/firefox" <<'FAKE'
 #!/usr/bin/env sh
 printf '%s\n' "$@" > "$LINDEN_TEST_ARG_LOG"
 FAKE
-chmod +x "$fake_firefox"
-export LINDEN_FIREFOX_BIN="$fake_firefox"
-export LINDEN_TEST_ARG_LOG="$work/firefox-args.log"
+chmod +x "$portable/gecko/firefox"
+unset LINDEN_FIREFOX_BIN LINDEN_GECKO_BIN LINDEN_GECKO_DIR
+export LINDEN_TEST_ARG_LOG="$work/gecko-args.log"
 
 HOME="$home" "$portable/install.sh"
 installed="$home/.local/bin/linden"
@@ -99,6 +98,11 @@ grep -Fq "Exec=\"$installed\" %u" "$desktop_file"
 grep -Fq 'MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;' "$desktop_file"
 
 export LINDEN_SEARCH_PORT=18787
+runtime_path="$("$installed" --print-gecko)"
+[[ "$runtime_path" == "$HOME/.local/share/linden/gecko/firefox" ]] || {
+  echo "Linden did not resolve the bundled Gecko executable: $runtime_path" >&2
+  exit 1
+}
 "$installed" --open https://example.org/package-smoke-test
 for attempt in $(seq 1 50); do
   if curl -fsS "http://127.0.0.1:$LINDEN_SEARCH_PORT/health" | grep -Fq '"name":"Linden Search Gateway"'; then
