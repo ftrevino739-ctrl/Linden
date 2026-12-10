@@ -135,7 +135,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-apple-ios
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios
       - name: Build Rust core for iPhone
         run: |
           set -euo pipefail
@@ -199,6 +199,46 @@ jobs:
           path: Linden-iOS-Sideloadly.ipa
           if-no-files-found: error
           retention-days: 14
+      - name: Build iOS Simulator runtime and app
+        run: |
+          set -euo pipefail
+          cargo build --manifest-path mobile/rust/Cargo.toml --release --target aarch64-apple-ios-sim
+          cargo build --manifest-path mobile/rust/Cargo.toml --release --target x86_64-apple-ios
+          lipo -create \
+            mobile/rust/target/aarch64-apple-ios-sim/release/liblinden_mobile_core.a \
+            mobile/rust/target/x86_64-apple-ios/release/liblinden_mobile_core.a \
+            -output mobile/ios/Frameworks/liblinden_mobile_core.a
+          lipo -verify_arch arm64 x86_64 mobile/ios/Frameworks/liblinden_mobile_core.a
+          xcodebuild \
+            -project mobile/ios/Linden.xcodeproj \
+            -scheme Linden \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -derivedDataPath "$RUNNER_TEMP/LindenSimulatorDerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+      - name: Launch Linden in an iOS Simulator
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/LindenSimulatorDerivedData/Build/Products/Debug-iphonesimulator/Linden.app"
+          test -d "$app"
+          device="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ { print $2; exit }')"
+          test -n "$device"
+          xcrun simctl boot "$device" 2>/dev/null || true
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" "$app"
+          xcrun simctl launch "$device" io.linden.browser.mobile
+          sleep 8
+          mkdir -p linden-ios-simulator-smoke
+          xcrun simctl io "$device" screenshot linden-ios-simulator-smoke/linden-home.png
+          test -s linden-ios-simulator-smoke/linden-home.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linden-ios-simulator-smoke
+          path: linden-ios-simulator-smoke/
+          if-no-files-found: warn
+          retention-days: 7
   publish:
     name: Publish mobile builds
     needs: [prepare, android, android-emulator-smoke, ios-unsigned]
