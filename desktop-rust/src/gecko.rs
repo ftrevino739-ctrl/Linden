@@ -16,13 +16,20 @@ impl GeckoRuntime {
     pub fn locate() -> Result<Self, String> {
         if let Some(path) = env::var_os("LINDEN_GECKO_BIN") {
             let executable = PathBuf::from(path);
-            if executable.is_file() {
-                return Ok(Self { executable });
+            if !executable.is_file() {
+                return Err(format!(
+                    "LINDEN_GECKO_BIN apunta a un archivo que no existe: {}",
+                    executable.display()
+                ));
             }
-            return Err(format!(
-                "LINDEN_GECKO_BIN apunta a un archivo que no existe: {}",
-                executable.display()
-            ));
+            if !is_linden_gecko_executable(&executable) {
+                return Err(format!(
+                    "LINDEN_GECKO_BIN debe apuntar al ejecutable Gecko de Linden ({}): {}",
+                    gecko_names().join(" o "),
+                    executable.display()
+                ));
+            }
+            return Ok(Self { executable });
         }
 
         if let Some(directory) = env::var_os("LINDEN_GECKO_DIR") {
@@ -132,6 +139,12 @@ fn launch_arguments(profile: &Path, target: &str) -> [OsString; 3] {
     ]
 }
 
+fn is_linden_gecko_executable(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| gecko_names().iter().any(|expected| name.eq_ignore_ascii_case(expected)))
+}
+
 fn gecko_names() -> &'static [&'static str] {
     if cfg!(target_os = "windows") {
         &["linden.exe"]
@@ -211,6 +224,20 @@ mod tests {
         fs::write(&existing, b"test executable").unwrap();
 
         assert_eq!(first_existing([missing, existing.clone()]), Some(existing));
+    }
+
+    #[test]
+    fn explicit_runtime_override_rejects_firefox_named_binaries() {
+        let directory = tempdir().unwrap();
+        let linden_name = if cfg!(target_os = "windows") { "linden.exe" } else { "linden" };
+        let firefox_name = if cfg!(target_os = "windows") { "firefox.exe" } else { "firefox" };
+        let linden = directory.path().join(linden_name);
+        let firefox = directory.path().join(firefox_name);
+        fs::write(&linden, b"test executable").unwrap();
+        fs::write(&firefox, b"test executable").unwrap();
+
+        assert!(is_linden_gecko_executable(&linden));
+        assert!(!is_linden_gecko_executable(&firefox));
     }
 
     #[test]
