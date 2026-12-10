@@ -1,8 +1,10 @@
 # Linden Browser
 
-La versión web ofrece una portada con el logotipo de Linden y un solo buscador. Las búsquedas se realizan mediante la API pública de Wikipedia.
+La página de inicio contiene únicamente el logotipo de Linden y un campo de búsqueda. No muestra noticias, accesos rápidos, historial reciente, slogans ni notas de origen.
 
-GitHub Pages sirve archivos estáticos y utiliza el motor del navegador que abre el sitio. No puede iniciar Gecko ni sustituir el motor del dispositivo. Las aplicaciones nativas se encargan de sus propios motores.
+Las búsquedas se realizan mediante la API pública de Wikipedia y los resultados se abren en sus artículos originales. El historial de navegación y los controles del navegador pertenecen a las aplicaciones nativas.
+
+GitHub Pages sirve archivos estáticos y utiliza el motor del navegador que abre el sitio. No puede iniciar Gecko ni sustituir el motor del dispositivo. Las aplicaciones nativas incorporan su propio motor cuando la plataforma lo permite.
 
 Publicación: **Settings → Pages → Source → GitHub Actions**.
 
