@@ -641,8 +641,8 @@ test("Gecko branding preparation copies Mozilla assets and applies Linden identi
     );
     assert.ok(fs.existsSync(path.join(targetBranding, "moz.build")));
     const browserConfigure = fs.readFileSync(path.join(sourceDirectory, "browser", "moz.configure"), "utf8");
-    assert.match(browserConfigure, /imply_option\\("MOZ_APP_VENDOR", "Linden"\\)/);
-    assert.match(browserConfigure, /imply_option\\("MOZ_APP_ID", "\\{4d2c9e62-8f41-4ad3-a2b7-1d8c6a7f90b3\\}"\\)/);
+    assert.ok(browserConfigure.includes('imply_option("MOZ_APP_VENDOR", "Linden")'));
+    assert.ok(browserConfigure.includes('imply_option("MOZ_APP_ID", "{4d2c9e62-8f41-4ad3-a2b7-1d8c6a7f90b3}")'));
     assert.match(
       fs.readFileSync(path.join(targetBranding, "configure.sh"), "utf8"),
       /MOZ_APP_DISPLAYNAME=Linden/
