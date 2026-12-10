@@ -350,6 +350,14 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
         if webView.canGoForward { webView.goForward() }
     }
 
+    private var currentBrowserURL: URL? {
+        guard let url = webView.url else { return nil }
+        guard Self.isSearchURL(url) else { return url }
+        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        components?.queryItems = [URLQueryItem(name: "q", value: currentQuery)]
+        return components?.url ?? url
+    }
+
     private var historyStorePath: String {
         storePath(named: "history.json")
     }
@@ -431,8 +439,8 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
     }
 
     private func saveCurrentBookmark() {
-        guard let url = webView.url else {
-            presentStoreAlert(title: "No hay una página para guardar", message: "Abre una página antes de añadir un marcador.")
+        guard let url = currentBrowserURL, !(Self.isSearchURL(url) && currentQuery.isEmpty) else {
+            presentStoreAlert(title: "No hay una página para guardar", message: "Abre una página o realiza una búsqueda antes de añadir un marcador.")
             return
         }
         let path = bookmarkStorePath
@@ -496,7 +504,7 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
             message: entries.isEmpty ? "Todavía no hay páginas en el historial." : "Últimas páginas abiertas en este dispositivo.",
             preferredStyle: .actionSheet
         )
-        for entry in entries {
+        for entry in entries.prefix(12) {
             sheet.addAction(UIAlertAction(title: entry.title, style: .default) { [weak self] _ in
                 self?.openStoredPage(entry)
             })
@@ -527,7 +535,7 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
     }
 
     @objc private func sharePage() {
-        guard let url = webView.url ?? URL(string: Self.searchBaseURL.absoluteString) else { return }
+        guard let url = currentBrowserURL ?? URL(string: Self.searchBaseURL.absoluteString) else { return }
         let activity = UIActivityViewController(activityItems: [url], applicationActivities: nil)
         if let popover = activity.popoverPresentationController {
             popover.sourceView = view
@@ -628,7 +636,10 @@ extension LindenBrowserController: WKNavigationDelegate {
         let isSearch = Self.isSearchURL(url)
         isShowingSearch = isSearch
         addressField.text = isSearch ? currentQuery : url.absoluteString
-        recordVisit(url: url, title: webView.title ?? url.host ?? url.absoluteString)
+        if let storedURL = currentBrowserURL, !isSearch || !currentQuery.isEmpty {
+            let title = isSearch ? currentQuery : (webView.title ?? url.host ?? url.absoluteString)
+            recordVisit(url: storedURL, title: title)
+        }
         updateNavigationControls()
     }
 
