@@ -32,10 +32,16 @@ jobs:
           test -s web-demo/index.html
           test -s web-demo/styles.css
           test -s web-demo/app.js
+          test -s web-demo/sw.js
+          test -s web-demo/manifest.webmanifest
           test -s web-demo/assets/linden-drop.svg
           node --check web-demo/app.js
+          node --check web-demo/sw.js
+          python3 -m json.tool web-demo/manifest.webmanifest > /dev/null
           grep -Fq 'LINDEN BROWSER' web-demo/index.html
           grep -Fq '?q=' web-demo/README.md
+          grep -Fq 'rel="manifest"' web-demo/index.html
+          grep -Fq 'serviceWorker.register' web-demo/app.js
           python3 - <<'PY'
           from html.parser import HTMLParser
           from pathlib import Path
