@@ -71,7 +71,7 @@ import sys
 source = Path(sys.argv[1])
 configure = source / "browser" / "moz.configure"
 if not configure.is_file():
-    raise SystemExit("Refusing to revert unknown tracked Firefox source changes.")
+    raise SystemExit("Refusing to revert unknown tracked local changes in Firefox source.")
 
 original = subprocess.run(
     ["git", "-C", str(source), "show", "HEAD:browser/moz.configure"],
