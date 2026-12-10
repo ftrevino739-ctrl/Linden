@@ -241,7 +241,11 @@ mod tests {
         let stock_name = format!(
             "{}{}",
             ["fire", "fox"].concat(),
-            if cfg!(target_os = "windows") { ".exe" } else { "" }
+            if cfg!(target_os = "windows") {
+                ".exe"
+            } else {
+                ""
+            }
         );
         let linden = directory.path().join(linden_name);
         let stock = directory.path().join(stock_name);
