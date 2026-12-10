@@ -459,7 +459,11 @@ fn render_news(stories: &[serde_json::Value], loading: bool) -> String {
 
     if cards.is_empty() {
         if loading {
-            r#"<div class="news-empty">Preparando los titulares más recientes…</div>"#.into()
+            (0..4)
+                .map(|_| {
+                    r#"<article class="loading-card"><span class="skeleton"></span><span class="skeleton short"></span><span class="skeleton"></span></article>"#
+                })
+                .collect::<String>()
         } else {
             r#"<div class="news-empty">Las noticias no están disponibles ahora. Comprueba tu conexión e inténtalo de nuevo.</div>"#.into()
         }
@@ -608,6 +612,10 @@ button:focus-visible,input:focus-visible,a:focus-visible{{outline:2px solid #dfc
 .story p{{margin:0 0 12px;color:#b1b3b9;font-size:12px;line-height:1.5}}
 .read{{margin:auto 0 0;color:#cbb487;font-size:11px;font-weight:600;text-decoration:none}}
 .news-empty{{grid-column:1/-1;padding:28px 10px;color:#b0b2b8;font-size:13px}}
+.loading-card{{display:flex;min-height:230px;flex-direction:column;justify-content:center;gap:14px;padding:18px;border:1px solid #303238;border-radius:8px;background:#191a1c}}
+.skeleton{{display:block;width:88%;height:12px;background:#303238;animation:pulse 1.3s ease-in-out infinite alternate}}
+.skeleton.short{{width:55%}}
+@keyframes pulse{{to{{opacity:.45}}}}
 .footer-brand{{display:flex;align-items:center;justify-content:center;gap:9px;margin-top:25px;padding:20px 0 8px;border-top:1px solid rgba(255,255,255,.07);color:#b7a37e;font-size:10px;font-weight:700;letter-spacing:.18em}}
 .footer-brand svg{{width:18px;height:22px}}
 .results{{margin-top:28px}}
