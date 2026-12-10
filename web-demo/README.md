@@ -1,20 +1,17 @@
-# Linden Web Preview
+# Linden Browser · Web
 
-This static preview tests Linden's responsive interface, browser-style navigation, branding and the **Search** experience.
+La versión web de Linden está publicada desde GitHub Pages. Incluye una interfaz adaptable, búsqueda pública mediante la API de Wikipedia, historial local y navegación atrás/adelante entre búsquedas.
 
-## What it tests
+## Publicación
 
-- Responsive layout for phones, iPads/tablets, laptops and desktop screens.
-- Linden's gold-drop logo and visual identity.
-- Search submission, query-string state, browser back/forward, reload and recent-search history.
-- Results from the public Spanish Wikipedia API.
+Activa GitHub Pages en **Settings → Pages → Source → GitHub Actions**. La URL del sitio es:
 
-## What it does not test
+https://ftrevino739-ctrl.github.io/Linden/
 
-GitHub Pages is static hosting. It does not run the Rust `linden-search` gateway, GeckoView, WKWebView or a native desktop Gecko distribution. The preview uses Wikipedia's public API so the UI can be tested without a backend. These are encyclopedia results, not a full independent web index.
+## Límites de esta versión
 
-Native apps intercept the virtual route `https://example.org/search?q=...`. The static Pages site stores the query in `?q=...` because GitHub Pages does not provide the native route handler.
+GitHub Pages sirve archivos estáticos: no ejecuta el servicio Rust, Gecko, GeckoView ni WKWebView. Por las políticas de seguridad web, un sitio estático tampoco puede convertirse en un motor de navegador independiente ni mostrar cualquier página externa dentro de un marco; muchos sitios bloquean la incrustación.
 
-After enabling GitHub Pages for this repository with **Settings → Pages → Source → GitHub Actions**, the expected preview URL is:
+Por eso, esta edición es la interfaz web pública de Linden y una búsqueda funcional basada en Wikipedia, no un reemplazo del navegador del sistema. Las aplicaciones de escritorio deben incluir el runtime Gecko compilado con la marca Linden. La aplicación iOS usa WKWebView, conforme a las restricciones de plataforma de Apple.
 
-`https://ftrevino739-ctrl.github.io/Linden/`
+Las búsquedas se conservan en la URL como `?q=` para que se puedan compartir y restaurar al recargar.
