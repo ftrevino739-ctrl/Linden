@@ -20,4 +20,4 @@ Las búsquedas se conservan en la URL como `?q=` para que se puedan compartir y 
 
 En Chrome, Edge u otro navegador compatible, usa **Instalar Linden** cuando aparezca el control de instalación o el menú del navegador. En iPhone y iPad, abre el menú **Compartir** de Safari y selecciona **Añadir a pantalla de inicio**.
 
-El service worker guarda la interfaz, los iconos y el archivo de noticias publicado. Sin conexión se puede abrir la interfaz y leer los titulares de la última publicación; las búsquedas siguen necesitando Internet porque consultan la API pública de Wikipedia. No se almacena en caché el contenido de páginas externas.
+El service worker guarda la interfaz, los iconos y el archivo de noticias publicado. Las noticias usan red primero y actualizan su copia local cuando hay conexión; si no la hay, se muestra la última copia disponible. Las búsquedas siguen necesitando Internet porque consultan la API pública de Wikipedia. No se almacena en caché el contenido de páginas externas.
