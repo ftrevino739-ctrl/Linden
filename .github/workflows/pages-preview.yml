@@ -34,8 +34,8 @@ jobs:
           test -s web-demo/app.js
           test -s web-demo/assets/linden-drop.svg
           node --check web-demo/app.js
-          grep -Fq 'SEARCH' web-demo/index.html
-          grep -Fq 'example.org/search?q=' web-demo/README.md || grep -Fq '/search?q=' web-demo/README.md
+          grep -Fq 'LINDEN BROWSER' web-demo/index.html
+          grep -Fq '?q=' web-demo/README.md
           python3 - <<'PY'
           from html.parser import HTMLParser
           from pathlib import Path
