@@ -353,7 +353,9 @@ fn safe_web_url(value: &str) -> Option<String> {
     Some(url.to_string())
 }
 
-fn parse_home_payload(home_json: &str) -> (bool, Vec<serde_json::Value>, Vec<serde_json::Value>) {
+fn parse_home_payload(
+    home_json: &str,
+) -> (bool, Vec<serde_json::Value>, Vec<serde_json::Value>) {
     let Ok(payload) = serde_json::from_str::<serde_json::Value>(home_json) else {
         return (false, Vec::new(), Vec::new());
     };
@@ -371,7 +373,9 @@ fn parse_home_payload(home_json: &str) -> (bool, Vec<serde_json::Value>, Vec<ser
             );
             let title = item["title"].as_str().unwrap_or_default().trim();
             let link = item["link"].as_str().unwrap_or_default();
-            allowed_category && !title.is_empty() && safe_web_url(link).is_some_and(|url| url.starts_with("https://"))
+            allowed_category
+                && !title.is_empty()
+                && safe_web_url(link).is_some_and(|url| url.starts_with("https://"))
         })
         .take(12)
         .collect();
@@ -404,7 +408,12 @@ fn render_recent_sites(recent: &[serde_json::Value]) -> String {
             .ok()
             .and_then(|parsed| parsed.host_str().map(str::to_owned))
             .unwrap_or_default();
-        let initial = host.chars().next().unwrap_or('L').to_uppercase().collect::<String>();
+        let initial = host
+            .chars()
+            .next()
+            .unwrap_or('L')
+            .to_uppercase()
+            .collect::<String>();
         let _ = std::fmt::Write::write_fmt(
             &mut markup,
             format_args!(
@@ -435,11 +444,15 @@ fn render_news(stories: &[serde_json::Value], loading: bool) -> String {
         };
         let visual = safe_web_url(item["image"].as_str().unwrap_or_default())
             .filter(|url| url.starts_with("https://"))
-            .map(|url| format!(
-                r#"<div class="story-visual"><img src="{}" alt="" loading="lazy" referrerpolicy="no-referrer"></div>"#,
-                escape_html(&url)
-            ))
-            .unwrap_or_else(|| r#"<div class="story-visual fallback-visual" aria-hidden="true"></div>"#.into());
+            .map(|url| {
+                format!(
+                    r#"<div class="story-visual"><img src="{}" alt="" loading="lazy" referrerpolicy="no-referrer"></div>"#,
+                    escape_html(&url)
+                )
+            })
+            .unwrap_or_else(|| {
+                r#"<div class="story-visual fallback-visual" aria-hidden="true"></div>"#.into()
+            });
         let snippet = description.chars().take(180).collect::<String>();
         let _ = std::fmt::Write::write_fmt(
             &mut cards,
@@ -540,7 +553,13 @@ pub fn render_search_html(query: &str, provider_json: &str) -> String {
 </section>"##,
             recent_markup = recent_markup,
             news_markup = news_markup,
-            updated = if loading { "Cargando titulares…" } else if stories.is_empty() { "Fuente temporalmente no disponible" } else { "Titulares recientes · BBC News" }
+            updated = if loading {
+                "Cargando titulares…"
+            } else if stories.is_empty() {
+                "Fuente temporalmente no disponible"
+            } else {
+                "Titulares recientes · BBC News"
+            }
         )
     } else if result_markup.is_empty() {
         r#"<div class="empty">No se encontraron resultados para mostrar.</div>"#.into()
