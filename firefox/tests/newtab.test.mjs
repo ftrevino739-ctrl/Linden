@@ -524,7 +524,7 @@ test("Gecko branding preparation copies Mozilla assets and applies Linden identi
     fs.writeFileSync(path.join(sourceDirectory, "mach"), "", "utf8");
     fs.writeFileSync(
       path.join(sourceDirectory, "browser", "moz.configure"),
-      'imply_option("MOZ_APP_VENDOR", "Mozilla")\nimply_option("MOZ_APP_ID", "{ec8030f7-c20a-464f-9b0e-13a3a9e97384}")\n,
+      'imply_option("MOZ_APP_VENDOR", "Mozilla")\nimply_option("MOZ_APP_ID", "{ec8030f7-c20a-464f-9b0e-13a3a9e97384}")\n',
       "utf8"
     );
     fs.writeFileSync(
