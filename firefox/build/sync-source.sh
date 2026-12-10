@@ -55,9 +55,49 @@ if [[ ! -d "$source_directory/.git" ]]; then
   git -C "$source_directory" init
 fi
 
-# Never discard tracked local edits. Generated Linden branding is untracked
-# and is intentionally preserved when this script is run a second time.
-if ! git -C "$source_directory" diff --quiet || ! git -C "$source_directory" diff --cached --quiet; then
+# Generated Linden branding is untracked. The one tracked source patch made by
+# prepare-branding.py is narrowly recognized and reversed before a source sync;
+# every other tracked edit is preserved and causes a safe failure.
+if ! git -C "$source_directory" diff --cached --quiet; then
+  printf 'Firefox source contains staged changes. Commit or back them up before syncing the pinned revision.\n' >&2
+  exit 2
+fi
+if ! git -C "$source_directory" diff --quiet; then
+  python3 - "$source_directory" <<'PY'
+from pathlib import Path
+import subprocess
+import sys
+
+source = Path(sys.argv[1])
+configure = source / "browser" / "moz.configure"
+if not configure.is_file():
+    raise SystemExit("Refusing to revert unknown tracked Firefox source changes.")
+
+original = subprocess.run(
+    ["git", "-C", str(source), "show", "HEAD:browser/moz.configure"],
+    check=True,
+    capture_output=True,
+    text=True,
+).stdout
+expected = original.replace(
+    'imply_option("MOZ_APP_VENDOR", "Mozilla")',
+    'imply_option("MOZ_APP_VENDOR", "Linden")',
+    1,
+).replace(
+    'imply_option("MOZ_APP_ID", "{ec8030f7-c20a-464f-9b0e-13a3a9e97384}")',
+    'imply_option("MOZ_APP_ID", "{4d2c9e62-8f41-4ad3-a2b7-1d8c6a7f90b3}")',
+    1,
+)
+current = configure.read_text(encoding="utf-8")
+if current != expected or expected == original:
+    raise SystemExit(
+        "Firefox source contains tracked local changes beyond the exact Linden "
+        "application identity patch. Nothing was reverted."
+    )
+configure.write_text(original, encoding="utf-8")
+PY
+fi
+if ! git -C "$source_directory" diff --quiet; then
   printf 'Firefox source contains tracked local changes. Commit or back them up before syncing the pinned revision.\n' >&2
   exit 2
 fi
