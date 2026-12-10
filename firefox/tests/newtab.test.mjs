@@ -14,35 +14,28 @@ const css = read("style.css");
 const js = read("app.js");
 const manifest = JSON.parse(read("manifest.json"));
 
-test("standalone iOS home renders the Linden news structure without browser-extension APIs", () => {
+test("standalone iOS home renders only Linden branding and search", () => {
   const mobileRust = fs.readFileSync(path.join(root, "mobile", "rust", "src", "lib.rs"), "utf8");
   const mobileSwift = fs.readFileSync(path.join(root, "mobile", "ios", "Linden", "BrowserScreen.swift"), "utf8");
-  assert.match(mobileRust, /Noticias más recientes/);
-  assert.match(mobileRust, /Visitados recientemente/);
-  assert.match(mobileRust, /footer-brand/);
-  assert.match(mobileRust, /news-attribution/);
-  assert.match(mobileSwift, /feeds\.bbci\.co\.uk/);
-  assert.match(mobileSwift, /URLSession\.shared\.data\(for:/);
-  assert.match(mobileSwift, /private func loadHome\(\)/);
-  const extensionAPIs = ["browser.history", "browser.storage", "browser.favicons", "bookmarklets"];
-  assert.ok(extensionAPIs.every(api => !mobileRust.includes(api) && !mobileSwift.includes(api)));
-  assert.doesNotMatch(mobileRust + mobileSwift, /browser\.(history|storage|favicons)/i);
+  assert.match(mobileRust, /placeholder=\\\"Buscar\\\"/);
+  assert.match(mobileRust, /id=\\\"search-form\\\"/);
+  assert.doesNotMatch(mobileRust, /Noticias más recientes|Visitados recientemente|news-attribution|recent-sites/i);
+  assert.match(mobileSwift, /private func loadHome\\(\\)/);
+  assert.doesNotMatch(mobileSwift, /LindenNewsStory|feeds\\.bbci\\.co\\.uk|fetchNewsStories|RSSParser/i);
+  assert.doesNotMatch(mobileRust + mobileSwift, /browser\\.(history|storage|favicons)/i);
 });
 
-test("GitHub Pages home provides the same news categories and published news data", () => {
+test("GitHub Pages home contains only Linden branding and one search field", () => {
   const pages = fs.readFileSync(path.join(root, "web-demo", "index.html"), "utf8");
   const script = fs.readFileSync(path.join(root, "web-demo", "app.js"), "utf8");
   const workflow = fs.readFileSync(path.join(root, ".github", "workflows", "pages-preview.yml"), "utf8");
-  const feed = JSON.parse(fs.readFileSync(path.join(root, "web-demo", "news.json"), "utf8"));
-  for (const category of ["all", "sport", "business", "entertainment", "technology", "world"]) {
-    assert.match(pages, new RegExp('data-category="' + category + '"'));
-  }
-  assert.match(script, /async function loadNews\(\)/);
-  assert.match(script, /fetch\("\.\/news\.json"/);
-  assert.match(pages, /news-attribution/);
-  assert.match(pages, /BBC News/);
-  assert.match(workflow, /Generate static Linden news feed from BBC RSS/);
-  assert.ok(Array.isArray(feed.stories));
+  assert.match(pages, /id="search-form"/);
+  assert.match(pages, /id="query"/);
+  assert.match(pages, /linden-drop\\.svg/);
+  assert.match(script, /es\\.wikipedia\\.org\\/w\\/api\\.php/);
+  assert.doesNotMatch(pages, /news|recent|shortcut|Wikipedia|UN NUEVO PUNTO|Búsqueda disponible/i);
+  assert.doesNotMatch(workflow, /Generate static Linden news feed from BBC RSS/);
+  assert.match(workflow, /id="search-form"/);
   assert.doesNotMatch(pages, /Firefox|Brave/);
 });
 
@@ -51,7 +44,6 @@ test("Firefox WebExtension manifest is valid and overrides new tabs", () => {
   assert.equal(manifest.version, "0.3.0");
   assert.equal(manifest.chrome_url_overrides.newtab, "index.html");
   assert.equal(manifest.chrome_settings_overrides.homepage, "index.html");
-  assert.ok(manifest.permissions.includes("https://feeds.bbci.co.uk/*"));
   assert.ok(manifest.permissions.includes("http://127.0.0.1:8787/*"));
   assert.ok(manifest.permissions.includes("history"));
   assert.ok(manifest.permissions.includes("storage"));
@@ -73,36 +65,30 @@ test("all local assets referenced by the start page exist", () => {
   }
 });
 
-test("new tab exposes all requested Linden Search categories", () => {
-  for (const label of ["Todos", "Imágenes", "Noticias", "Vídeos", "Compras", "Mapas"]) {
-    assert.ok(html.includes(label), "Missing search category: " + label);
-  }
+test("new tab exposes only the Linden logo and search field", () => {
+  assert.match(html, /class="mark"/);
+  assert.match(html, /id="search-form"/);
   assert.match(html, /id="query"/);
-  assert.match(html, /id="results-grid"/);
-  assert.match(html, /Noticias más recientes/);
+  assert.match(html, /id="results"/);
+  assert.doesNotMatch(html, /recent|news|history|bookmarklet|results-tab|filter/i);
 });
 
 test("new-tab script parses and routes searches through the local Linden gateway", () => {
   assert.doesNotThrow(() => new vm.Script(js, { filename: "app.js" }));
-  assert.match(js, /127\.0\.0\.1:8787/);
-  assert.match(js, /\/api\/shopping/);
-  assert.match(js, /\/api\/maps/);
-  assert.match(js, /category=images/);
-  assert.match(js, /category=news/);
-  assert.match(js, /category=videos/);
-  assert.doesNotMatch(js, /google\.com|duckduckgo\.com|bing\.com/i);
+  assert.match(js, /127\\.0\\.0\\.1:8787/);
+  assert.match(js, /api\\/search\\?category=general/);
   assert.match(js, /noopener noreferrer/);
+  assert.match(js, /textContent/);
+  assert.doesNotMatch(js, /category=(?:images|news|videos|shopping|maps)/);
 });
 
-test("visual results include web, image, shopping, video and map layouts", () => {
-  assert.match(css, /\.results-tabs/);
-  assert.match(css, /\.image-results/);
-  assert.match(css, /\.shopping-results/);
-  assert.match(css, /\.map-results/);
-  assert.match(css, /\.video-thumb/);
-  assert.match(css, /@media\s*\(max-width:\s*760px\)/);
-  assert.match(css, /prefers-reduced-motion/);
-  assert.doesNotMatch(css, /#(?:00ff|ff00ff|00ffff)/i);
+test("search-only new tab uses restrained responsive styling", () => {
+  assert.match(css, /color-scheme:\\s*dark/);
+  assert.match(css, /#101113/);
+  assert.match(css, /#191a1c/);
+  assert.match(css, /@media/);
+  assert.doesNotMatch(css, /radial-gradient|linear-gradient|backdrop-filter/);
+  assert.doesNotMatch(css, /news|recent|quick-actions|results-tabs|bookmarklet/i);
 });
 
 test("Firefox layer does not bundle a Chromium or Electron runtime", () => {
@@ -201,31 +187,27 @@ test("Rust gateway blends local index matches with upstream search", () => {
 });
 
 
-test("bookmarklet manager stores user scripts without executing them in the extension", () => {
-  assert.match(html, /id="bookmarklets-dialog"/);
-  assert.match(html, /id="bookmarklet-form"/);
-  assert.match(js, /browser\.storage\.local/);
-  assert.match(js, /href = "javascript:" \+ item\.code/);
-  assert.match(js, /Arrastra el enlace a la barra de marcadores/);
-  assert.match(js, /items\.slice\(-40\)/);
-  assert.match(css, /\.bookmarklet-item/);
+test("new tab keeps history, bookmarklets and news off the start screen", () => {
+  assert.doesNotMatch(html, /history-dialog|bookmarklets-dialog|recent-grid|news-grid|quick-actions/i);
+  assert.doesNotMatch(js, /browser\\.history|browser\\.favicons|bookmarklet/i);
 });
 
 test("Linden Start uses a matte dark palette and a quiet brass accent", () => {
   assert.match(css, /color-scheme:\s*dark/);
   assert.doesNotMatch(css, /backdrop-filter\s*:/);
-  assert.doesNotMatch(css, /radial-gradient|linear-gradient/);
+  assert.doesNotMatch(css, /radial-gradient|linear-gradient|backdrop-filter/);
   assert.match(css, /--gold:\s*#b69a61/);
   assert.match(css, /#101113/);
   assert.match(css, /#191a1c/);
 });
 
 
-test("recent visits render with Firefox-provided favicons", () => {
-  assert.match(html, /id="recent-grid"/);
-  assert.match(js, /browser\.history\.search/);
-  assert.match(js, /browser\.favicons\?\.getFaviconURL/);
-  assert.match(js, /recent-site/);
+test("new-tab search rejects unsafe URLs before creating result links", () => {
+  assert.match(js, /function safeUrl/);
+  assert.match(js, /url\\.protocol/);
+  assert.match(js, /url\\.username/);
+  assert.match(js, /rel = "noopener noreferrer"/);
+  assert.match(js, /textContent = String\\(item\\.title/);
 });
 
 test("Firefox sidebar exposes provider selection and safe page-context sharing", () => {
@@ -286,15 +268,10 @@ test("Linden product guidance records the current interface and runtime boundari
   }
 });
 
-test("Linden Start omits the unfinished assistant entry and labels browser history accurately", () => {
-  const page = fs.readFileSync(path.join(base, "index.html"), "utf8");
-  const script = fs.readFileSync(path.join(base, "app.js"), "utf8");
-  const manifest = JSON.parse(fs.readFileSync(path.join(base, "manifest.json"), "utf8"));
-
-  assert.doesNotMatch(page, /Linden AI|ai-button|ai-dialog/);
-  assert.doesNotMatch(script, /aiDialog|#ai-button|#ai-dialog/);
-  assert.match(page, /<h2>Historial<\/h2>/);
-  assert.equal(manifest.sidebar_action.default_title, "Panel de proveedores");
+test("Linden start page contains no promotional labels or extra panels", () => {
+  assert.match(html, /id="search-form"/);
+  assert.doesNotMatch(html, /UN NUEVO PUNTO DE PARTIDA|Explora con Linden|Búsqueda disponible|recent|news|historial|bookmarklets/i);
+  assert.doesNotMatch(js, /browser\\.history|browser\\.storage|loadFeed|renderNews/);
 });
 
 test("external result links are disabled when their URL is not HTTP or HTTPS", () => {
@@ -417,7 +394,7 @@ test("Gecko build configs select Linden Firefox Desktop and enable artifact buil
     assert.match(config, /^ac_add_options --with-app-name=linden$/m);
     assert.match(config, /^ac_add_options --with-app-basename=Linden$/m);
     assert.doesNotMatch(config, /^export MOZ_APP_ID=/m);
-    assert.doesNotMatch(config, /^export MOZ_APP_VENDOR=/m);
+    assert.match(config, /^export MOZ_APP_VENDOR=Linden$/m);
     assert.match(config, /^export MOZ_APP_PROFILE=linden$/m);
     assert.doesNotMatch(config, /--enable-application=browser/);
     assert.equal(
@@ -751,47 +728,12 @@ test("Gecko package instructions stage dist bin before creating platform install
   assert.match(buildReadme, /export LINDEN_REPO=/);
   assert.match(buildReadme, /\$LINDEN_REPO = "C:/);
 });
-test("RSS news cards escape feed content and ignore invalid publication dates", () => {
-  const helperStart = js.indexOf("function safeDate(");
-  const helperEnd = js.indexOf("\nasync function loadFeed", helperStart);
-  assert.ok(helperStart >= 0);
-  assert.ok(helperEnd > helperStart);
-
-  const renderSource = js.slice(helperStart, helperEnd) + "\nrenderNews();";
-  const grid = { innerHTML: "" };
-  const context = {
-    Date,
-    Intl,
-    escapeHTML: value => String(value).replace(/[&<>"']/g, character => ({
-      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-    })[character]),
-    stories: [{
-      category: "world",
-      label: '<img src=x onerror="alert(1)">',
-      title: '<script>alert("title")</script>',
-      description: '<svg onload="alert(2)">headline</svg>',
-      date: "not-a-valid-date",
-      image: "",
-      link: "https://news.example/story"
-    }],
-    selected: "all",
-    grid,
-    safeUrl: value => String(value).startsWith("https://") ? value : "",
-    externalLinkAttributes: value => {
-      const url = String(value).startsWith("https://") ? value : "";
-      return url
-        ? 'href="' + url + '" target="_blank" rel="noopener noreferrer"'
-        : 'aria-disabled="true" tabindex="-1"';
-    }
-  };
-
-  vm.runInNewContext(renderSource, context);
-
-  assert.match(grid.innerHTML, /&lt;img src=x onerror=/);
-  assert.match(grid.innerHTML, /&lt;script&gt;/);
-  assert.match(grid.innerHTML, /&lt;svg onload=/);
-  assert.doesNotMatch(grid.innerHTML, /<script|<img src=x onerror|Invalid Date/);
-  assert.match(grid.innerHTML, /<time><\/time>/);
+test("new-tab result rendering treats provider text as untrusted text", () => {
+  assert.match(js, /safeUrl/);
+  assert.match(js, /textContent = String\\(item\\.title/);
+  assert.match(js, /textContent = String\\(item\\.content/);
+  assert.doesNotMatch(js, /innerHTML/);
+  assert.match(js, /noopener noreferrer/);
 });
 
 test("Linden Search rejects unsafe external URLs, image sources and map embeds", () => {
