@@ -1,7 +1,197 @@
-use std::ffi::{CStr, CString, c_char};
+use std::{
+    ffi::{CStr, CString, c_char},
+    fs,
+    path::{Path, PathBuf},
+    time::{SystemTime, UNIX_EPOCH},
+};
 use url::Url;
 
 const SEARCH_ORIGIN: &str = "https://example.org";
+
+
+const HISTORY_LIMIT: usize = 100;
+const BOOKMARK_LIMIT: usize = 200;
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
+struct StoredPage {
+    title: String,
+    url: String,
+    timestamp: u64,
+}
+
+fn normalize_stored_url(value: &str) -> Result<String, String> {
+    let mut url = Url::parse(value.trim()).map_err(|error| format!("URL no válida: {error}"))?;
+    if !matches!(url.scheme(), "http" | "https") || url.host_str().is_none() {
+        return Err("Solo se pueden guardar páginas HTTP o HTTPS.".into());
+    }
+    url.set_fragment(None);
+    Ok(url.to_string())
+}
+
+fn read_stored_pages(path: &Path) -> Result<Vec<StoredPage>, String> {
+    match fs::read(path) {
+        Ok(bytes) => serde_json::from_slice(&bytes)
+            .map_err(|error| format!("El archivo de Linden no se pudo leer; no se modificó: {error}")),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(error) => Err(format!("No se pudo leer el almacenamiento de Linden: {error}")),
+    }
+}
+
+fn write_stored_pages(path: &Path, entries: &[StoredPage]) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|error| format!("No se pudo crear el directorio de Linden: {error}"))?;
+    }
+    let contents = serde_json::to_vec_pretty(entries)
+        .map_err(|error| format!("No se pudo serializar el almacenamiento: {error}"))?;
+    fs::write(path, contents)
+        .map_err(|error| format!("No se pudo guardar el almacenamiento de Linden: {error}"))
+}
+
+fn current_timestamp() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_millis().min(u64::MAX as u128) as u64)
+        .unwrap_or(0)
+}
+
+fn record_history(path: &Path, url: &str, title: &str) -> Result<(), String> {
+    let url = normalize_stored_url(url)?;
+    let title = title.trim();
+    let title = if title.is_empty() { url.as_str() } else { title };
+    let mut entries = read_stored_pages(path)?;
+    entries.retain(|entry| entry.url != url);
+    entries.insert(0, StoredPage {
+        title: title.chars().take(300).collect(),
+        url,
+        timestamp: current_timestamp(),
+    });
+    entries.truncate(HISTORY_LIMIT);
+    write_stored_pages(path, &entries)
+}
+
+fn list_history(path: &Path) -> Result<String, String> {
+    serde_json::to_string(&read_stored_pages(path)?)
+        .map_err(|error| format!("No se pudo preparar el historial: {error}"))
+}
+
+fn clear_history(path: &Path) -> Result<(), String> {
+    match fs::remove_file(path) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(format!("No se pudo limpiar el historial: {error}")),
+    }
+}
+
+fn add_bookmark(path: &Path, url: &str, title: &str) -> Result<(), String> {
+    let url = normalize_stored_url(url)?;
+    let title = title.trim();
+    let title = if title.is_empty() { url.as_str() } else { title };
+    let mut entries = read_stored_pages(path)?;
+    entries.retain(|entry| entry.url != url);
+    entries.insert(0, StoredPage {
+        title: title.chars().take(300).collect(),
+        url,
+        timestamp: current_timestamp(),
+    });
+    entries.truncate(BOOKMARK_LIMIT);
+    write_stored_pages(path, &entries)
+}
+
+fn remove_bookmark(path: &Path, url: &str) -> Result<(), String> {
+    let url = normalize_stored_url(url)?;
+    let mut entries = read_stored_pages(path)?;
+    entries.retain(|entry| entry.url != url);
+    write_stored_pages(path, &entries)
+}
+
+fn list_bookmarks(path: &Path) -> Result<String, String> {
+    serde_json::to_string(&read_stored_pages(path)?)
+        .map_err(|error| format!("No se pudieron preparar los marcadores: {error}"))
+}
+
+fn ffi_string(value: String) -> *mut c_char {
+    CString::new(value)
+        .map(CString::into_raw)
+        .unwrap_or(std::ptr::null_mut())
+}
+
+fn ffi_argument(value: *const c_char) -> Result<String, String> {
+    if value.is_null() {
+        return Err("Falta un argumento requerido.".into());
+    }
+    Ok(unsafe { CStr::from_ptr(value) }.to_string_lossy().into_owned())
+}
+
+fn ffi_status(result: Result<(), String>) -> *mut c_char {
+    ffi_string(match result {
+        Ok(()) => "ok".into(),
+        Err(error) => format!("error: {error}"),
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn linden_history_record(
+    path: *const c_char,
+    url: *const c_char,
+    title: *const c_char,
+) -> *mut c_char {
+    let result = (|| {
+        let path = PathBuf::from(ffi_argument(path)?);
+        let url = ffi_argument(url)?;
+        let title = ffi_argument(title)?;
+        record_history(&path, &url, &title)
+    })();
+    ffi_status(result)
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn linden_history_list(path: *const c_char) -> *mut c_char {
+    match ffi_argument(path).and_then(|path| list_history(Path::new(&path))) {
+        Ok(value) => ffi_string(value),
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn linden_history_clear(path: *const c_char) -> *mut c_char {
+    ffi_status(ffi_argument(path).and_then(|path| clear_history(Path::new(&path))))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn linden_bookmark_add(
+    path: *const c_char,
+    url: *const c_char,
+    title: *const c_char,
+) -> *mut c_char {
+    let result = (|| {
+        let path = PathBuf::from(ffi_argument(path)?);
+        let url = ffi_argument(url)?;
+        let title = ffi_argument(title)?;
+        add_bookmark(&path, &url, &title)
+    })();
+    ffi_status(result)
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn linden_bookmark_list(path: *const c_char) -> *mut c_char {
+    match ffi_argument(path).and_then(|path| list_bookmarks(Path::new(&path))) {
+        Ok(value) => ffi_string(value),
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn linden_bookmark_remove(
+    path: *const c_char,
+    url: *const c_char,
+) -> *mut c_char {
+    ffi_status((|| {
+        let path = PathBuf::from(ffi_argument(path)?);
+        let url = ffi_argument(url)?;
+        remove_bookmark(&path, &url)
+    })())
+}
 
 pub fn resolve_input(input: &str) -> String {
     let value = input.trim();
@@ -363,5 +553,78 @@ mod tests {
         assert!(html.contains("LINDEN"));
         assert!(html.contains("&lt;script&gt;"));
         assert!(!html.contains("<script>alert(1)</script>"));
+    }
+}
+
+
+#[cfg(test)]
+mod browser_store_tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn temporary_path(label: &str) -> PathBuf {
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        std::env::temp_dir().join(format!(
+            "linden-mobile-{label}-{}-{nonce}.json",
+            std::process::id()
+        ))
+    }
+
+    #[test]
+    fn history_persists_latest_visit_and_deduplicates_urls() {
+        let path = temporary_path("history");
+        record_history(&path, "https://example.com/first#section", "Primera").unwrap();
+        record_history(&path, "https://example.org/", "Segunda").unwrap();
+        record_history(&path, "https://example.com/first", "Primera actualizada").unwrap();
+
+        let entries = read_stored_pages(&path).unwrap();
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[0].url, "https://example.com/first");
+        assert_eq!(entries[0].title, "Primera actualizada");
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn history_rejects_non_web_schemes_without_writing() {
+        let path = temporary_path("invalid-history");
+        assert!(record_history(&path, "javascript:alert(1)", "Unsafe").is_err());
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn bookmarks_are_idempotent_and_can_be_removed() {
+        let path = temporary_path("bookmarks");
+        add_bookmark(&path, "https://example.com/", "Example").unwrap();
+        add_bookmark(&path, "https://example.com/#top", "Example updated").unwrap();
+        assert_eq!(read_stored_pages(&path).unwrap().len(), 1);
+
+        remove_bookmark(&path, "https://example.com/").unwrap();
+        assert!(read_stored_pages(&path).unwrap().is_empty());
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn clearing_history_does_not_remove_bookmarks() {
+        let history = temporary_path("history-clear");
+        let bookmarks = temporary_path("bookmarks-preserved");
+        record_history(&history, "https://example.com/", "Example").unwrap();
+        add_bookmark(&bookmarks, "https://example.com/", "Example").unwrap();
+        clear_history(&history).unwrap();
+
+        assert!(read_stored_pages(&history).unwrap().is_empty());
+        assert_eq!(read_stored_pages(&bookmarks).unwrap().len(), 1);
+        let _ = fs::remove_file(bookmarks);
+    }
+
+    #[test]
+    fn malformed_store_is_not_silently_overwritten() {
+        let path = temporary_path("corrupt");
+        fs::write(&path, b"{not-json").unwrap();
+        assert!(record_history(&path, "https://example.com/", "Example").is_err());
+        assert_eq!(fs::read(&path).unwrap(), b"{not-json");
+        let _ = fs::remove_file(path);
     }
 }
