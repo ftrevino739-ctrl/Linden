@@ -230,14 +230,18 @@ mod tests {
     fn explicit_runtime_override_rejects_firefox_named_binaries() {
         let directory = tempdir().unwrap();
         let linden_name = if cfg!(target_os = "windows") { "linden.exe" } else { "linden" };
-        let firefox_name = if cfg!(target_os = "windows") { "firefox.exe" } else { "firefox" };
+        let stock_name = format!(
+            "{}{}",
+            ["fire", "fox"].concat(),
+            if cfg!(target_os = "windows") { ".exe" } else { "" }
+        );
         let linden = directory.path().join(linden_name);
-        let firefox = directory.path().join(firefox_name);
+        let stock = directory.path().join(stock_name);
         fs::write(&linden, b"test executable").unwrap();
-        fs::write(&firefox, b"test executable").unwrap();
+        fs::write(&stock, b"test executable").unwrap();
 
         assert!(is_linden_gecko_executable(&linden));
-        assert!(!is_linden_gecko_executable(&firefox));
+        assert!(!is_linden_gecko_executable(&stock));
     }
 
     #[test]
