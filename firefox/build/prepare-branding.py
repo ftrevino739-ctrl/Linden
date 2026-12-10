@@ -38,6 +38,37 @@ def parse_arguments() -> argparse.Namespace:
     return parser.parse_args()
 
 
+
+def patch_browser_app_identity(source_directory: Path) -> None:
+    configure_path = source_directory / "browser" / "moz.configure"
+    if not configure_path.is_file():
+        raise SystemExit(f"Firefox browser moz.configure was not found at {configure_path}")
+
+    original = configure_path.read_text(encoding="utf-8")
+    replacements = (
+        (
+            'imply_option("MOZ_APP_VENDOR", "Mozilla")',
+            'imply_option("MOZ_APP_VENDOR", "Linden")',
+        ),
+        (
+            'imply_option("MOZ_APP_ID", "{ec8030f7-c20a-464f-9b0e-13a3a9e97384}")',
+            'imply_option("MOZ_APP_ID", "{4d2c9e62-8f41-4ad3-a2b7-1d8c6a7f90b3}")',
+        ),
+    )
+    updated = original
+    for upstream_line, linden_line in replacements:
+        if updated.count(linden_line) == 1 and upstream_line not in updated:
+            continue
+        if updated.count(upstream_line) != 1 or linden_line in updated:
+            raise SystemExit(
+                "Mozilla's browser/moz.configure no longer matches the pinned "
+                "application identity defaults; update the Linden branding patch."
+            )
+        updated = updated.replace(upstream_line, linden_line, 1)
+
+    if updated != original:
+        configure_path.write_text(updated, encoding="utf-8")
+
 def replace_brand_names(branding_directory: Path) -> None:
     property_pattern = re.compile(
         r"^(brandShorterName|brandShortName|brandFullName)\s*=.*$",
@@ -346,6 +377,7 @@ def prepare_branding(source_directory: Path, skip_icon_rendering: bool) -> Path:
         )
     configure_path.write_text(configure_text, encoding="utf-8")
 
+    patch_browser_app_identity(source_directory)
     replace_brand_names(target_branding)
     update_branding_resources(target_branding)
     content_directory = target_branding / "content"
