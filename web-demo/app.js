@@ -328,6 +328,38 @@
     if (event.target === aboutDialog) aboutDialog.close();
   });
 
+  const installButton = $("#install-button");
+  let deferredInstallPrompt = null;
+
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+    installButton.hidden = false;
+  });
+
+  installButton.addEventListener("click", async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    const choice = await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    installButton.hidden = true;
+    if (choice?.outcome === "accepted") showToast("Linden se añadió a tus aplicaciones.");
+  });
+
+  window.addEventListener("appinstalled", () => {
+    deferredInstallPrompt = null;
+    installButton.hidden = true;
+    showToast("Linden se instaló correctamente.");
+  });
+
+  if ("serviceWorker" in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register("./sw.js", { scope: "./" })
+      .catch(() => showToast("No se pudo preparar la versión sin conexión."));
+  }
+
+  window.addEventListener("offline", () => showToast("Sin conexión. Las búsquedas necesitan Internet."));
+  window.addEventListener("online", () => showToast("Conexión restablecida."));
+
   renderRecent();
   const initialQuery = new URL(window.location.href).searchParams.get("q") || "";
   navigationEntries = [initialQuery];
