@@ -356,6 +356,11 @@ test("sidebar opens a provider even when clipboard access is rejected", async ()
 
 test("Gecko build configs select Linden Firefox Desktop and enable artifact builds", () => {
   const buildDirectory = path.join(root, "firefox", "build");
+  const brandingScript = fs.readFileSync(path.join(buildDirectory, "prepare-branding.py"), "utf8");
+
+  assert.match(brandingScript, /patch_browser_app_identity\(source_directory\)/);
+  assert.match(brandingScript, /imply_option\("MOZ_APP_VENDOR", "Linden"\)/);
+  assert.match(brandingScript, /imply_option\("MOZ_APP_ID", "\{4d2c9e62-8f41-4ad3-a2b7-1d8c6a7f90b3\}"\)/);
 
   for (const platform of ["win", "linux", "macos"]) {
     const config = fs.readFileSync(
@@ -368,8 +373,8 @@ test("Gecko build configs select Linden Firefox Desktop and enable artifact buil
     assert.match(config, /^ac_add_options --with-branding=browser\/branding\/linden$/m);
     assert.match(config, /^ac_add_options --with-app-name=linden$/m);
     assert.match(config, /^ac_add_options --with-app-basename=Linden$/m);
-    assert.match(config, /^export MOZ_APP_ID=\{4d2c9e62-8f41-4ad3-a2b7-1d8c6a7f90b3\}$/m);
-    assert.match(config, /^export MOZ_APP_VENDOR=Linden$/m);
+    assert.doesNotMatch(config, /^export MOZ_APP_ID=/m);
+    assert.doesNotMatch(config, /^export MOZ_APP_VENDOR=/m);
     assert.match(config, /^export MOZ_APP_PROFILE=linden$/m);
     assert.doesNotMatch(config, /--enable-application=browser/);
     assert.equal(
@@ -518,6 +523,11 @@ test("Gecko branding preparation copies Mozilla assets and applies Linden identi
     fs.mkdirSync(path.join(upstreamBranding, "locales", "en-US"), { recursive: true });
     fs.writeFileSync(path.join(sourceDirectory, "mach"), "", "utf8");
     fs.writeFileSync(
+      path.join(sourceDirectory, "browser", "moz.configure"),
+      'imply_option("MOZ_APP_VENDOR", "Mozilla")\\nimply_option("MOZ_APP_ID", "{ec8030f7-c20a-464f-9b0e-13a3a9e97384}")\\n',
+      "utf8"
+    );
+    fs.writeFileSync(
       path.join(upstreamBranding, "moz.build"),
       "DIRS += [\"content\", \"locales\"]\n",
       "utf8"
@@ -575,6 +585,9 @@ test("Gecko branding preparation copies Mozilla assets and applies Linden identi
       execution.stderr || execution.stdout || "Linden branding preparation failed."
     );
     assert.ok(fs.existsSync(path.join(targetBranding, "moz.build")));
+    const browserConfigure = fs.readFileSync(path.join(sourceDirectory, "browser", "moz.configure"), "utf8");
+    assert.match(browserConfigure, /imply_option\\("MOZ_APP_VENDOR", "Linden"\\)/);
+    assert.match(browserConfigure, /imply_option\\("MOZ_APP_ID", "\\{4d2c9e62-8f41-4ad3-a2b7-1d8c6a7f90b3\\}"\\)/);
     assert.match(
       fs.readFileSync(path.join(targetBranding, "configure.sh"), "utf8"),
       /MOZ_APP_DISPLAYNAME=Linden/
