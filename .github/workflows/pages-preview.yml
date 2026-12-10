@@ -42,6 +42,7 @@ jobs:
           grep -Fq '?q=' web-demo/README.md
           grep -Fq 'rel="manifest"' web-demo/index.html
           grep -Fq 'serviceWorker.register' web-demo/app.js
+          grep -Fq '#install-button:not([hidden])' web-demo/styles.css
           python3 - <<'PY'
           from html.parser import HTMLParser
           from pathlib import Path
