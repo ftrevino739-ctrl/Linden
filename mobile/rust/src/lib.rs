@@ -10,7 +10,6 @@ use url::Url;
 
 const SEARCH_ORIGIN: &str = "https://example.org";
 
-
 const HISTORY_LIMIT: usize = 100;
 const BOOKMARK_LIMIT: usize = 200;
 static STORE_WRITE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
@@ -33,8 +32,9 @@ fn normalize_stored_url(value: &str) -> Result<String, String> {
 
 fn read_stored_pages(path: &Path) -> Result<Vec<StoredPage>, String> {
     match fs::read(path) {
-        Ok(bytes) => serde_json::from_slice(&bytes)
-            .map_err(|error| format!("El archivo de Linden no se pudo leer; no se modificó: {error}")),
+        Ok(bytes) => serde_json::from_slice(&bytes).map_err(|error| {
+            format!("El archivo de Linden no se pudo leer; no se modificó: {error}")
+        }),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
         Err(error) => Err(format!("No se pudo leer el almacenamiento de Linden: {error}")),
     }
@@ -62,10 +62,12 @@ fn write_stored_pages(path: &Path, entries: &[StoredPage]) -> Result<(), String>
             .create_new(true)
             .open(&temporary)
             .map_err(|error| format!("No se pudo crear el archivo temporal de Linden: {error}"))?;
-        file.write_all(&contents)
-            .map_err(|error| format!("No se pudo escribir el archivo temporal de Linden: {error}"))?;
-        file.sync_all()
-            .map_err(|error| format!("No se pudo confirmar el archivo temporal de Linden: {error}"))?;
+        file.write_all(&contents).map_err(|error| {
+            format!("No se pudo escribir el archivo temporal de Linden: {error}")
+        })?;
+        file.sync_all().map_err(|error| {
+            format!("No se pudo confirmar el archivo temporal de Linden: {error}")
+        })?;
         drop(file);
         fs::rename(&temporary, path)
             .map_err(|error| format!("No se pudo reemplazar el almacenamiento de Linden: {error}"))
@@ -266,7 +268,10 @@ pub fn resolve_input(input: &str) -> String {
 
     let candidate = format!("https://{value}");
     if let Ok(url) = Url::parse(&candidate) {
-        if value.contains('.') && !value.chars().any(char::is_whitespace) && url.host_str().is_some() {
+        if value.contains('.')
+            && !value.chars().any(char::is_whitespace)
+            && url.host_str().is_some()
+        {
             return url.to_string();
         }
     }
@@ -318,10 +323,15 @@ fn parse_search_results(provider_json: &str, limit: usize) -> Vec<SearchResult> 
     let mut results = Vec::new();
     let mut seen = std::collections::HashSet::new();
     for item in items.iter().take(limit.max(1)) {
-        let Some(title) = item["title"].as_str().map(str::trim).filter(|value| !value.is_empty()) else {
+        let Some(title) = item["title"]
+            .as_str()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        else {
             continue;
         };
-        let slug = url::form_urlencoded::byte_serialize(title.replace(' ', "_").as_bytes()).collect::<String>();
+        let slug = url::form_urlencoded::byte_serialize(title.replace(' ', "_").as_bytes())
+            .collect::<String>();
         let url = format!("https://es.wikipedia.org/wiki/{slug}");
         if !seen.insert(url.clone()) {
             continue;
