@@ -10,7 +10,7 @@
 
   function safeSnippet(markup) {
     const documentFragment = new DOMParser().parseFromString(String(markup || ""), "text/html");
-    return (documentFragment.body.textContent || "").replace(/\\s+/g, " ").trim();
+    return (documentFragment.body.textContent || "").replace(/\s+/g, " ").trim();
   }
 
   function makeResult(item) {
