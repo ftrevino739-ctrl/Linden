@@ -81,6 +81,11 @@ class GeckoBuildTests(unittest.TestCase):
             (source / "browser" / "config").mkdir(parents=True)
             (source / "mach").write_text("#!/usr/bin/env python3\n", encoding="utf-8")
             (source / "browser" / "config" / "version.txt").write_text("162.0\n", encoding="utf-8")
+            (source / "browser" / "moz.configure").write_text(
+                'imply_option("MOZ_APP_VENDOR", "Mozilla")\\n'
+                'imply_option("MOZ_APP_ID", "{ec8030f7-c20a-464f-9b0e-13a3a9e97384}")\\n',
+                encoding="utf-8",
+            )
             (source_branding / "moz.build").write_text("# fixture\n", encoding="utf-8")
             (source_branding / "configure.sh").write_text(
                 "MOZ_APP_DISPLAYNAME=Firefox\nMOZ_MACBUNDLE_ID=org.mozilla.firefox\n",
