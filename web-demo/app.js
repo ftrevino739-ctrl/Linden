@@ -20,6 +20,8 @@
   let toastTimer = null;
   let navigationEntries = [];
   let navigationIndex = -1;
+  let newsStories = [];
+  let selectedNewsCategory = "all";
 
   function getRecent() {
     try {
@@ -79,6 +81,118 @@
 
       button.append(icon, label, time);
       host.append(button);
+    }
+  }
+
+
+  function safeNewsUrl(value) {
+    try {
+      const url = new URL(String(value || ""));
+      if (url.protocol !== "https:" || !url.hostname || url.username || url.password) return "";
+      return url.href;
+    } catch {
+      return "";
+    }
+  }
+
+  function renderNews() {
+    const host = $("#news-grid");
+    if (!host) return;
+    host.replaceChildren();
+    const stories = newsStories.filter((story) =>
+      selectedNewsCategory === "all" || story.category === selectedNewsCategory
+    ).slice(0, 12);
+
+    if (!stories.length) {
+      const empty = document.createElement("p");
+      empty.className = "news-empty";
+      empty.textContent = newsStories.length
+        ? "No hay titulares en esta categoría."
+        : "Las noticias no están disponibles ahora. Vuelve a intentarlo cuando tengas conexión.";
+      host.append(empty);
+      return;
+    }
+
+    for (const story of stories) {
+      const link = safeNewsUrl(story.link);
+      if (!link) continue;
+
+      const card = document.createElement("article");
+      card.className = "story";
+      const imageUrl = safeNewsUrl(story.image);
+      if (imageUrl) {
+        const visual = document.createElement("div");
+        visual.className = "story-visual";
+        const image = document.createElement("img");
+        image.src = imageUrl;
+        image.alt = "";
+        image.loading = "lazy";
+        image.referrerPolicy = "no-referrer";
+        visual.append(image);
+        card.append(visual);
+      } else {
+        const visual = document.createElement("div");
+        visual.className = "story-visual fallback-visual";
+        visual.setAttribute("aria-hidden", "true");
+        card.append(visual);
+      }
+
+      const meta = document.createElement("div");
+      meta.className = "story-meta";
+      const label = document.createElement("span");
+      label.textContent = String(story.label || "Noticias");
+      const time = document.createElement("time");
+      const parsedDate = new Date(story.date || story.publishedAt || "");
+      if (!Number.isNaN(parsedDate.getTime())) {
+        time.textContent = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short" }).format(parsedDate);
+        time.dateTime = parsedDate.toISOString();
+      }
+      meta.append(label, time);
+
+      const heading = document.createElement("h3");
+      const titleLink = document.createElement("a");
+      titleLink.href = link;
+      titleLink.target = "_blank";
+      titleLink.rel = "noopener noreferrer";
+      titleLink.textContent = String(story.title || "Noticia");
+      heading.append(titleLink);
+
+      const description = document.createElement("p");
+      description.textContent = String(story.description || "").replace(/<[^>]*>/g, "").slice(0, 180);
+
+      const read = document.createElement("a");
+      read.className = "read";
+      read.href = link;
+      read.target = "_blank";
+      read.rel = "noopener noreferrer";
+      read.textContent = "Leer noticia ↗";
+
+      card.dataset.category = String(story.category || "world");
+      card.append(meta, heading, description, read);
+      host.append(card);
+    }
+  }
+
+  async function loadNews() {
+    const updated = $("#news-updated");
+    try {
+      const response = await fetch("./news.json", { cache: "no-store" });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const payload = await response.json();
+      newsStories = Array.isArray(payload.stories)
+        ? payload.stories.filter((story) =>
+            story && ["world", "sport", "business", "entertainment", "technology"].includes(story.category) &&
+            String(story.title || "").trim() && safeNewsUrl(story.link)
+          )
+        : [];
+      renderNews();
+      updated.textContent = payload.updatedAt
+        ? "Actualizado " + new Intl.DateTimeFormat("es-MX", { hour: "2-digit", minute: "2-digit" }).format(new Date(payload.updatedAt))
+        : "Fuente: BBC News";
+    } catch (error) {
+      newsStories = [];
+      renderNews();
+      updated.textContent = "Noticias temporalmente no disponibles";
     }
   }
 
@@ -322,6 +436,17 @@
     showToast("Historial local eliminado.");
   });
 
+  $(".news .filters").querySelectorAll(".filter").forEach((button) => {
+    button.addEventListener("click", () => {
+      selectedNewsCategory = button.dataset.category || "all";
+      $(".news .filter.active")?.classList.remove("active");
+      button.classList.add("active");
+      button.setAttribute("aria-pressed", "true");
+      $(".news .filter:not(.active)")?.setAttribute("aria-pressed", "false");
+      renderNews();
+    });
+  });
+
   $("#about-button").addEventListener("click", () => aboutDialog.showModal());
   $("#close-about").addEventListener("click", () => aboutDialog.close());
   aboutDialog.addEventListener("click", (event) => {
@@ -361,6 +486,7 @@
   window.addEventListener("online", () => showToast("Conexión restablecida."));
 
   renderRecent();
+  loadNews();
   const initialQuery = new URL(window.location.href).searchParams.get("q") || "";
   navigationEntries = [initialQuery];
   navigationIndex = 0;
