@@ -17,12 +17,12 @@ const manifest = JSON.parse(read("manifest.json"));
 test("standalone iOS home renders only Linden branding and search", () => {
   const mobileRust = fs.readFileSync(path.join(root, "mobile", "rust", "src", "lib.rs"), "utf8");
   const mobileSwift = fs.readFileSync(path.join(root, "mobile", "ios", "Linden", "BrowserScreen.swift"), "utf8");
-  assert.match(mobileRust, /placeholder=\\\"Buscar\\\"/);
-  assert.match(mobileRust, /id=\\\"search-form\\\"/);
+  assert.match(mobileRust, /placeholder="Buscar"/);
+  assert.match(mobileRust, /id="search-form"/);
   assert.doesNotMatch(mobileRust, /Noticias más recientes|Visitados recientemente|news-attribution|recent-sites/i);
-  assert.match(mobileSwift, /private func loadHome\\(\\)/);
-  assert.doesNotMatch(mobileSwift, /LindenNewsStory|feeds\\.bbci\\.co\\.uk|fetchNewsStories|RSSParser/i);
-  assert.doesNotMatch(mobileRust + mobileSwift, /browser\\.(history|storage|favicons)/i);
+  assert.match(mobileSwift, /private func loadHome\(\)/);
+  assert.doesNotMatch(mobileSwift, /LindenNewsStory|feeds\.bbci\.co\.uk|fetchNewsStories|RSSParser/i);
+  assert.doesNotMatch(mobileRust + mobileSwift, /browser\.(history|storage|favicons)/i);
 });
 
 test("GitHub Pages home contains only Linden branding and one search field", () => {
@@ -31,8 +31,8 @@ test("GitHub Pages home contains only Linden branding and one search field", () 
   const workflow = fs.readFileSync(path.join(root, ".github", "workflows", "pages-preview.yml"), "utf8");
   assert.match(pages, /id="search-form"/);
   assert.match(pages, /id="query"/);
-  assert.match(pages, /linden-drop\\.svg/);
-  assert.match(script, /es\\.wikipedia\\.org\\/w\\/api\\.php/);
+  assert.match(pages, /linden-drop\.svg/);
+  assert.match(script, /es\.wikipedia\.org\/w\/api\.php/);
   assert.doesNotMatch(pages, /news|recent|shortcut|Wikipedia|UN NUEVO PUNTO|Búsqueda disponible/i);
   assert.doesNotMatch(workflow, /Generate static Linden news feed from BBC RSS/);
   assert.match(workflow, /id="search-form"/);
@@ -75,15 +75,15 @@ test("new tab exposes only the Linden logo and search field", () => {
 
 test("new-tab script parses and routes searches through the local Linden gateway", () => {
   assert.doesNotThrow(() => new vm.Script(js, { filename: "app.js" }));
-  assert.match(js, /127\\.0\\.0\\.1:8787/);
-  assert.match(js, /api\\/search\\?category=general/);
+  assert.match(js, /127\.0\.0\.1:8787/);
+  assert.match(js, /api\/search\?category=general/);
   assert.match(js, /noopener noreferrer/);
   assert.match(js, /textContent/);
   assert.doesNotMatch(js, /category=(?:images|news|videos|shopping|maps)/);
 });
 
 test("search-only new tab uses restrained responsive styling", () => {
-  assert.match(css, /color-scheme:\\s*dark/);
+  assert.match(css, /color-scheme:\s*dark/);
   assert.match(css, /#101113/);
   assert.match(css, /#191a1c/);
   assert.match(css, /@media/);
@@ -189,7 +189,7 @@ test("Rust gateway blends local index matches with upstream search", () => {
 
 test("new tab keeps history, bookmarklets and news off the start screen", () => {
   assert.doesNotMatch(html, /history-dialog|bookmarklets-dialog|recent-grid|news-grid|quick-actions/i);
-  assert.doesNotMatch(js, /browser\\.history|browser\\.favicons|bookmarklet/i);
+  assert.doesNotMatch(js, /browser\.history|browser\.favicons|bookmarklet/i);
 });
 
 test("Linden Start uses a matte dark palette and a quiet brass accent", () => {
@@ -204,10 +204,10 @@ test("Linden Start uses a matte dark palette and a quiet brass accent", () => {
 
 test("new-tab search rejects unsafe URLs before creating result links", () => {
   assert.match(js, /function safeUrl/);
-  assert.match(js, /url\\.protocol/);
-  assert.match(js, /url\\.username/);
+  assert.match(js, /url\.protocol/);
+  assert.match(js, /url\.username/);
   assert.match(js, /rel = "noopener noreferrer"/);
-  assert.match(js, /textContent = String\\(item\\.title/);
+  assert.match(js, /textContent = String\(item\.title/);
 });
 
 test("Firefox sidebar exposes provider selection and safe page-context sharing", () => {
@@ -730,7 +730,7 @@ test("Gecko package instructions stage dist bin before creating platform install
 });
 test("new-tab result rendering treats provider text as untrusted text", () => {
   assert.match(js, /safeUrl/);
-  assert.match(js, /textContent = String\\(item\\.title/);
+  assert.match(js, /textContent = String\(item\.title/);
   assert.match(js, /textContent = String\\(item\\.content/);
   assert.doesNotMatch(js, /innerHTML/);
   assert.match(js, /noopener noreferrer/);
