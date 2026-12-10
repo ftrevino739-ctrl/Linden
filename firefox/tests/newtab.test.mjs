@@ -92,6 +92,14 @@ test("desktop Gecko runtime accepts only source-built Linden executable names", 
   assert.doesNotMatch(runtime, /firefox\.exe|firefox-bin|Firefox\.app|\/firefox/);
 });
 
+test("Windows installer smoke test exercises the Rust launcher with bundled Linden Gecko", () => {
+  const workflow = fs.readFileSync(path.join(root, ".github", "workflows", "desktop-build.yml"), "utf8");
+  assert.match(workflow, /linden-windows-launch-smoke/);
+  assert.match(workflow, /Get-CimInstance Win32_Process/);
+  assert.match(workflow, /Rust launcher did not start the bundled Gecko process/);
+  assert.match(workflow, /Rust launcher did not prepare Linden's Gecko profile/);
+});
+
 test("desktop packages build Gecko from the pinned Mozilla source, not an installed Firefox", () => {
   const workflow = fs.readFileSync(path.join(root, ".github", "workflows", "desktop-build.yml"), "utf8");
   const sourceBuild = fs.readFileSync(path.join(root, "firefox", "build", "build-gecko.sh"), "utf8");
