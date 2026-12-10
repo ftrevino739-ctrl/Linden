@@ -134,6 +134,21 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or $selectedGecko -ne $geckoBinary) {
             throw "Linden did not select the Gecko runtime inside the installer: $selectedGecko"
           }
+
+          # Launch the packaged, source-built Linden Gecko directly in headless mode.
+          # This proves the installed app does not delegate browsing to a system Firefox.
+          $headlessProfile = Join-Path $env:RUNNER_TEMP 'LindenGeckoSmokeProfile'
+          $screenshot = Join-Path $env:RUNNER_TEMP 'LindenGeckoSmoke.png'
+          New-Item -ItemType Directory -Path $headlessProfile -Force | Out-Null
+          $geckoProcess = Start-Process -FilePath $geckoBinary -ArgumentList @('-headless','-profile',$headlessProfile,'--screenshot',$screenshot,'https://example.com/') -PassThru
+          if (-not $geckoProcess.WaitForExit(90000)) {
+            Stop-Process -Id $geckoProcess.Id -Force -ErrorAction SilentlyContinue
+            throw "Bundled Linden Gecko did not finish its headless navigation smoke test."
+          }
+          $geckoProcess.Refresh()
+          if ($geckoProcess.ExitCode -ne 0 -or !(Test-Path $screenshot) -or (Get-Item $screenshot).Length -lt 1024) {
+            throw "Bundled Linden Gecko failed to render the smoke-test page."
+          }
           $registered = Get-ItemPropertyValue -Path 'HKCU:\Software\RegisteredApplications' -Name 'Linden'
           if ($registered -ne 'Software\Linden\Linden\Capabilities') {
             throw "Linden was not registered in Windows Default Apps capabilities"
