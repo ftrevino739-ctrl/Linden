@@ -578,10 +578,7 @@ mod tests {
 
     #[test]
     fn hola_opens_search_instead_of_a_third_party_search_page() {
-        assert_eq!(
-            resolve_input("hola"),
-            "https://example.org/search?q=hola"
-        );
+        assert_eq!(resolve_input("hola"), "https://example.org/search?q=hola");
     }
 
     #[test]
@@ -633,7 +630,6 @@ mod tests {
         assert!(html.contains("Texto seguro"));
     }
 
-
     #[test]
     fn search_page_uses_linden_branding_and_escapes_query_text() {
         let html = render_search_html("<script>alert(1)</script>", "");
@@ -643,7 +639,6 @@ mod tests {
         assert!(!html.contains("<script>alert(1)</script>"));
     }
 }
-
 
 #[cfg(test)]
 mod browser_store_tests {
