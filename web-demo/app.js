@@ -441,8 +441,9 @@
       selectedNewsCategory = button.dataset.category || "all";
       $(".news .filter.active")?.classList.remove("active");
       button.classList.add("active");
-      button.setAttribute("aria-pressed", "true");
-      $(".news .filter:not(.active)")?.setAttribute("aria-pressed", "false");
+      document.querySelectorAll(".news .filter").forEach((item) => {
+        item.setAttribute("aria-pressed", String(item === button));
+      });
       renderNews();
     });
   });
