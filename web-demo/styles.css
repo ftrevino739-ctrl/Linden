@@ -230,3 +230,29 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+
+/* Linden home news feed */
+.news { width: 100%; margin: 34px auto 42px; padding-bottom: 14px; }
+.filters { display: flex; flex-wrap: wrap; gap: 22px; margin: 0 0 16px; padding: 0 2px; }
+.filter { min-height: 34px; padding: 5px 0; border: 0; border-bottom: 1px solid transparent; background: transparent; color: #a7a9af; font-size: 12px; cursor: pointer; }
+.filter:hover { color: #eeeef0; }
+.filter.active { border-bottom-color: var(--gold); color: #eadbb9; font-weight: 650; }
+.news-panel { padding: 18px 0 10px; border-top: 1px solid var(--line); }
+.news-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); align-items: stretch; gap: 15px; }
+.story { display: flex; min-width: 0; min-height: 255px; flex-direction: column; overflow: hidden; padding: 0 0 13px; border-bottom: 1px solid rgba(255,255,255,.12); background: transparent; }
+.story-visual { height: 132px; flex: none; overflow: hidden; border-radius: 8px; background: #232427; }
+.story-visual img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.fallback-visual { background: linear-gradient(135deg,#282a2f,#1b1c20); }
+.story-meta { display: flex; justify-content: space-between; gap: 8px; margin: 11px 0 7px; color: var(--gold-light); font-size: 10px; }
+.story-meta time { color: #999995; }
+.story h3 { margin: 0 0 7px; color: #e6e7e9; font-size: 13px; font-weight: 650; line-height: 1.45; }
+.story h3 a { color: inherit; text-decoration: none; }
+.story h3 a:hover { color: #f0dfb6; text-decoration: underline; text-underline-offset: 3px; }
+.story p { margin: 0 0 11px; color: #b1b3b9; font-size: 11px; line-height: 1.55; }
+.story .read { margin: auto 0 0; color: #cbb487; font-size: 10px; font-weight: 650; text-decoration: none; }
+.story .read:hover { text-decoration: underline; }
+.news-empty { grid-column: 1/-1; padding: 28px 10px; color: #a5a6ac; font-size: 12px; }
+.shortcut-icon.bbc { font-family: Arial,sans-serif; font-size: 9px; font-weight: 800; letter-spacing: -.05em; }
+@media (max-width: 900px) { .news-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 680px) { .news { margin-top: 22px; } .filters { gap: 14px; overflow-x: auto; flex-wrap: nowrap; } .filter { flex: 0 0 auto; font-size: 11px; } .news-grid { grid-template-columns: 1fr; gap: 13px; } .story { min-height: 0; padding-bottom: 15px; } .story-visual { height: 185px; } .story h3 { font-size: 14px; } .story p { font-size: 12px; } }
