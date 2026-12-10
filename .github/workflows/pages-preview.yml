@@ -67,6 +67,9 @@ jobs:
           test -s web-demo/assets/linden-icon-180.png
           test -s web-demo/assets/linden-icon-192.png
           test -s web-demo/assets/linden-icon-512.png
+          test "$(identify -format '%wx%h' web-demo/assets/linden-icon-180.png)" = "180x180"
+          test "$(identify -format '%wx%h' web-demo/assets/linden-icon-192.png)" = "192x192"
+          test "$(identify -format '%wx%h' web-demo/assets/linden-icon-512.png)" = "512x512"
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4
         with:
