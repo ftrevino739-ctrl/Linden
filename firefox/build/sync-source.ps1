@@ -83,9 +83,7 @@ foreach ($candidate in $remotes) {
 if (-not $remoteName) {
   $remoteName = "linden-upstream"
   $suffix = 1
-  while ($true) {
-    & git -C $SourceDirectory remote get-url $remoteName *> $null
-    if ($LASTEXITCODE -ne 0) { break }
+  while ($remotes -contains $remoteName) {
     $remoteName = "linden-upstream-$suffix"
     $suffix++
   }
