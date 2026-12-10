@@ -212,7 +212,7 @@ jobs:
             mobile/rust/target/aarch64-apple-ios-sim/release/liblinden_mobile_core.a \
             mobile/rust/target/x86_64-apple-ios/release/liblinden_mobile_core.a \
             -output mobile/ios/Frameworks/liblinden_mobile_core.a
-          lipo -verify_arch arm64 x86_64 mobile/ios/Frameworks/liblinden_mobile_core.a
+          lipo mobile/ios/Frameworks/liblinden_mobile_core.a -verify_arch arm64 x86_64
           xcodebuild \
             -project mobile/ios/Linden.xcodeproj \
             -scheme Linden \
