@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0d0e10">
-  <meta name="description" content="Linden · una experiencia de búsqueda web de prueba.">
+  <meta name="description" content="Linden Browser · búsqueda y navegación web desde una interfaz propia.">
   <meta name="linden-native-search-route" content="/search?q=">
-  <title>Linden — Search</title>
+  <title>Linden Browser</title>
   <link rel="icon" href="./assets/linden-drop.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
   <script src="./app.js" defer></script>
@@ -18,14 +18,14 @@
   <header class="topbar">
     <a class="brand" href="./" id="brand-home" aria-label="Linden, inicio">
       <img src="./assets/linden-drop.svg" alt="" class="brand-mark">
-      <span class="brand-copy"><strong>LINDEN</strong><small>SEARCH</small></span>
+      <span class="brand-copy"><strong>LINDEN</strong><small>BROWSER</small></span>
     </a>
 
     <div class="topbar-center">
       <span class="status-dot"></span>
-      <span>WEB PREVIEW</span>
+      <span>LINDEN BROWSER</span>
       <span class="status-divider"></span>
-      <span class="engine-label">DEMO PÚBLICA</span>
+      <span class="engine-label">VERSIÓN WEB</span>
     </div>
 
     <nav class="top-actions" aria-label="Navegación principal">
@@ -54,7 +54,7 @@
         </div>
         <p class="eyebrow">UN NUEVO PUNTO DE PARTIDA</p>
         <h1 id="hero-title">Explora con <span>Linden.</span></h1>
-        <p class="hero-description">Una experiencia de búsqueda más clara, tranquila y tuya.</p>
+        <p class="hero-description">Busca y abre resultados desde una interfaz propia de Linden.</p>
 
         <form class="search-box" id="search-form" role="search">
           <svg class="search-symbol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
@@ -66,7 +66,7 @@
           </button>
         </form>
 
-        <div class="search-note"><span class="lock-mark">✳</span> Búsqueda de demostración · sin cuenta ni registro</div>
+        <div class="search-note"><span class="lock-mark">✳</span> Búsqueda disponible · fuente actual: Wikipedia</div>
       </div>
 
       <section class="home-lower" aria-label="Accesos y búsquedas recientes">
@@ -97,7 +97,7 @@
       <div class="results-toolbar">
         <div class="results-brand">
           <img src="./assets/linden-drop.svg" alt="" class="mini-mark">
-          <span>SEARCH <small>· LINDEN</small></span>
+          <span>BROWSER <small>· LINDEN</small></span>
         </div>
         <form class="search-box compact-search" id="results-search-form" role="search">
           <svg class="search-symbol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
@@ -137,18 +137,18 @@
 
     <footer class="site-footer">
       <div class="footer-brand"><img src="./assets/linden-drop.svg" alt=""><span>LINDEN</span></div>
-      <p>Web Preview <span>·</span> Interfaz experimental de Linden</p>
+      <p>Linden Browser <span>·</span> Versión web</p>
       <a href="https://github.com/ftrevino739-ctrl/Linden" target="_blank" rel="noopener noreferrer">Código fuente <span>↗</span></a>
     </footer>
   </main>
 
   <dialog id="about-dialog" class="about-dialog">
-    <div class="dialog-top"><div class="dialog-brand"><img src="./assets/linden-drop.svg" alt=""><span>LINDEN <small>WEB PREVIEW</small></span></div><button id="close-about" class="close-dialog" type="button" aria-label="Cerrar">×</button></div>
-    <h2>Una prueba de Linden en la web.</h2>
-    <p>Esta versión sirve para probar el diseño adaptable, la búsqueda, el historial del navegador y el flujo de Search desde GitHub Pages.</p>
-    <div class="dialog-note"><strong>Qué sí prueba</strong><span>Interfaz, navegación, adaptación a tabletas, búsquedas recientes y resultados de la API pública de Wikipedia.</span></div>
-    <div class="dialog-note"><strong>Qué todavía no prueba</strong><span>GeckoView, WKWebView, el servicio de búsqueda Rust local ni el índice web propio de Linden.</span></div>
-    <p class="dialog-foot">No es todavía el navegador de escritorio ni reemplaza las aplicaciones nativas.</p>
+    <div class="dialog-top"><div class="dialog-brand"><img src="./assets/linden-drop.svg" alt=""><span>LINDEN <small>BROWSER · WEB</small></span></div><button id="close-about" class="close-dialog" type="button" aria-label="Cerrar">×</button></div>
+    <h2>Linden Browser para la web.</h2>
+    <p>Esta versión web ofrece la interfaz de Linden, búsquedas y navegación del historial en GitHub Pages.</p>
+    <div class="dialog-note"><strong>Qué sí prueba</strong><span>Interfaz adaptable, búsquedas, historial local y resultados de la API pública de Wikipedia.</span></div>
+    <div class="dialog-note"><strong>Qué todavía no prueba</strong><span>Esta página usa el motor del navegador que la abre. No puede ejecutar Gecko ni sustituir el navegador del dispositivo; eso corresponde a las aplicaciones nativas.</span></div>
+    <p class="dialog-foot">Las aplicaciones nativas de Linden incluyen su propio motor Gecko en escritorio. iOS usa el motor web exigido por Apple.</p>
   </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
