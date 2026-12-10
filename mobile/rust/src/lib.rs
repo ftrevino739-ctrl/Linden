@@ -625,7 +625,7 @@ mod tests {
 
     #[test]
     fn search_results_escape_provider_content_and_keep_wikipedia_links() {
-        let provider = r#"{\"query\":{\"search\":[{\"title\":\"<script>alert(1)</script>\",\"snippet\":\"Texto <b>seguro</b>\"}]}}"#;
+        let provider = r#"{"query":{"search":[{"title":"<script>alert(1)</script>","snippet":"Texto <b>seguro</b>"}]}}"#;
         let html = render_search_html("test", provider);
         assert!(html.contains("&lt;script&gt;"));
         assert!(html.contains("https://es.wikipedia.org/wiki/"));
