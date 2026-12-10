@@ -1,6 +1,6 @@
 # Linden Browser · Web
 
-La versión web de Linden está publicada desde GitHub Pages. Incluye una interfaz adaptable, búsqueda pública mediante la API de Wikipedia, historial local y navegación atrás/adelante entre búsquedas. Se puede instalar como aplicación web en navegadores compatibles y conserva la interfaz básica para abrirla sin conexión.
+La versión web de Linden está publicada desde GitHub Pages. Incluye la nueva página de inicio con marca Linden, búsqueda pública mediante la API de Wikipedia, historial local y un panel de noticias con filtros por categoría. Las noticias se preparan como `news.json` durante la publicación a partir de los RSS de BBC News, sin depender de APIs de extensiones de navegador. Se puede instalar como aplicación web en navegadores compatibles y conserva la interfaz y el último archivo de noticias al abrirla sin conexión.
 
 ## Publicación
 
@@ -20,4 +20,4 @@ Las búsquedas se conservan en la URL como `?q=` para que se puedan compartir y 
 
 En Chrome, Edge u otro navegador compatible, usa **Instalar Linden** cuando aparezca el control de instalación o el menú del navegador. En iPhone y iPad, abre el menú **Compartir** de Safari y selecciona **Añadir a pantalla de inicio**.
 
-El service worker guarda la interfaz y sus recursos locales. Sin conexión se puede abrir la carcasa de Linden, pero las búsquedas siguen necesitando Internet porque consultan la API pública de Wikipedia. No se almacena en caché la respuesta de búsqueda ni el contenido de páginas externas.
+El service worker guarda la interfaz, los iconos y el archivo de noticias publicado. Sin conexión se puede abrir la interfaz y leer los titulares de la última publicación; las búsquedas siguen necesitando Internet porque consultan la API pública de Wikipedia. No se almacena en caché el contenido de páginas externas.
