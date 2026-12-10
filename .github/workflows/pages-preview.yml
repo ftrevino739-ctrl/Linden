@@ -38,6 +38,9 @@ jobs:
           node --check web-demo/app.js
           node --check web-demo/sw.js
           python3 -m json.tool web-demo/manifest.webmanifest > /dev/null
+          grep -Fq 'linden-icon-192.png' web-demo/manifest.webmanifest
+          grep -Fq 'linden-icon-512.png' web-demo/manifest.webmanifest
+          grep -Fq 'linden-icon-180.png' web-demo/index.html
           grep -Fq 'LINDEN BROWSER' web-demo/index.html
           grep -Fq '?q=' web-demo/README.md
           grep -Fq 'rel="manifest"' web-demo/index.html
@@ -53,6 +56,17 @@ jobs:
           parser.feed(Path("web-demo/index.html").read_text(encoding="utf-8"))
           print("Linden web preview HTML parsed successfully.")
           PY
+      - name: Generate square PNG icons for browser installation
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
+          magick -background '#0d0e10' -density 600 web-demo/assets/linden-drop.svg -resize '60%x70%' -gravity center -extent 512x512 PNG32:web-demo/assets/linden-icon-512.png
+          magick web-demo/assets/linden-icon-512.png -resize 192x192 PNG32:web-demo/assets/linden-icon-192.png
+          magick web-demo/assets/linden-icon-512.png -resize 180x180 PNG32:web-demo/assets/linden-icon-180.png
+          test -s web-demo/assets/linden-icon-180.png
+          test -s web-demo/assets/linden-icon-192.png
+          test -s web-demo/assets/linden-icon-512.png
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4
         with:
