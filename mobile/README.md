@@ -12,7 +12,7 @@ Android and iOS share a Rust core for address resolution, safe result parsing an
 
 Android embeds Mozilla GeckoView 159 and uses a native Kotlin UI plus the shared Rust core through JNI. GeckoView renders actual pages and Linden Search results.
 
-iOS uses Apple's WKWebView with the same Rust core through a C interface. This iOS target is not Gecko; GeckoView is the Android embedding component, while iOS uses the platform WebKit engine.
+iOS uses Apple's WKWebView with the same Rust core through a C interface. This iOS target is not Gecko; GeckoView is the Android embedding component, while iOS uses the platform WebKit engine. A normal device IPA must remain on WKWebView unless Apple grants the relevant alternative-browser-engine entitlement. Apple restricts alternative engine distribution by region and requires BrowserEngineKit, dedicated web-content/network/rendering processes and ongoing security/privacy compliance. Linden does not currently have that entitlement, so the iOS build must not be labelled as Gecko. See [Apple BrowserEngineKit](https://developer.apple.com/documentation/browserenginekit) and [Apple's alternative browser engine requirements](https://developer.apple.com/support/alternative-browser-engines/).
 
 ## Android
 
