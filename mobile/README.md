@@ -28,11 +28,13 @@ The app pins Mozilla's stable GeckoView artifact at `159.0.20261102144711`. The 
 
 ## iOS
 
-The iOS target uses WKWebView and the shared Rust resolver/renderer. CI generates the Linden gold-drop app icon and image asset from the source SVG, includes the AppIcon asset catalog in the Xcode build and produces an unsigned arm64 iPhone/iPad build. Physical device installation still requires signing/provisioning. For a local build on macOS, install XcodeGen and ImageMagick 7, then run:
+The iOS target uses WKWebView and the shared Rust resolver/renderer. Its native browser menu now reads and writes history and bookmarks through the Rust C interface. The data stays on the device in the app's Application Support directory: history is limited to 100 pages and bookmarks to 200. Clearing history does not delete bookmarks. There is no iCloud sync, and Android's screen has not yet been connected to these storage actions.
+
+CI generates the Linden gold-drop app icon and image asset from the source SVG, includes the AppIcon asset catalog in the Xcode build and produces an unsigned arm64 iPhone/iPad build. Physical device installation still requires signing/provisioning. For a local build on macOS, install XcodeGen and ImageMagick 7, then run:
 
     bash mobile/ios/generate-brand-assets.sh
     xcodegen generate --spec mobile/ios/project.yml
 
 ## Rust core
 
-The shared Rust library owns address resolution, JSON result parsing, safe link construction and HTML rendering. Platform code retrieves the JSON payload and passes it to Rust. Gecko rendering itself is provided by GeckoView on Android; iOS uses WKWebView.
+The shared Rust library owns address resolution, JSON result parsing, safe link construction and HTML rendering. It also exposes persistent history and bookmark operations through the C ABI. The on-device store uses bounded JSON files and atomic replacement; invalid or damaged files are reported instead of silently overwritten. Platform code retrieves the search JSON payload and passes it to Rust. Gecko rendering itself is provided by GeckoView on Android; iOS uses WKWebView.
