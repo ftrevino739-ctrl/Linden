@@ -1,7 +1,9 @@
 use std::{
     ffi::{CStr, CString, c_char},
-    fs,
+    fs::{self, OpenOptions},
+    io::Write,
     path::{Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
 use url::Url;
@@ -11,6 +13,7 @@ const SEARCH_ORIGIN: &str = "https://example.org";
 
 const HISTORY_LIMIT: usize = 100;
 const BOOKMARK_LIMIT: usize = 200;
+static STORE_WRITE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
 struct StoredPage {
@@ -44,8 +47,34 @@ fn write_stored_pages(path: &Path, entries: &[StoredPage]) -> Result<(), String>
     }
     let contents = serde_json::to_vec_pretty(entries)
         .map_err(|error| format!("No se pudo serializar el almacenamiento: {error}"))?;
-    fs::write(path, contents)
-        .map_err(|error| format!("No se pudo guardar el almacenamiento de Linden: {error}"))
+    let parent = path.parent().unwrap_or_else(|| Path::new("."));
+    let filename = path.file_name().and_then(|value| value.to_str()).unwrap_or("linden-store");
+    let temporary = parent.join(format!(
+        ".{filename}.{}.{}.{}.tmp",
+        std::process::id(),
+        current_timestamp(),
+        STORE_WRITE_SEQUENCE.fetch_add(1, Ordering::Relaxed)
+    ));
+
+    let write_result = (|| {
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temporary)
+            .map_err(|error| format!("No se pudo crear el archivo temporal de Linden: {error}"))?;
+        file.write_all(&contents)
+            .map_err(|error| format!("No se pudo escribir el archivo temporal de Linden: {error}"))?;
+        file.sync_all()
+            .map_err(|error| format!("No se pudo confirmar el archivo temporal de Linden: {error}"))?;
+        drop(file);
+        fs::rename(&temporary, path)
+            .map_err(|error| format!("No se pudo reemplazar el almacenamiento de Linden: {error}"))
+    })();
+
+    if write_result.is_err() {
+        let _ = fs::remove_file(&temporary);
+    }
+    write_result
 }
 
 fn current_timestamp() -> u64 {
