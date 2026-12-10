@@ -115,7 +115,7 @@ jobs:
               "stories": stories[:40]
           }
           target = Path("web-demo/news.json")
-          target.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          target.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
           print(f"Generated Linden news feed: {len(payload['stories'])} stories.")
           if not payload["stories"]:
               print("::warning::BBC RSS was unreachable; Pages will publish an empty news state.")
