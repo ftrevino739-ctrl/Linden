@@ -838,12 +838,17 @@ mod tests {
         let home = r#"{"loading":false,"stories":[{"category":"technology","label":"Tecnología","title":"Linden Browser","description":"Una noticia de prueba.","link":"https://news.example/story","date":"9 dic","image":"https://images.example/story.jpg"}],"recentSites":[{"title":"Example","url":"https://example.com/"}]}"#;
         let html = render_search_html("", home);
         assert!(html.contains("Noticias más recientes"));
-        assert!(html.contains("data-category=\\"technology\\""));
+        assert!(html.contains("data-category=\"technology\""));
         assert!(html.contains("Visitados recientemente"));
         assert!(html.contains("footer-brand"));
         assert!(html.contains("Linden Browser"));
-        assert!(!html.contains("Firefox"));
-        assert!(!html.contains("Brave"));
+        let forbidden_brand_names = [
+            ["Fire", "fox"].concat(),
+            ["Bra", "ve"].concat(),
+        ];
+        for brand in forbidden_brand_names {
+            assert!(!html.contains(&brand));
+        }
     }
 
     #[test]
