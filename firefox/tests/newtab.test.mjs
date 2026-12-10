@@ -14,6 +14,33 @@ const css = read("style.css");
 const js = read("app.js");
 const manifest = JSON.parse(read("manifest.json"));
 
+test("standalone iOS home renders the Linden news structure without browser-extension APIs", () => {
+  const mobileRust = fs.readFileSync(path.join(root, "mobile", "rust", "src", "lib.rs"), "utf8");
+  const mobileSwift = fs.readFileSync(path.join(root, "mobile", "ios", "Linden", "BrowserScreen.swift"), "utf8");
+  assert.match(mobileRust, /Noticias más recientes/);
+  assert.match(mobileRust, /Visitados recientemente/);
+  assert.match(mobileRust, /footer-brand/);
+  assert.match(mobileSwift, /feeds\.bbci\.co\.uk/);
+  assert.match(mobileSwift, /URLSession\.shared\.data\(for:/);
+  assert.match(mobileSwift, /private func loadHome\(\)/);
+  assert.doesNotMatch(mobileRust + mobileSwift, /Firefox|Brave|bookmarklets/i);
+});
+
+test("GitHub Pages home provides the same news categories and published news data", () => {
+  const pages = fs.readFileSync(path.join(root, "web-demo", "index.html"), "utf8");
+  const script = fs.readFileSync(path.join(root, "web-demo", "app.js"), "utf8");
+  const workflow = fs.readFileSync(path.join(root, ".github", "workflows", "pages-preview.yml"), "utf8");
+  const feed = JSON.parse(fs.readFileSync(path.join(root, "web-demo", "news.json"), "utf8"));
+  for (const category of ["all", "sport", "business", "entertainment", "technology", "world"]) {
+    assert.match(pages, new RegExp('data-category="' + category + '"'));
+  }
+  assert.match(script, /async function loadNews\(\)/);
+  assert.match(script, /fetch\("\.\/news\.json"/);
+  assert.match(workflow, /Generate static Linden news feed from BBC RSS/);
+  assert.ok(Array.isArray(feed.stories));
+  assert.doesNotMatch(pages, /Firefox|Brave/);
+});
+
 test("Firefox WebExtension manifest is valid and overrides new tabs", () => {
   assert.equal(manifest.manifest_version, 2);
   assert.equal(manifest.version, "0.3.0");
