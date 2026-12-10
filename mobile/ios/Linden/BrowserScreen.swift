@@ -394,26 +394,26 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
         }
     }
 
-    private func readStoredPages(from path: String, using load: (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?) -> [LindenStoredPage] {
+    private func readStoredPages(from path: String, using load: (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?) -> [LindenStoredPage]? {
         let encoded = path.withCString { pointer -> String? in
             guard let value = load(pointer) else { return nil }
             defer { linden_string_free(value) }
             return String(cString: value)
         }
-        guard let encoded, let data = encoded.data(using: .utf8) else { return [] }
+        guard let encoded, let data = encoded.data(using: .utf8) else { return nil }
         do {
             return try JSONDecoder().decode([LindenStoredPage].self, from: data)
         } catch {
             NSLog("Linden could not decode browser storage: %@", error.localizedDescription)
-            return []
+            return nil
         }
     }
 
-    private func historyEntries() -> [LindenStoredPage] {
+    private func historyEntries() -> [LindenStoredPage]? {
         readStoredPages(from: historyStorePath, using: linden_history_list)
     }
 
-    private func bookmarkEntries() -> [LindenStoredPage] {
+    private func bookmarkEntries() -> [LindenStoredPage]? {
         readStoredPages(from: bookmarkStorePath, using: linden_bookmark_list)
     }
 
@@ -460,7 +460,10 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
     }
 
     private func showBookmarks() {
-        let entries = bookmarkEntries()
+        guard let entries = bookmarkEntries() else {
+            presentStoreAlert(title: "No se pudieron leer los marcadores", message: "El archivo local está dañado o no se puede acceder. Linden no lo sobrescribió.")
+            return
+        }
         let sheet = UIAlertController(
             title: "Marcadores",
             message: entries.isEmpty ? "Todavía no has guardado páginas." : "Páginas guardadas en este dispositivo.",
@@ -498,7 +501,10 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
     }
 
     private func showHistory() {
-        let entries = historyEntries()
+        guard let entries = historyEntries() else {
+            presentStoreAlert(title: "No se pudo leer el historial", message: "El archivo local está dañado o no se puede acceder. Linden no lo sobrescribió.")
+            return
+        }
         let sheet = UIAlertController(
             title: "Historial",
             message: entries.isEmpty ? "Todavía no hay páginas en el historial." : "Últimas páginas abiertas en este dispositivo.",
