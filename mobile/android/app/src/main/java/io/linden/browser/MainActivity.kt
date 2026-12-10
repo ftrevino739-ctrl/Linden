@@ -265,7 +265,7 @@ class MainActivity : Activity() {
             }
             if (requestId != searchRequestId.get()) return@execute
             val html = NativeBridge.renderSearchResultsNative(query, providerJson)
-            val resultCount = Regex("class=\"search-result\"").findAll(html).count()
+            val resultCount = Regex("class=\"result\"").findAll(html).count()
             runOnUiThread {
                 if (isFinishing || isDestroyed || requestId != searchRequestId.get()) return@runOnUiThread
                 Log.i("LindenGecko", "SEARCH_RESULTS=$resultCount")
