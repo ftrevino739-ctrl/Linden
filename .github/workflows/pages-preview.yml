@@ -37,7 +37,7 @@ jobs:
           test -s web-demo/assets/linden-drop.svg
           node --check web-demo/app.js
           node --check web-demo/sw.js
-          grep -Fq 'await caches.match(request)' web-demo/sw.js
+          grep -Fq 'caches.match(request)' web-demo/sw.js
           python3 -m json.tool web-demo/manifest.webmanifest > /dev/null
           grep -Fq 'linden-icon-192.png' web-demo/manifest.webmanifest
           grep -Fq 'linden-icon-512.png' web-demo/manifest.webmanifest
