@@ -20,6 +20,7 @@ test("standalone iOS home renders the Linden news structure without browser-exte
   assert.match(mobileRust, /Noticias más recientes/);
   assert.match(mobileRust, /Visitados recientemente/);
   assert.match(mobileRust, /footer-brand/);
+  assert.match(mobileRust, /news-attribution/);
   assert.match(mobileSwift, /feeds\.bbci\.co\.uk/);
   assert.match(mobileSwift, /URLSession\.shared\.data\(for:/);
   assert.match(mobileSwift, /private func loadHome\(\)/);
@@ -36,6 +37,8 @@ test("GitHub Pages home provides the same news categories and published news dat
   }
   assert.match(script, /async function loadNews\(\)/);
   assert.match(script, /fetch\("\.\/news\.json"/);
+  assert.match(pages, /news-attribution/);
+  assert.match(pages, /BBC News/);
   assert.match(workflow, /Generate static Linden news feed from BBC RSS/);
   assert.ok(Array.isArray(feed.stories));
   assert.doesNotMatch(pages, /Firefox|Brave/);
