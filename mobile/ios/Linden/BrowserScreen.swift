@@ -16,6 +16,10 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
     private let pageContainer = UIView()
     private let header = UIView()
     private let controls = UIStackView()
+    private let progressView = UIProgressView(progressViewStyle: .default)
+    private var backButton: UIButton?
+    private var forwardButton: UIButton?
+    private var progressObservation: NSKeyValueObservation?
     private let background = UIColor(red: 16.0 / 255.0, green: 17.0 / 255.0, blue: 19.0 / 255.0, alpha: 1)
     private let surface = UIColor(red: 28.0 / 255.0, green: 30.0 / 255.0, blue: 33.0 / 255.0, alpha: 1)
     private let brass = UIColor(red: 214.0 / 255.0, green: 196.0 / 255.0, blue: 155.0 / 255.0, alpha: 1)
@@ -29,6 +33,7 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
         view.backgroundColor = background
         configureWebView()
         buildBrowserChrome()
+        observePageProgress()
         performSearch(query: "")
     }
 
@@ -40,6 +45,19 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
         webView.backgroundColor = background
         webView.scrollView.backgroundColor = background
         webView.scrollView.contentInsetAdjustmentBehavior = .never
+    }
+
+    private func observePageProgress() {
+        progressView.progressTintColor = brass
+        progressView.trackTintColor = UIColor(white: 1, alpha: 0.06)
+        progressView.alpha = 0
+        progressObservation = webView.observe(\.estimatedProgress, options: [.new]) { [weak self] webView, _ in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.progressView.progress = Float(webView.estimatedProgress)
+                self.progressView.alpha = webView.estimatedProgress >= 1 ? 0 : 1
+            }
+        }
     }
 
     private func buildBrowserChrome() {
@@ -76,7 +94,7 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
         name.textAlignment = .left
 
         let subtitle = UILabel()
-        subtitle.text = "SEARCH  ·  BROWSER"
+        subtitle.text = "NAVEGADOR"
         subtitle.textColor = UIColor(red: 151.0 / 255.0, green: 139.0 / 255.0, blue: 115.0 / 255.0, alpha: 1)
         subtitle.font = .systemFont(ofSize: 9, weight: .medium)
         subtitle.textAlignment = .left
@@ -128,15 +146,21 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
 
         webView.translatesAutoresizingMaskIntoConstraints = false
         pageContainer.addSubview(webView)
+        progressView.translatesAutoresizingMaskIntoConstraints = false
+        pageContainer.addSubview(progressView)
 
         let home = makeButton("house", label: "Inicio", action: #selector(goHome))
         let back = makeButton("chevron.left", label: "Atrás", action: #selector(goBack))
         let forward = makeButton("chevron.right", label: "Adelante", action: #selector(goForward))
         let refresh = makeButton("arrow.clockwise", label: "Recargar", action: #selector(reloadPage))
+        let share = makeButton("square.and.arrow.up", label: "Compartir", action: #selector(sharePage))
+        backButton = back
+        forwardButton = forward
         controls.addArrangedSubview(home)
         controls.addArrangedSubview(back)
         controls.addArrangedSubview(forward)
         controls.addArrangedSubview(refresh)
+        controls.addArrangedSubview(share)
         controls.axis = .horizontal
         controls.distribution = .fillEqually
         controls.spacing = 10
@@ -160,7 +184,12 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
             addressRow.heightAnchor.constraint(equalToConstant: 48),
             go.widthAnchor.constraint(equalToConstant: 84),
 
-            webView.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 12),
+            progressView.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 1),
+            progressView.leadingAnchor.constraint(equalTo: pageContainer.leadingAnchor),
+            progressView.trailingAnchor.constraint(equalTo: pageContainer.trailingAnchor),
+            progressView.heightAnchor.constraint(equalToConstant: 2),
+
+            webView.topAnchor.constraint(equalTo: progressView.bottomAnchor, constant: 8),
             webView.leadingAnchor.constraint(equalTo: pageContainer.leadingAnchor),
             webView.trailingAnchor.constraint(equalTo: pageContainer.trailingAnchor),
             webView.bottomAnchor.constraint(equalTo: controls.topAnchor, constant: -12),
@@ -295,12 +324,29 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
         if webView.canGoForward { webView.goForward() }
     }
 
+    @objc private func sharePage() {
+        guard let url = webView.url ?? URL(string: Self.searchBaseURL.absoluteString) else { return }
+        let activity = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        if let popover = activity.popoverPresentationController {
+            popover.sourceView = view
+            popover.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.maxY - 30, width: 1, height: 1)
+        }
+        present(activity, animated: true)
+    }
+
     @objc private func reloadPage() {
         if isShowingSearch {
             performSearch(query: currentQuery)
         } else {
             webView.reload()
         }
+    }
+
+    private func updateNavigationControls() {
+        backButton?.isEnabled = webView.canGoBack
+        forwardButton?.isEnabled = webView.canGoForward
+        backButton?.alpha = webView.canGoBack ? 1 : 0.38
+        forwardButton?.alpha = webView.canGoForward ? 1 : 0.38
     }
 
     func textFieldShouldReturn(_ textField: UITextField) -> Bool {
@@ -366,14 +412,33 @@ extension LindenBrowserController: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-        guard let url = webView.url, !Self.isSearchURL(url) else { return }
-        isShowingSearch = false
-        addressField.text = url.absoluteString
+        progressView.progress = 0.05
+        progressView.alpha = 1
+        if let url = webView.url, !Self.isSearchURL(url) {
+            isShowingSearch = false
+            addressField.text = url.absoluteString
+        }
+        updateNavigationControls()
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard let url = webView.url, !Self.isSearchURL(url) else { return }
         isShowingSearch = false
         addressField.text = url.absoluteString
+        updateNavigationControls()
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        updateNavigationControls()
+        progressView.alpha = 0
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        updateNavigationControls()
+        progressView.alpha = 0
+        guard (error as NSError).code != NSURLErrorCancelled else { return }
+        let alert = UIAlertController(title: "No se pudo abrir la página", message: error.localizedDescription, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Aceptar", style: .default))
+        if presentedViewController == nil { present(alert, animated: true) }
     }
 }
