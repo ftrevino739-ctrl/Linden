@@ -2,6 +2,12 @@ import SwiftUI
 import UIKit
 import WebKit
 
+private struct LindenStoredPage: Decodable {
+    let title: String
+    let url: String
+    let timestamp: UInt64
+}
+
 struct BrowserScreen: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> LindenBrowserController {
         LindenBrowserController()
@@ -153,14 +159,14 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
         let back = makeButton("chevron.left", label: "Atrás", action: #selector(goBack))
         let forward = makeButton("chevron.right", label: "Adelante", action: #selector(goForward))
         let refresh = makeButton("arrow.clockwise", label: "Recargar", action: #selector(reloadPage))
-        let share = makeButton("square.and.arrow.up", label: "Compartir", action: #selector(sharePage))
+        let more = makeMoreButton()
         backButton = back
         forwardButton = forward
         controls.addArrangedSubview(home)
         controls.addArrangedSubview(back)
         controls.addArrangedSubview(forward)
         controls.addArrangedSubview(refresh)
-        controls.addArrangedSubview(share)
+        controls.addArrangedSubview(more)
         controls.axis = .horizontal
         controls.distribution = .fillEqually
         controls.spacing = 10
@@ -199,6 +205,26 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
             controls.bottomAnchor.constraint(equalTo: pageContainer.bottomAnchor),
             controls.heightAnchor.constraint(equalToConstant: 48)
         ])
+    }
+
+    private func makeMoreButton() -> UIButton {
+        let button = makeButton("ellipsis", label: "Más", action: #selector(reloadPage))
+        button.menu = UIMenu(children: [
+            UIAction(title: "Guardar marcador", image: UIImage(systemName: "bookmark")) { [weak self] _ in
+                self?.saveCurrentBookmark()
+            },
+            UIAction(title: "Marcadores", image: UIImage(systemName: "book")) { [weak self] _ in
+                self?.showBookmarks()
+            },
+            UIAction(title: "Historial", image: UIImage(systemName: "clock.arrow.circlepath")) { [weak self] _ in
+                self?.showHistory()
+            },
+            UIAction(title: "Compartir", image: UIImage(systemName: "square.and.arrow.up")) { [weak self] _ in
+                self?.sharePage()
+            }
+        ])
+        button.showsMenuAsPrimaryAction = true
+        return button
     }
 
     private func makeButton(_ symbol: String, label: String, action: Selector) -> UIButton {
@@ -324,6 +350,182 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
         if webView.canGoForward { webView.goForward() }
     }
 
+    private var historyStorePath: String {
+        storePath(named: "history.json")
+    }
+
+    private var bookmarkStorePath: String {
+        storePath(named: "bookmarks.json")
+    }
+
+    private func storePath(named filename: String) -> String {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
+        return support.appendingPathComponent("Linden", isDirectory: true)
+            .appendingPathComponent(filename, isDirectory: false).path
+    }
+
+    private func storeStatus(_ pointer: UnsafeMutablePointer<CChar>?) -> String? {
+        guard let pointer else { return nil }
+        defer { linden_string_free(pointer) }
+        return String(cString: pointer)
+    }
+
+    private func recordVisit(url: URL, title: String) {
+        let path = historyStorePath
+        let pageTitle = title.isEmpty ? (url.host ?? url.absoluteString) : title
+        let status = path.withCString { pathPointer in
+            url.absoluteString.withCString { urlPointer in
+                pageTitle.withCString { titlePointer in
+                    storeStatus(linden_history_record(pathPointer, urlPointer, titlePointer))
+                }
+            }
+        }
+        if status != "ok" {
+            NSLog("Linden could not save browser history: %@", status ?? "storage unavailable")
+        }
+    }
+
+    private func readStoredPages(from path: String, using load: (UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>?) -> [LindenStoredPage] {
+        let encoded = path.withCString { pointer -> String? in
+            guard let value = load(pointer) else { return nil }
+            defer { linden_string_free(value) }
+            return String(cString: value)
+        }
+        guard let encoded, let data = encoded.data(using: .utf8) else { return [] }
+        do {
+            return try JSONDecoder().decode([LindenStoredPage].self, from: data)
+        } catch {
+            NSLog("Linden could not decode browser storage: %@", error.localizedDescription)
+            return []
+        }
+    }
+
+    private func historyEntries() -> [LindenStoredPage] {
+        readStoredPages(from: historyStorePath, using: linden_history_list)
+    }
+
+    private func bookmarkEntries() -> [LindenStoredPage] {
+        readStoredPages(from: bookmarkStorePath, using: linden_bookmark_list)
+    }
+
+    private func openStoredPage(_ entry: LindenStoredPage) {
+        guard let url = URL(string: entry.url) else { return }
+        if Self.isSearchURL(url) {
+            let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first(where: { $0.name == "q" })?.value ?? ""
+            performSearch(query: query)
+        } else {
+            isShowingSearch = false
+            addressField.text = url.absoluteString
+            webView.load(URLRequest(url: url))
+        }
+    }
+
+    private func presentBrowserSheet(_ sheet: UIAlertController) {
+        if let popover = sheet.popoverPresentationController {
+            popover.sourceView = view
+            popover.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.maxY - 30, width: 1, height: 1)
+        }
+        present(sheet, animated: true)
+    }
+
+    private func saveCurrentBookmark() {
+        guard let url = webView.url else {
+            presentStoreAlert(title: "No hay una página para guardar", message: "Abre una página antes de añadir un marcador.")
+            return
+        }
+        let path = bookmarkStorePath
+        let title = (webView.title?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false)
+            ? webView.title! : (url.host ?? url.absoluteString)
+        let status = path.withCString { pathPointer in
+            url.absoluteString.withCString { urlPointer in
+                title.withCString { titlePointer in
+                    storeStatus(linden_bookmark_add(pathPointer, urlPointer, titlePointer))
+                }
+            }
+        }
+        presentStoreAlert(
+            title: status == "ok" ? "Marcador guardado" : "No se pudo guardar",
+            message: status == "ok" ? title : (status ?? "El almacenamiento no está disponible.")
+        )
+    }
+
+    private func showBookmarks() {
+        let entries = bookmarkEntries()
+        let sheet = UIAlertController(
+            title: "Marcadores",
+            message: entries.isEmpty ? "Todavía no has guardado páginas." : "Páginas guardadas en este dispositivo.",
+            preferredStyle: .actionSheet
+        )
+        for entry in entries {
+            sheet.addAction(UIAlertAction(title: entry.title, style: .default) { [weak self] _ in
+                guard let self else { return }
+                let options = UIAlertController(title: entry.title, message: entry.url, preferredStyle: .actionSheet)
+                options.addAction(UIAlertAction(title: "Abrir", style: .default) { [weak self] _ in
+                    self?.openStoredPage(entry)
+                })
+                options.addAction(UIAlertAction(title: "Eliminar marcador", style: .destructive) { [weak self] _ in
+                    self?.removeBookmark(entry.url)
+                })
+                options.addAction(UIAlertAction(title: "Cancelar", style: .cancel))
+                self.presentBrowserSheet(options)
+            })
+        }
+        sheet.addAction(UIAlertAction(title: "Cerrar", style: .cancel))
+        presentBrowserSheet(sheet)
+    }
+
+    private func removeBookmark(_ url: String) {
+        let path = bookmarkStorePath
+        let status = path.withCString { pathPointer in
+            url.withCString { urlPointer in
+                storeStatus(linden_bookmark_remove(pathPointer, urlPointer))
+            }
+        }
+        presentStoreAlert(
+            title: status == "ok" ? "Marcador eliminado" : "No se pudo eliminar",
+            message: status == "ok" ? "La página se quitó de tus marcadores." : (status ?? "El almacenamiento no está disponible.")
+        )
+    }
+
+    private func showHistory() {
+        let entries = historyEntries()
+        let sheet = UIAlertController(
+            title: "Historial",
+            message: entries.isEmpty ? "Todavía no hay páginas en el historial." : "Últimas páginas abiertas en este dispositivo.",
+            preferredStyle: .actionSheet
+        )
+        for entry in entries {
+            sheet.addAction(UIAlertAction(title: entry.title, style: .default) { [weak self] _ in
+                self?.openStoredPage(entry)
+            })
+        }
+        if !entries.isEmpty {
+            sheet.addAction(UIAlertAction(title: "Borrar historial", style: .destructive) { [weak self] _ in
+                self?.clearHistory()
+            })
+        }
+        sheet.addAction(UIAlertAction(title: "Cerrar", style: .cancel))
+        presentBrowserSheet(sheet)
+    }
+
+    private func clearHistory() {
+        let status = historyStorePath.withCString { pathPointer in
+            storeStatus(linden_history_clear(pathPointer))
+        }
+        presentStoreAlert(
+            title: status == "ok" ? "Historial eliminado" : "No se pudo borrar",
+            message: status == "ok" ? "Los marcadores se conservaron." : (status ?? "El almacenamiento no está disponible.")
+        )
+    }
+
+    private func presentStoreAlert(title: String, message: String) {
+        let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Aceptar", style: .default))
+        present(alert, animated: true)
+    }
+
     @objc private func sharePage() {
         guard let url = webView.url ?? URL(string: Self.searchBaseURL.absoluteString) else { return }
         let activity = UIActivityViewController(activityItems: [url], applicationActivities: nil)
@@ -422,9 +624,11 @@ extension LindenBrowserController: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        guard let url = webView.url, !Self.isSearchURL(url) else { return }
-        isShowingSearch = false
-        addressField.text = url.absoluteString
+        guard let url = webView.url else { return }
+        let isSearch = Self.isSearchURL(url)
+        isShowingSearch = isSearch
+        addressField.text = isSearch ? currentQuery : url.absoluteString
+        recordVisit(url: url, title: webView.title ?? url.host ?? url.absoluteString)
         updateNavigationControls()
     }
 
