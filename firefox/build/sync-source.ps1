@@ -60,13 +60,41 @@ if (-not (Test-Path -LiteralPath $gitDirectory -PathType Container)) {
   if ($LASTEXITCODE -ne 0) { throw "Could not initialize the Firefox source repository." }
 }
 
-& git -C $SourceDirectory diff --quiet
-if ($LASTEXITCODE -ne 0) {
-  throw "Firefox source contains tracked local changes. Commit or back them up before syncing."
-}
 & git -C $SourceDirectory diff --cached --quiet
 if ($LASTEXITCODE -ne 0) {
   throw "Firefox source contains staged local changes. Commit or back them up before syncing."
+}
+& git -C $SourceDirectory diff --quiet
+if ($LASTEXITCODE -ne 0) {
+  $changedFiles = @(& git -C $SourceDirectory diff --name-only)
+  $configureRelativePath = "browser/moz.configure"
+  if ($changedFiles.Count -ne 1 -or $changedFiles[0] -ne $configureRelativePath) {
+    throw "Firefox source contains tracked local changes beyond Linden's generated app identity patch. Nothing was reverted."
+  }
+
+  $baselineLines = @(& git -C $SourceDirectory show "HEAD:$configureRelativePath")
+  if ($LASTEXITCODE -ne 0) { throw "Could not inspect the pinned Firefox app configuration." }
+  $newline = [string][char]10
+  $baseline = ($baselineLines -join $newline) + $newline
+  $expected = $baseline.Replace(
+    'imply_option("MOZ_APP_VENDOR", "Mozilla")',
+    'imply_option("MOZ_APP_VENDOR", "Linden")'
+  ).Replace(
+    'imply_option("MOZ_APP_ID", "{ec8030f7-c20a-464f-9b0e-13a3a9e97384}")',
+    'imply_option("MOZ_APP_ID", "{4d2c9e62-8f41-4ad3-a2b7-1d8c6a7f90b3}")'
+  )
+  $current = [System.IO.File]::ReadAllText((Join-Path $SourceDirectory $configureRelativePath))
+  $current = $current.Replace(([string][char]13 + $newline), $newline)
+  if ($expected -eq $baseline -or $current -ne $expected) {
+    throw "Firefox source contains edits beyond the exact Linden app identity patch. Nothing was reverted."
+  }
+
+  & git -C $SourceDirectory checkout -- $configureRelativePath
+  if ($LASTEXITCODE -ne 0) { throw "Could not reset Linden's generated app identity patch." }
+}
+& git -C $SourceDirectory diff --quiet
+if ($LASTEXITCODE -ne 0) {
+  throw "Firefox source contains tracked local changes. Commit or back them up before syncing."
 }
 
 $remoteName = $null
