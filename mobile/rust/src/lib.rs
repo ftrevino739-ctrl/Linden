@@ -465,7 +465,7 @@ fn render_news(stories: &[serde_json::Value], loading: bool) -> String {
                 })
                 .collect::<String>()
         } else {
-            r#"<div class="news-empty">Las noticias no están disponibles ahora. Comprueba tu conexión e inténtalo de nuevo.</div>"#.into()
+            r#"<div class="news-empty" id="news-filter-empty">Las noticias no están disponibles ahora. Comprueba tu conexión e inténtalo de nuevo.</div>"#.into()
         }
     } else {
         cards
@@ -656,11 +656,14 @@ document.getElementById('search-form').addEventListener('submit',event=>{{
 document.querySelectorAll('.filter').forEach(button=>button.addEventListener('click',()=>{{
  document.querySelector('.filter.active')?.classList.remove('active');
  button.classList.add('active');
+ document.querySelectorAll('.filter').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
  const category=button.dataset.category;
  document.querySelectorAll('.story').forEach(card=>{{card.hidden=category!=='all'&&card.dataset.category!==category;}});
- const visible=[...document.querySelectorAll('.story')].some(card=>!card.hidden);
- const empty=document.getElementById('news-empty');
- if(empty)empty.hidden=visible;
+ const cards=[...document.querySelectorAll('.story')];
+ const visible=cards.some(card=>!card.hidden);
+ let empty=document.getElementById('news-filter-empty');
+ if(!visible&&!empty){{empty=document.createElement('div');empty.id='news-filter-empty';empty.className='news-empty';document.getElementById('news-grid').append(empty);}}
+ if(empty){{empty.hidden=visible;empty.textContent=cards.length?'No hay titulares en esta categoría.':'Las noticias no están disponibles ahora. Comprueba tu conexión.';}}
 }}));
 </script>
 </body>
