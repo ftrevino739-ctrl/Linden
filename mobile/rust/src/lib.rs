@@ -47,7 +47,7 @@ fn write_stored_pages(path: &Path, entries: &[StoredPage]) -> Result<(), String>
     }
     let contents = serde_json::to_vec_pretty(entries)
         .map_err(|error| format!("No se pudo serializar el almacenamiento: {error}"))?;
-    let parent = path.parent().unwrap_or_else(|| Path::new("."));
+    let parent = path.parent().unwrap_or(Path::new("."));
     let filename = path.file_name().and_then(|value| value.to_str()).unwrap_or("linden-store");
     let temporary = parent.join(format!(
         ".{filename}.{}.{}.{}.tmp",
@@ -703,9 +703,17 @@ mod browser_store_tests {
         assert_eq!(entries.len(), 2);
         let parent = path.parent().unwrap();
         let filename = path.file_name().unwrap().to_string_lossy();
-        let temporary_files = fs::read_dir(parent).unwrap().filter_map(Result::ok).filter(|entry| {
-            entry.file_name().to_string_lossy().starts_with(&format!(".{filename}."))
-        }).count();
+        let temporary_prefix = format!(".{filename}.");
+        let temporary_files = fs::read_dir(parent)
+            .unwrap()
+            .filter_map(Result::ok)
+            .filter(|entry| {
+                entry
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with(temporary_prefix.as_str())
+            })
+            .count();
         assert_eq!(temporary_files, 0);
         let _ = fs::remove_file(path);
     }
