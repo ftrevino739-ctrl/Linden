@@ -386,7 +386,7 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
         }
     }
 
-    private func readStoredPages(from path: String, using load: (UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>?) -> [LindenStoredPage] {
+    private func readStoredPages(from path: String, using load: (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?) -> [LindenStoredPage] {
         let encoded = path.withCString { pointer -> String? in
             guard let value = load(pointer) else { return nil }
             defer { linden_string_free(value) }
@@ -458,7 +458,7 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
             message: entries.isEmpty ? "Todavía no has guardado páginas." : "Páginas guardadas en este dispositivo.",
             preferredStyle: .actionSheet
         )
-        for entry in entries {
+        for entry in entries.prefix(12) {
             sheet.addAction(UIAlertAction(title: entry.title, style: .default) { [weak self] _ in
                 guard let self else { return }
                 let options = UIAlertController(title: entry.title, message: entry.url, preferredStyle: .actionSheet)
