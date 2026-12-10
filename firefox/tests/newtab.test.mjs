@@ -90,7 +90,7 @@ test("desktop Gecko runtime accepts only source-built Linden executable names", 
   assert.match(runtime, /&\["linden\.exe"\]/);
   assert.match(runtime, /&\["linden"\]/);
   assert.match(runtime, /is_linden_gecko_executable/);
-  assert.match(runtime, /LINDEN_GECKO_BIN must point to the Linden Gecko executable/);
+  assert.match(runtime, /LINDEN_GECKO_BIN debe apuntar al ejecutable Gecko de Linden/);
   assert.match(runtime, /explicit_runtime_override_rejects_firefox_named_binaries/);
   assert.doesNotMatch(runtime, /firefox\.exe|firefox-bin|Firefox\.app|\/firefox/);
 });
