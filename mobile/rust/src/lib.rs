@@ -36,7 +36,9 @@ fn read_stored_pages(path: &Path) -> Result<Vec<StoredPage>, String> {
             format!("El archivo de Linden no se pudo leer; no se modificó: {error}")
         }),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
-        Err(error) => Err(format!("No se pudo leer el almacenamiento de Linden: {error}")),
+        Err(error) => Err(format!(
+            "No se pudo leer el almacenamiento de Linden: {error}"
+        )),
     }
 }
 
@@ -48,7 +50,10 @@ fn write_stored_pages(path: &Path, entries: &[StoredPage]) -> Result<(), String>
     let contents = serde_json::to_vec_pretty(entries)
         .map_err(|error| format!("No se pudo serializar el almacenamiento: {error}"))?;
     let parent = path.parent().unwrap_or(Path::new("."));
-    let filename = path.file_name().and_then(|value| value.to_str()).unwrap_or("linden-store");
+    let filename = path
+        .file_name()
+        .and_then(|value| value.to_str())
+        .unwrap_or("linden-store");
     let temporary = parent.join(format!(
         ".{filename}.{}.{}.{}.tmp",
         std::process::id(),
@@ -89,14 +94,21 @@ fn current_timestamp() -> u64 {
 fn record_history(path: &Path, url: &str, title: &str) -> Result<(), String> {
     let url = normalize_stored_url(url)?;
     let title = title.trim();
-    let title = if title.is_empty() { url.as_str() } else { title };
+    let title = if title.is_empty() {
+        url.as_str()
+    } else {
+        title
+    };
     let mut entries = read_stored_pages(path)?;
     entries.retain(|entry| entry.url != url);
-    entries.insert(0, StoredPage {
-        title: title.chars().take(300).collect(),
-        url,
-        timestamp: current_timestamp(),
-    });
+    entries.insert(
+        0,
+        StoredPage {
+            title: title.chars().take(300).collect(),
+            url,
+            timestamp: current_timestamp(),
+        },
+    );
     entries.truncate(HISTORY_LIMIT);
     write_stored_pages(path, &entries)
 }
@@ -151,7 +163,9 @@ fn ffi_argument(value: *const c_char) -> Result<String, String> {
     if value.is_null() {
         return Err("Falta un argumento requerido.".into());
     }
-    Ok(unsafe { CStr::from_ptr(value) }.to_string_lossy().into_owned())
+    Ok(unsafe { CStr::from_ptr(value) }
+        .to_string_lossy()
+        .into_owned())
 }
 
 fn ffi_status(result: Result<(), String>) -> *mut c_char {
@@ -298,7 +312,8 @@ fn html_text(value: &str) -> String {
             _ => {}
         }
     }
-    plain.replace("&nbsp;", " ")
+    plain
+        .replace("&nbsp;", " ")
         .replace("&#160;", " ")
         .replace("&amp;", "&")
         .replace("&quot;", "\"")
@@ -316,7 +331,10 @@ fn parse_search_results(provider_json: &str, limit: usize) -> Vec<SearchResult> 
     let Ok(payload) = serde_json::from_str::<serde_json::Value>(provider_json) else {
         return Vec::new();
     };
-    let Some(items) = payload.pointer("/query/search").and_then(serde_json::Value::as_array) else {
+    let Some(items) = payload
+        .pointer("/query/search")
+        .and_then(serde_json::Value::as_array)
+    else {
         return Vec::new();
     };
 
@@ -337,7 +355,11 @@ fn parse_search_results(provider_json: &str, limit: usize) -> Vec<SearchResult> 
             continue;
         }
         let snippet = html_text(item["snippet"].as_str().unwrap_or_default());
-        results.push(SearchResult { title: title.to_owned(), url, snippet });
+        results.push(SearchResult {
+            title: title.to_owned(),
+            url,
+            snippet,
+        });
     }
     results
 }
@@ -349,18 +371,6 @@ fn escape_html(value: &str) -> String {
         .replace('>', "&gt;")
         .replace('"', "&quot;")
         .replace('\'', "&#39;")
-}
-
-fn safe_web_url(value: &str) -> Option<String> {
-    let url = Url::parse(value.trim()).ok()?;
-    if !matches!(url.scheme(), "http" | "https")
-        || url.host_str().is_none()
-        || !url.username().is_empty()
-        || url.password().is_some()
-    {
-        return None;
-    }
-    Some(url.to_string())
 }
 
 pub fn render_search_html(query: &str, provider_json: &str) -> String {
@@ -547,7 +557,10 @@ mod tests {
 
     #[test]
     fn a_full_web_address_is_preserved() {
-        assert_eq!(resolve_input("https://example.org/path"), "https://example.org/path");
+        assert_eq!(
+            resolve_input("https://example.org/path"),
+            "https://example.org/path"
+        );
     }
 
     #[test]
@@ -591,7 +604,10 @@ mod tests {
         assert_eq!(results.len(), 1);
         assert_eq!(results[0].url, "https://es.wikipedia.org/wiki/Hola_mundo");
         assert_eq!(results[0].title, "Hola mundo");
-        assert_eq!(results[0].snippet, "Una página de ejemplo para probar Search.");
+        assert_eq!(
+            results[0].snippet,
+            "Una página de ejemplo para probar Search."
+        );
     }
 
     #[test]
@@ -622,7 +638,7 @@ mod tests {
     fn search_page_uses_linden_branding_and_escapes_query_text() {
         let html = render_search_html("<script>alert(1)</script>", "");
         assert!(html.contains("<title>Linden</title>"));
-        assert!(html.contains("LINDEN"));
+        assert!(html.contains("aria-label=\"Linden\""));
         assert!(html.contains("&lt;script&gt;"));
         assert!(!html.contains("<script>alert(1)</script>"));
     }
