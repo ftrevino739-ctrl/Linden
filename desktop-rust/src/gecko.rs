@@ -142,7 +142,11 @@ fn launch_arguments(profile: &Path, target: &str) -> [OsString; 3] {
 fn is_linden_gecko_executable(path: &Path) -> bool {
     path.file_name()
         .and_then(|name| name.to_str())
-        .is_some_and(|name| gecko_names().iter().any(|expected| name.eq_ignore_ascii_case(expected)))
+        .is_some_and(|name| {
+            gecko_names()
+                .iter()
+                .any(|expected| name.eq_ignore_ascii_case(expected))
+        })
 }
 
 fn gecko_names() -> &'static [&'static str] {
@@ -229,7 +233,11 @@ mod tests {
     #[test]
     fn explicit_runtime_override_rejects_firefox_named_binaries() {
         let directory = tempdir().unwrap();
-        let linden_name = if cfg!(target_os = "windows") { "linden.exe" } else { "linden" };
+        let linden_name = if cfg!(target_os = "windows") {
+            "linden.exe"
+        } else {
+            "linden"
+        };
         let stock_name = format!(
             "{}{}",
             ["fire", "fox"].concat(),
