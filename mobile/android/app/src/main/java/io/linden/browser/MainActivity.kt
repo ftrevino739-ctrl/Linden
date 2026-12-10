@@ -3,7 +3,6 @@ package io.linden.browser
 import android.app.Activity
 import android.content.Context
 import android.graphics.Color
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -16,7 +15,6 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.TextView
 import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
@@ -79,36 +77,14 @@ class MainActivity : Activity() {
             contentDescription = "Linden"
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
-        brandRow.addView(brandMark, LinearLayout.LayoutParams(dp(28), dp(34)).apply {
-            marginEnd = dp(10)
-        })
-        val brandStack = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val brand = TextView(this).apply {
-            text = "LINDEN"
-            textSize = 13f
-            letterSpacing = 0.18f
-            setTextColor(Color.rgb(231, 216, 183))
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        }
-        val brandSubtitle = TextView(this).apply {
-            text = "SEARCH  ·  BROWSER"
-            textSize = 9f
-            letterSpacing = 0.14f
-            setTextColor(Color.rgb(151, 139, 115))
-        }
-        brandStack.addView(brand)
-        brandStack.addView(brandSubtitle)
-        brandRow.addView(brandStack)
+        brandRow.addView(brandMark, LinearLayout.LayoutParams(dp(28), dp(34)))
         val addressRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
         address = EditText(this).apply {
             isSingleLine = true
-            hint = "Buscar o escribir dirección"
+            hint = "Buscar"
             setTextColor(Color.rgb(238, 238, 240))
             setHintTextColor(Color.rgb(139, 141, 147))
             textSize = 15f
