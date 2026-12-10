@@ -8,6 +8,165 @@ private struct LindenStoredPage: Decodable {
     let timestamp: UInt64
 }
 
+private struct LindenNewsStory: Codable {
+    let category: String
+    let label: String
+    let title: String
+    let description: String
+    let link: String
+    let date: String
+    let image: String
+    let publishedAt: TimeInterval
+}
+
+private struct LindenNewsFeed {
+    let category: String
+    let label: String
+    let url: URL
+}
+
+private final class LindenRSSParser: NSObject, XMLParserDelegate {
+    private let category: String
+    private let label: String
+    private let data: Data
+    private var currentStory: LindenRSSDraft?
+    private var activeField: String?
+    private var fieldText = ""
+    private(set) var stories: [LindenNewsStory] = []
+
+    init(data: Data, category: String, label: String) {
+        self.data = data
+        self.category = category
+        self.label = label
+    }
+
+    func parse() -> [LindenNewsStory] {
+        let parser = XMLParser(data: data)
+        parser.delegate = self
+        parser.shouldResolveExternalEntities = false
+        guard parser.parse() else { return [] }
+        return stories
+    }
+
+    func parser(
+        _ parser: XMLParser,
+        didStartElement elementName: String,
+        namespaceURI: String?,
+        qualifiedName qName: String?,
+        attributes attributeDict: [String: String] = [:]
+    ) {
+        let name = elementName.lowercased().split(separator: ":").last.map(String.init) ?? elementName.lowercased()
+        if name == "item" {
+            currentStory = LindenRSSDraft()
+            activeField = nil
+            fieldText = ""
+            return
+        }
+        guard currentStory != nil else { return }
+
+        if ["title", "description", "link", "pubdate"].contains(name) {
+            activeField = name
+            fieldText = ""
+        } else if ["thumbnail", "content", "enclosure"].contains(name),
+                  let candidate = attributeDict["url"] ?? attributeDict["href"],
+                  Self.isHTTPS(candidate),
+                  currentStory?.image.isEmpty == true {
+            currentStory?.image = candidate
+        }
+    }
+
+    func parser(_ parser: XMLParser, foundCharacters string: String) {
+        guard activeField != nil else { return }
+        fieldText.append(string)
+        if fieldText.count > 12_000 {
+            fieldText = String(fieldText.prefix(12_000))
+        }
+    }
+
+    func parser(_ parser: XMLParser, foundCDATA CDATABlock: Data) {
+        guard activeField != nil, let value = String(data: CDATABlock, encoding: .utf8) else { return }
+        fieldText.append(value)
+        if fieldText.count > 12_000 {
+            fieldText = String(fieldText.prefix(12_000))
+        }
+    }
+
+    func parser(
+        _ parser: XMLParser,
+        didEndElement elementName: String,
+        namespaceURI: String?,
+        qualifiedName qName: String?
+    ) {
+        let name = elementName.lowercased().split(separator: ":").last.map(String.init) ?? elementName.lowercased()
+        if let activeField, name == activeField, var draft = currentStory {
+            let value = fieldText.trimmingCharacters(in: .whitespacesAndNewlines)
+            switch activeField {
+            case "title": draft.title = value
+            case "description": draft.description = value
+            case "link": draft.link = value
+            case "pubdate": draft.rawDate = value
+            default: break
+            }
+            currentStory = draft
+            self.activeField = nil
+            fieldText = ""
+        }
+
+        guard name == "item", let draft = currentStory else { return }
+        currentStory = nil
+        guard !draft.title.isEmpty, Self.isHTTPS(draft.link) else { return }
+        let date = Self.displayDate(draft.rawDate)
+        stories.append(LindenNewsStory(
+            category: category,
+            label: label,
+            title: draft.title,
+            description: draft.description,
+            link: draft.link,
+            date: date.label,
+            image: draft.image,
+            publishedAt: date.timestamp
+        ))
+    }
+
+    private static func isHTTPS(_ value: String) -> Bool {
+        guard let url = URL(string: value),
+              url.scheme?.lowercased() == "https",
+              url.host != nil,
+              url.user == nil,
+              url.password == nil else { return false }
+        return true
+    }
+
+    private static func displayDate(_ rawValue: String) -> (label: String, timestamp: TimeInterval) {
+        let parser = DateFormatter()
+        parser.locale = Locale(identifier: "en_US_POSIX")
+        parser.timeZone = TimeZone(secondsFromGMT: 0)
+        for pattern in [
+            "EEE, dd MMM yyyy HH:mm:ss zzz",
+            "EEE, d MMM yyyy HH:mm:ss zzz",
+            "yyyy-MM-dd'T'HH:mm:ssZ"
+        ] {
+            parser.dateFormat = pattern
+            if let date = parser.date(from: rawValue) {
+                let display = DateFormatter()
+                display.locale = Locale(identifier: "es_MX")
+                display.timeZone = TimeZone.current
+                display.dateFormat = "d MMM"
+                return (display.string(from: date), date.timeIntervalSince1970)
+            }
+        }
+        return ("", 0)
+    }
+}
+
+private struct LindenRSSDraft {
+    var title = ""
+    var description = ""
+    var link = ""
+    var rawDate = ""
+    var image = ""
+}
+
 struct BrowserScreen: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> LindenBrowserController {
         LindenBrowserController()
@@ -277,8 +436,7 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
         addressField.text = query
 
         guard !query.isEmpty else {
-            let html = renderSearchHTML(query: "", providerJSON: "")
-            webView.loadHTMLString(html, baseURL: Self.searchBaseURL)
+            loadHome()
             return
         }
 
@@ -324,6 +482,116 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
             }
         }
         searchTask?.resume()
+    }
+
+    private func loadHome() {
+        currentQuery = ""
+        isShowingSearch = true
+        searchRequestID += 1
+        let requestID = searchRequestID
+        searchTask?.cancel()
+        searchTask = nil
+        addressField.text = ""
+
+        let loadingPayload = homePayloadJSON(stories: [], loading: true)
+        webView.loadHTMLString(
+            renderSearchHTML(query: "", providerJSON: loadingPayload),
+            baseURL: Self.searchBaseURL
+        )
+
+        Task { [weak self] in
+            let stories = await Self.fetchNewsStories()
+            guard let self else { return }
+            let payload = self.homePayloadJSON(stories: stories, loading: false)
+            let html = self.renderSearchHTML(query: "", providerJSON: payload)
+            await MainActor.run {
+                guard self.searchRequestID == requestID,
+                      !self.isBeingDismissed,
+                      self.viewIfLoaded?.window != nil else { return }
+                self.webView.loadHTMLString(html, baseURL: Self.searchBaseURL)
+            }
+        }
+    }
+
+    private func homePayloadJSON(stories: [LindenNewsStory], loading: Bool) -> String {
+        var recentSites: [[String: String]] = []
+        var visitedHosts = Set<String>()
+        for entry in (historyEntries() ?? []) {
+            guard let url = URL(string: entry.url),
+                  ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
+                  !Self.isSearchURL(url),
+                  let host = url.host?.lowercased(),
+                  !visitedHosts.contains(host) else { continue }
+            visitedHosts.insert(host)
+            recentSites.append([
+                "title": host.replacingOccurrences(of: "www.", with: ""),
+                "url": url.absoluteString
+            ])
+            if recentSites.count >= 6 { break }
+        }
+
+        let payload: [String: Any] = [
+            "loading": loading,
+            "stories": stories.map { story in
+                [
+                    "category": story.category,
+                    "label": story.label,
+                    "title": story.title,
+                    "description": story.description,
+                    "link": story.link,
+                    "date": story.date,
+                    "image": story.image,
+                    "publishedAt": story.publishedAt
+                ] as [String: Any]
+            },
+            "recentSites": recentSites
+        ]
+        guard let data = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]),
+              let json = String(data: data, encoding: .utf8) else {
+            return #"{"loading":false,"stories":[],"recentSites":[]}"#
+        }
+        return json
+    }
+
+    private static func fetchNewsStories() async -> [LindenNewsStory] {
+        let feeds = [
+            LindenNewsFeed(category: "world", label: "Actualidad", url: URL(string: "https://feeds.bbci.co.uk/news/world/rss.xml")!),
+            LindenNewsFeed(category: "sport", label: "Deportes", url: URL(string: "https://feeds.bbci.co.uk/sport/rss.xml")!),
+            LindenNewsFeed(category: "business", label: "Finanzas", url: URL(string: "https://feeds.bbci.co.uk/news/business/rss.xml")!),
+            LindenNewsFeed(category: "entertainment", label: "Entretenimiento", url: URL(string: "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml")!),
+            LindenNewsFeed(category: "technology", label: "Tecnología", url: URL(string: "https://feeds.bbci.co.uk/news/technology/rss.xml")!)
+        ]
+
+        let collected = await withTaskGroup(of: [LindenNewsStory].self) { group in
+            for feed in feeds {
+                group.addTask {
+                    await fetchNewsFeed(feed)
+                }
+            }
+            var stories: [LindenNewsStory] = []
+            for await feedStories in group {
+                stories.append(contentsOf: feedStories)
+            }
+            return stories
+        }
+        return Array(collected.sorted { $0.publishedAt > $1.publishedAt }.prefix(12))
+    }
+
+    private static func fetchNewsFeed(_ feed: LindenNewsFeed) async -> [LindenNewsStory] {
+        var request = URLRequest(url: feed.url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 9)
+        request.setValue("application/rss+xml, application/xml, text/xml", forHTTPHeaderField: "Accept")
+        request.setValue("LindenBrowser/0.3 (iOS)", forHTTPHeaderField: "User-Agent")
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse,
+                  (200..<300).contains(http.statusCode),
+                  !data.isEmpty,
+                  data.count <= 2_000_000 else { return [] }
+            return LindenRSSParser(data: data, category: feed.category, label: feed.label).parse()
+        } catch {
+            NSLog("Linden news feed unavailable (%@): %@", feed.category, error.localizedDescription)
+            return []
+        }
     }
 
     private func renderSearchHTML(query: String, providerJSON: String) -> String {
