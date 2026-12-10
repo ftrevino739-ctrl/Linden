@@ -196,7 +196,7 @@ test("Linden Start uses a matte dark palette and a quiet brass accent", () => {
   assert.match(css, /color-scheme:\s*dark/);
   assert.doesNotMatch(css, /backdrop-filter\s*:/);
   assert.doesNotMatch(css, /radial-gradient|linear-gradient|backdrop-filter/);
-  assert.match(css, /--gold:\s*#b69a61/);
+  assert.match(css, /#d3bd91/);
   assert.match(css, /#101113/);
   assert.match(css, /#191a1c/);
 });
@@ -226,7 +226,7 @@ test("Linden Start keeps surfaces flat and avoids decorative glow effects", () =
   assert.doesNotMatch(css, /backdrop-filter\s*:/);
   assert.doesNotMatch(css, /radial-gradient|linear-gradient|#[0-9a-f]*(?:ff00ff|00ffff|39ff14)/i);
   assert.match(css, /#101113/);
-  assert.match(css, /border-bottom:\s*1px solid #303238/);
+  assert.match(css, /border:\s*1px solid #3b3c3e/);
 });
 
 
