@@ -535,8 +535,16 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
     }
 
     @objc private func sharePage() {
-        guard let url = currentBrowserURL ?? URL(string: Self.searchBaseURL.absoluteString) else { return }
-        let activity = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        guard let currentURL = currentBrowserURL ?? URL(string: Self.searchBaseURL.absoluteString) else { return }
+        let sharedURL: URL
+        if Self.isSearchURL(currentURL) {
+            var components = URLComponents(string: "https://es.wikipedia.org/w/index.php")
+            components?.queryItems = [URLQueryItem(name: "search", value: currentQuery)]
+            sharedURL = components?.url ?? currentURL
+        } else {
+            sharedURL = currentURL
+        }
+        let activity = UIActivityViewController(activityItems: [sharedURL], applicationActivities: nil)
         if let popover = activity.popoverPresentationController {
             popover.sourceView = view
             popover.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.maxY - 30, width: 1, height: 1)
