@@ -1,11 +1,10 @@
-const CACHE_NAME = "linden-pages-shell-v2";
+const CACHE_NAME = "linden-pages-shell-v3";
 const SHELL_FILES = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
   "./manifest.webmanifest",
-  "./news.json",
   "./assets/linden-drop.svg",
   "./assets/linden-icon-180.png",
   "./assets/linden-icon-192.png",
@@ -37,21 +36,6 @@ self.addEventListener("fetch", (event) => {
 
   const requestUrl = new URL(request.url);
   if (requestUrl.origin !== self.location.origin) return;
-
-  if (requestUrl.pathname.endsWith("/news.json")) {
-    event.respondWith(
-      fetch(request)
-        .then(async (response) => {
-          if (response.ok && response.type === "basic") {
-            const copy = response.clone();
-            await caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(async () => (await caches.match(request)) || Response.error())
-    );
-    return;
-  }
 
   if (request.mode === "navigate") {
     event.respondWith(
