@@ -149,6 +149,36 @@ jobs:
           if ($geckoProcess.ExitCode -ne 0 -or !(Test-Path $screenshot) -or (Get-Item $screenshot).Length -lt 1024) {
             throw "Bundled Linden Gecko failed to render the smoke-test page."
           }
+
+          # Exercise the installed Rust launcher with a URL. Confirm the child is
+          # the bundled Linden Gecko executable and uses the app-owned profile.
+          $launchUrl = 'https://example.org/linden-windows-launch-smoke'
+          $launcher = Start-Process -FilePath $binary -ArgumentList @($launchUrl) -Wait -PassThru
+          if ($launcher.ExitCode -ne 0) { throw "Linden Rust launcher failed with exit code $($launcher.ExitCode)" }
+          $profile = Join-Path $env:APPDATA 'Linden/GeckoProfile'
+          $profilePreferences = Join-Path $profile 'user.js'
+          if (!(Test-Path $profilePreferences)) { throw "Rust launcher did not prepare Linden's Gecko profile" }
+          $launchedGecko = $null
+          for ($attempt = 0; $attempt -lt 50; $attempt++) {
+            $launchedGecko = Get-CimInstance Win32_Process -Filter "Name='linden.exe'" |
+              Where-Object {
+                $_.ExecutablePath -and
+                ([System.IO.Path]::GetFullPath($_.ExecutablePath) -ieq [System.IO.Path]::GetFullPath($geckoBinary)) -and
+                $_.CommandLine -like "*$launchUrl*"
+              } | Select-Object -First 1
+            if ($null -ne $launchedGecko) { break }
+            Start-Sleep -Milliseconds 100
+          }
+          if ($null -eq $launchedGecko) {
+            throw "Rust launcher did not start the bundled Gecko process with the requested URL."
+          }
+          try {
+            if ($launchedGecko.CommandLine -notmatch '-profile') {
+              throw "Linden did not pass its isolated browser profile to Gecko."
+            }
+          } finally {
+            Stop-Process -Id $launchedGecko.ProcessId -Force -ErrorAction SilentlyContinue
+          }
           $registered = Get-ItemPropertyValue -Path 'HKCU:\Software\RegisteredApplications' -Name 'Linden'
           if ($registered -ne 'Software\Linden\Linden\Capabilities') {
             throw "Linden was not registered in Windows Default Apps capabilities"
