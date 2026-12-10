@@ -536,6 +536,7 @@ pub fn render_search_html(query: &str, provider_json: &str) -> String {
     <div class="section-heading"><h2 id="news-title">Noticias más recientes</h2><span id="updated">{updated}</span></div>
     <div class="news-grid" id="news-grid" aria-live="polite">{news_markup}</div>
   </div>
+  <p class="news-attribution">Fuente: <a href="https://www.bbc.com/news" target="_blank" rel="noopener noreferrer">BBC News</a> RSS · Los artículos se abren en su sitio original.</p>
 </section>"##,
             recent_markup = recent_markup,
             news_markup = news_markup,
