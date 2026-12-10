@@ -1,0 +1,22 @@
+{
+  "id": "./",
+  "name": "Linden Browser",
+  "short_name": "Linden",
+  "description": "Búsqueda y navegación web desde la interfaz de Linden.",
+  "lang": "es-MX",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0d0e10",
+  "theme_color": "#0d0e10",
+  "categories": ["utilities", "productivity"],
+  "icons": [
+    {
+      "src": "./assets/linden-drop.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
