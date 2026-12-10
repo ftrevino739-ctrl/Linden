@@ -159,6 +159,11 @@ fn ffi_status(result: Result<(), String>) -> *mut c_char {
     })
 }
 
+/// Records an HTTP(S) page visit in the persistent history store.
+///
+/// # Safety
+/// Each pointer must reference a valid NUL-terminated string for this call. The
+/// returned allocation must be released exactly once with `linden_string_free`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn linden_history_record(
     path: *const c_char,
@@ -174,6 +179,11 @@ pub unsafe extern "C" fn linden_history_record(
     ffi_status(result)
 }
 
+/// Returns the history store as a JSON array allocated for the C caller.
+///
+/// # Safety
+/// `path` must reference a valid NUL-terminated string for this call. Release
+/// a non-null result exactly once with `linden_string_free`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn linden_history_list(path: *const c_char) -> *mut c_char {
     match ffi_argument(path).and_then(|path| list_history(Path::new(&path))) {
@@ -182,11 +192,21 @@ pub unsafe extern "C" fn linden_history_list(path: *const c_char) -> *mut c_char
     }
 }
 
+/// Removes the history store without changing the bookmarks store.
+///
+/// # Safety
+/// `path` must reference a valid NUL-terminated string for this call. Release
+/// the returned status exactly once with `linden_string_free`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn linden_history_clear(path: *const c_char) -> *mut c_char {
     ffi_status(ffi_argument(path).and_then(|path| clear_history(Path::new(&path))))
 }
 
+/// Adds or updates a bookmark in the persistent bookmarks store.
+///
+/// # Safety
+/// Each pointer must reference a valid NUL-terminated string for this call. The
+/// returned allocation must be released exactly once with `linden_string_free`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn linden_bookmark_add(
     path: *const c_char,
@@ -202,6 +222,11 @@ pub unsafe extern "C" fn linden_bookmark_add(
     ffi_status(result)
 }
 
+/// Returns the bookmarks store as a JSON array allocated for the C caller.
+///
+/// # Safety
+/// `path` must reference a valid NUL-terminated string for this call. Release
+/// a non-null result exactly once with `linden_string_free`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn linden_bookmark_list(path: *const c_char) -> *mut c_char {
     match ffi_argument(path).and_then(|path| list_bookmarks(Path::new(&path))) {
@@ -210,6 +235,11 @@ pub unsafe extern "C" fn linden_bookmark_list(path: *const c_char) -> *mut c_cha
     }
 }
 
+/// Removes a bookmark from the persistent store.
+///
+/// # Safety
+/// Both pointers must reference valid NUL-terminated strings for this call. The
+/// returned allocation must be released exactly once with `linden_string_free`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn linden_bookmark_remove(
     path: *const c_char,
@@ -440,6 +470,11 @@ document.getElementById('search-form').addEventListener('submit',event=>{{
     )
 }
 
+/// Resolves an address or text query and returns an owned C string.
+///
+/// # Safety
+/// `input` must be null or point to a valid NUL-terminated string. Release a
+/// non-null return value exactly once with `linden_string_free`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn linden_resolve_input(input: *const c_char) -> *mut c_char {
     if input.is_null() {
@@ -452,6 +487,11 @@ pub unsafe extern "C" fn linden_resolve_input(input: *const c_char) -> *mut c_ch
     }
 }
 
+/// Renders the Linden Search page and returns an owned HTML C string.
+///
+/// # Safety
+/// Both inputs must be null or valid NUL-terminated strings. Release a non-null
+/// return value exactly once with `linden_string_free`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn linden_render_search_html(
     query: *const c_char,
@@ -468,6 +508,11 @@ pub unsafe extern "C" fn linden_render_search_html(
     }
 }
 
+/// Releases a string allocated by another Linden C-ABI function.
+///
+/// # Safety
+/// `value` must be null or an allocation returned by Linden, not previously
+/// freed and not used after this call.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn linden_string_free(value: *mut c_char) {
     if !value.is_null() {
@@ -646,6 +691,23 @@ mod browser_store_tests {
         assert!(read_stored_pages(&history).unwrap().is_empty());
         assert_eq!(read_stored_pages(&bookmarks).unwrap().len(), 1);
         let _ = fs::remove_file(bookmarks);
+    }
+
+    #[test]
+    fn replacing_a_store_leaves_only_the_complete_final_file() {
+        let path = temporary_path("atomic-replace");
+        record_history(&path, "https://example.com/first", "First").unwrap();
+        record_history(&path, "https://example.com/second", "Second").unwrap();
+
+        let entries = read_stored_pages(&path).unwrap();
+        assert_eq!(entries.len(), 2);
+        let parent = path.parent().unwrap();
+        let filename = path.file_name().unwrap().to_string_lossy();
+        let temporary_files = fs::read_dir(parent).unwrap().filter_map(Result::ok).filter(|entry| {
+            entry.file_name().to_string_lossy().starts_with(&format!(".{filename}."))
+        }).count();
+        assert_eq!(temporary_files, 0);
+        let _ = fs::remove_file(path);
     }
 
     #[test]
