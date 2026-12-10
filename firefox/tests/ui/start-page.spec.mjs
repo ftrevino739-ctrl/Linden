@@ -53,6 +53,7 @@ test("Linden search renders real gateway results and rejects unsafe destinations
   await page.route("http://127.0.0.1:8787/api/search**", route => route.fulfill({
     status: 200,
     contentType: "application/json",
+    headers: { "Access-Control-Allow-Origin": "*" },
     body: JSON.stringify({
       total: 2,
       results: [
