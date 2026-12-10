@@ -578,9 +578,13 @@ pub fn render_search_html(query: &str, provider_json: &str) -> String {
     };
 
     let home_brand = if is_home {
-        format!(r#"<div class="brand home-brand">{LOGO}<span>LINDEN <small>BROWSER</small></span></div>"#)
+        format!(
+            r#"<div class="brand home-brand">{LOGO}<span>LINDEN <small>BROWSER</small></span></div>"#
+        )
     } else {
-        format!(r#"<header class="brand compact-brand">{LOGO}<span>LINDEN <small>SEARCH</small></span></header>"#)
+        format!(
+            r#"<header class="brand compact-brand">{LOGO}<span>LINDEN <small>SEARCH</small></span></header>"#
+        )
     };
 
     format!(
