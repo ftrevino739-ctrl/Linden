@@ -256,3 +256,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 .shortcut-icon.bbc { font-family: Arial,sans-serif; font-size: 9px; font-weight: 800; letter-spacing: -.05em; }
 @media (max-width: 900px) { .news-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width: 680px) { .news { margin-top: 22px; } .filters { gap: 14px; overflow-x: auto; flex-wrap: nowrap; } .filter { flex: 0 0 auto; font-size: 11px; } .news-grid { grid-template-columns: 1fr; gap: 13px; } .story { min-height: 0; padding-bottom: 15px; } .story-visual { height: 185px; } .story h3 { font-size: 14px; } .story p { font-size: 12px; } }
+
+.news-attribution { margin: 14px 0 0; color: #777873; font-size: 10px; line-height: 1.5; }
+.news-attribution a { color: #b7a37e; text-decoration: none; }
+.news-attribution a:hover { color: var(--gold-light); text-decoration: underline; }
