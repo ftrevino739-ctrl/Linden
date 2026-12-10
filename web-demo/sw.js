@@ -38,6 +38,21 @@ self.addEventListener("fetch", (event) => {
   const requestUrl = new URL(request.url);
   if (requestUrl.origin !== self.location.origin) return;
 
+  if (requestUrl.pathname.endsWith("/news.json")) {
+    event.respondWith(
+      fetch(request)
+        .then(async (response) => {
+          if (response.ok && response.type === "basic") {
+            const copy = response.clone();
+            await caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(async () => (await caches.match(request)) || Response.error())
+    );
+    return;
+  }
+
   if (request.mode === "navigate") {
     event.respondWith(
       fetch(request)
