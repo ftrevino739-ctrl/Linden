@@ -5,7 +5,10 @@ const SHELL_FILES = [
   "./styles.css",
   "./app.js",
   "./manifest.webmanifest",
-  "./assets/linden-drop.svg"
+  "./assets/linden-drop.svg",
+  "./assets/linden-icon-180.png",
+  "./assets/linden-icon-192.png",
+  "./assets/linden-icon-512.png"
 ];
 
 self.addEventListener("install", (event) => {
