@@ -26,7 +26,7 @@ test("standalone iOS home renders the Linden news structure without browser-exte
   assert.match(mobileSwift, /private func loadHome\(\)/);
   const extensionAPIs = ["browser.history", "browser.storage", "browser.favicons", "bookmarklets"];
   assert.ok(extensionAPIs.every(api => !mobileRust.includes(api) && !mobileSwift.includes(api)));
-  assert.doesNotMatch(mobileRust + mobileSwift, /browser\\.(history|storage|favicons)/i);
+  assert.doesNotMatch(mobileRust + mobileSwift, /browser\.(history|storage|favicons)/i);
 });
 
 test("GitHub Pages home provides the same news categories and published news data", () => {
