@@ -390,8 +390,16 @@ test("Gecko source preparation scripts use Mozilla bootstrap and preserve existi
     path.join(buildDirectory, "prepare-source.ps1"),
     "utf8"
   );
+  const windowsSyncScript = fs.readFileSync(
+    path.join(buildDirectory, "sync-source.ps1"),
+    "utf8"
+  );
   const unixScript = fs.readFileSync(
     path.join(buildDirectory, "prepare-source.sh"),
+    "utf8"
+  );
+  const unixSyncScript = fs.readFileSync(
+    path.join(buildDirectory, "sync-source.sh"),
     "utf8"
   );
   const buildReadme = fs.readFileSync(
@@ -405,6 +413,10 @@ test("Gecko source preparation scripts use Mozilla bootstrap and preserve existi
   assert.match(windowsScript, /Test-Path \(Join-Path \$SourceDirectory "mach"\)/);
   assert.match(windowsScript, /Copy-Item -LiteralPath \$mozconfigSource/);
   assert.match(windowsScript, /prepare-branding\.py/);
+  assert.match(windowsSyncScript, /generated app identity patch/i);
+  assert.match(windowsSyncScript, /4d2c9e62-8f41-4ad3-a2b7-1d8c6a7f90b3/);
+  assert.match(unixSyncScript, /generated Linden branding/i);
+  assert.match(unixSyncScript, /4d2c9e62-8f41-4ad3-a2b7-1d8c6a7f90b3/);
   assert.doesNotMatch(windowsScript, /hg clone|git clone/i);
 
   assert.match(unixScript, /BASH_SOURCE\[0\]/);
