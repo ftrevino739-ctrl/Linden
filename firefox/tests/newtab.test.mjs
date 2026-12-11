@@ -219,6 +219,7 @@ test("Gecko runtime extractor normalizes Windows, Linux and macOS launchers", ()
     assert.ok(info.includes(Buffer.from("io.linden.browser")));
     assert.ok(info.includes(Buffer.from("CFBundleExecutable")));
     assert.ok(info.includes(Buffer.from("linden")));
+    assert.ok(info.includes(Buffer.from("CFBundleIconFile")));
   } finally {
     fs.rmSync(macos.temporary, { recursive: true, force: true });
   }
