@@ -56,7 +56,7 @@ The host gateway is bound to `127.0.0.1:8787`. The crawler is a separate service
 
 ## Mobile
 
-Android embeds Mozilla GeckoView and calls the shared Rust core through JNI. iOS uses Apple's WKWebView with the same Rust core through a C interface; it is not a Gecko build. The shared core resolves ordinary text to Linden's `/search?q=` route and renders search results. Mobile search currently uses Wikimedia Search, so it is an encyclopedia search integration rather than a complete full-web search engine.
+Android embeds Mozilla GeckoView and calls the shared Rust core through JNI. iOS uses Apple's WKWebView with the same Rust core through a C interface; it is not a Gecko build. The shared core resolves ordinary text to Linden's `/search?q=` route and stores history/bookmarks. Mobile web searches open Mojeek's general web results page; desktop Linden Search uses its Qwant-backed SearXNG providers and local index. Wikipedia and Wikinews are not enabled as search providers. Apple's alternative-engine entitlements currently apply only to eligible EU distribution and Japan (iOS 26.2+); Mexico is not eligible, so the Mexico IPA uses WKWebView rather than Gecko.
 
 The [mobile build workflow](.github/workflows/mobile-build.yml) produces an Android debug APK, an unsigned arm64 iPhone IPA for Sideloadly and an iOS Simulator build/smoke test. A physical iOS install still requires signing with an Apple ID through Sideloadly or an appropriate Apple provisioning setup.
 
