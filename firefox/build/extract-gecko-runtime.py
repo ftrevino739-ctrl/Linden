@@ -1,10 +1,17 @@
 #!/usr/bin/env python3
-"""Extract a source-built Linden Gecko runtime for native OS packaging."""
+"""Extract and normalize the pinned Mozilla Gecko runtime for Linden packaging.
+
+Artifact Mode supplies Mozilla's prebuilt native browser executable. The local
+source build compiles Linden's browser chrome and branding, while this staging
+step renames the bundled platform launcher so Linden never resolves a system
+Firefox installation or launches an external browser.
+"""
 
 from __future__ import annotations
 
 import argparse
 from pathlib import Path
+import plistlib
 import shutil
 
 
@@ -23,6 +30,100 @@ def copy_tree(source: Path, output: Path) -> None:
     shutil.copytree(source, output, symlinks=True)
 
 
+def rename_artifact_executable(directory: Path, platform: str) -> Path:
+    """Normalize the launcher name inside the copied, bundled Gecko runtime."""
+    if platform == "windows":
+        target = directory / "linden.exe"
+        source = target if target.is_file() else directory / "firefox.exe"
+        if not source.is_file():
+            raise SystemExit(
+                f"Windows Gecko runtime did not contain firefox.exe or linden.exe in {directory}."
+            )
+        if source != target:
+            source.replace(target)
+        return target
+
+    if platform == "linux":
+        target = directory / "linden"
+        source = target if target.is_file() else directory / "firefox"
+        if not source.is_file():
+            raise SystemExit(
+                f"Linux Gecko runtime did not contain firefox or linden in {directory}."
+            )
+
+        target_binary = directory / "linden-bin"
+        source_binary = target_binary if target_binary.is_file() else directory / "firefox-bin"
+        if source_binary.is_file() and source_binary != target_binary:
+            source_binary.replace(target_binary)
+
+        if source != target:
+            source.replace(target)
+
+        # The upstream Linux launcher is a text wrapper around firefox-bin.
+        # Update only that wrapper; never rewrite binary payloads.
+        try:
+            launcher_text = target.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            launcher_text = ""
+        if launcher_text and "firefox-bin" in launcher_text and target_binary.is_file():
+            target.write_text(launcher_text.replace("firefox-bin", "linden-bin"), encoding="utf-8")
+            target.chmod(target.stat().st_mode | 0o111)
+        return target
+
+    raise ValueError(f"Unsupported launcher normalization platform: {platform}")
+
+
+def set_application_metadata(directory: Path) -> None:
+    for path in directory.rglob("application.ini"):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        lines = text.splitlines()
+        in_app = False
+        updated = []
+        for line in lines:
+            if line.strip().startswith("["):
+                in_app = line.strip().lower() == "[app]"
+            if in_app and line.startswith("Name="):
+                line = "Name=Linden"
+            elif in_app and line.startswith("Vendor="):
+                line = "Vendor=Linden"
+            updated.append(line)
+        path.write_text("\n".join(updated) + "\n", encoding="utf-8")
+
+
+def normalize_macos_bundle(contents: Path) -> Path:
+    macos_directory = contents / "MacOS"
+    target = macos_directory / "linden"
+    source = target if target.is_file() else macos_directory / "firefox"
+    if not source.is_file():
+        raise SystemExit(
+            f"macOS Gecko runtime did not contain MacOS/firefox or MacOS/linden in {contents}."
+        )
+    if source != target:
+        source.replace(target)
+    target.chmod(target.stat().st_mode | 0o111)
+
+    info_plist = contents / "Info.plist"
+    if info_plist.is_file():
+        try:
+            with info_plist.open("rb") as handle:
+                metadata = plistlib.load(handle)
+        except (OSError, plistlib.InvalidFileException) as error:
+            raise SystemExit(f"Could not read the Gecko macOS Info.plist: {error}") from error
+        metadata["CFBundleExecutable"] = "linden"
+        metadata["CFBundleIdentifier"] = "io.linden.browser"
+        metadata["CFBundleName"] = "Linden"
+        metadata["CFBundleDisplayName"] = "Linden"
+        with info_plist.open("wb") as handle:
+            plistlib.dump(metadata, handle, fmt=plistlib.FMT_BINARY, sort_keys=True)
+
+    resources = contents / "Resources"
+    upstream_icon = resources / "firefox.icns"
+    linden_icon = resources / "linden.icns"
+    if upstream_icon.is_file() and not linden_icon.exists():
+        shutil.copy2(upstream_icon, linden_icon)
+    return target
+
+
 def main() -> int:
     args = parse_args()
     source = args.source.resolve()
@@ -34,35 +135,30 @@ def main() -> int:
     output = args.output.resolve()
     if args.platform == "macos":
         apps = sorted(
-            (path for path in dist.rglob("Linden.app") if (path / "Contents" / "MacOS" / "linden").is_file()),
+            (
+                path for path in dist.rglob("*.app")
+                if (path / "Contents" / "Info.plist").is_file()
+                and (
+                    (path / "Contents" / "MacOS" / "linden").is_file()
+                    or (path / "Contents" / "MacOS" / "firefox").is_file()
+                )
+            ),
             key=lambda path: (len(path.parts), str(path)),
         )
         if apps:
-            copy_tree(apps[0] / "Contents", output)
-            executable = output / "MacOS" / "linden"
+            contents = apps[0] / "Contents"
+            copy_tree(contents, output)
         else:
-            if not (staged / "linden").is_file():
-                raise SystemExit(
-                    "The macOS source build did not produce Linden.app/Contents/MacOS/linden "
-                    "or obj-linden/dist/bin/linden."
-                )
             copy_tree(staged, output)
-            executable = output / "linden"
+            contents = output
+        executable = normalize_macos_bundle(contents)
     else:
-        name = "linden.exe" if args.platform == "windows" else "linden"
-        candidate = staged / name
-        if not candidate.is_file():
-            raise SystemExit(
-                f"The {args.platform} source build did not produce {candidate}; "
-                "a Firefox-named executable is not an accepted substitute."
-            )
         copy_tree(staged, output)
-        executable = output / name
+        executable = rename_artifact_executable(output, args.platform)
 
     if not executable.is_file():
         raise SystemExit(f"Extracted Linden Gecko executable is missing: {executable}")
-    if args.platform != "windows":
-        executable.chmod(executable.stat().st_mode | 0o111)
+    set_application_metadata(output)
 
     print(f"Linden Gecko runtime: {executable}")
     print(f"Runtime directory: {output}")
