@@ -246,13 +246,29 @@ test("Android GeckoView connects history and bookmarks to the shared Rust store"
   assert.match(activity, /controlButton\("Hist\."/);
 });
 
-test("Linden Search uses Qwant and Wikimedia while excluding Brave, DuckDuckGo, Google and Bing", () => {
+test("Mobile search opens general web results in the platform browser engine", () => {
+  const android = fs.readFileSync(path.join(root, "mobile", "android", "app", "src", "main", "java", "io", "linden", "browser", "MainActivity.kt"), "utf8");
+  const ios = fs.readFileSync(path.join(root, "mobile", "ios", "Linden", "BrowserScreen.swift"), "utf8");
+  const rust = fs.readFileSync(path.join(root, "mobile", "rust", "src", "lib.rs"), "utf8");
+  const mobileReadme = fs.readFileSync(path.join(root, "mobile", "README.md"), "utf8");
+
+  assert.match(android, /https:\/\/www\.mojeek\.com\/search/);
+  assert.match(android, /session\.loadUri\(searchUrl\)/);
+  assert.match(android, /GeckoView loads the real web results/);
+  assert.match(ios, /https:\/\/www\.mojeek\.com\/search/);
+  assert.match(ios, /webView\.load\(URLRequest\(url: url/);
+  assert.doesNotMatch(android + ios + rust, /wikipedia\.org|es\.wikipedia/);
+  assert.match(mobileReadme, /Android embeds Mozilla GeckoView/);
+  assert.match(mobileReadme, /iOS\/iPadOS.*WKWebView/);
+});
+
+test("Linden Search uses Qwant web verticals and excludes encyclopedia and unwanted providers", () => {
   const config = fs.readFileSync(path.join(root, "firefox", "search-engine", "searxng", "settings.yml"), "utf8");
   assert.match(config, /keep_only:/);
-  for (const engine of ["qwant", "qwant news", "qwant images", "qwant videos", "wikipedia", "wikinews"]) {
+  for (const engine of ["qwant", "qwant news", "qwant images", "qwant videos"]) {
     assert.ok(config.includes("- " + engine), "Missing configured engine: " + engine);
   }
-  assert.doesNotMatch(config, /brave|duckduckgo|google|bing/i);
+  assert.doesNotMatch(config, /wikipedia|wikinews|brave|duckduckgo|google|bing/i);
   assert.match(config, /formats:\s*\n\s*- html\s*\n\s*- json/);
 });
 
