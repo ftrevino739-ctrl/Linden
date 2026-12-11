@@ -55,6 +55,20 @@ if ($null -ne $pythonCommand) {
   $pythonPrefix = @("-3")
 }
 
+$sourceGitRepository = (& git -C $SourceDirectory remote get-url origin).Trim()
+if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($sourceGitRepository)) {
+  throw "Could not resolve the pinned Mozilla Git remote."
+}
+$sourceGitChangeset = (& git -C $SourceDirectory rev-parse HEAD).Trim()
+if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($sourceGitChangeset)) {
+  throw "Could not resolve the pinned Mozilla Git changeset."
+}
+# Firefox Artifact Mode needs these values to deepen shallow Git clones when
+# locating native artifacts for the pinned source revision.
+$env:MOZ_SOURCE_GIT_REPO = $sourceGitRepository
+$env:MOZ_SOURCE_GIT_CHANGESET = $sourceGitChangeset
+Write-Host "Artifact source: $env:MOZ_SOURCE_GIT_REPO @ $env:MOZ_SOURCE_GIT_CHANGESET"
+
 Push-Location $SourceDirectory
 try {
   Write-Host "Building pinned Linden Gecko in obj-linden..."
