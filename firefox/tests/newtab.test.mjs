@@ -197,8 +197,7 @@ test("Linden Start uses a matte dark palette and a quiet brass accent", () => {
   assert.doesNotMatch(css, /backdrop-filter\s*:/);
   assert.doesNotMatch(css, /radial-gradient|linear-gradient|backdrop-filter/);
   assert.match(css, /#d3bd91/);
-  assert.match(css, /#101113/);
-  assert.match(css, /#191a1c/);
+  assert.match(css, /#101113/);  assert.match(css, /#191a1c/);
 });
 
 
@@ -395,10 +394,9 @@ test("Gecko build configs select Linden Firefox Desktop and enable artifact buil
     assert.match(config, /^ac_add_options --with-app-basename=Linden$/m);
     assert.doesNotMatch(config, /^export MOZ_APP_ID=/m);
     assert.match(config, /^export MOZ_APP_VENDOR=Linden$/m);
-    assert.match(config, /^export MOZ_APP_PROFILE=linden$/m);
+    assert.doesNotMatch(config, /^export MOZ_APP_PROFILE=/m);
     assert.doesNotMatch(config, /--enable-application=browser/);
-    assert.equal(
-      config.split(/\r?\n/).filter(line => /^ac_add_options\b/.test(line)).length,
+    assert.equal(      config.split(/\r?\n/).filter(line => /^ac_add_options\b/.test(line)).length,
       6
     );
   }
@@ -597,8 +595,7 @@ test("Gecko branding preparation copies Mozilla assets and applies Linden identi
     fs.writeFileSync(
       path.join(upstreamBranding, "firefox.VisualElementsManifest.xml"),
       "<Application><VisualElements BackgroundColor='#14171a'/></Application>\\n",
-      "utf8"
-    );
+      "utf8"    );
     fs.writeFileSync(
       path.join(upstreamBranding, "private_browsing.VisualElementsManifest.xml"),
       "<Application><VisualElements BackgroundColor='#14171a'/></Application>\\n",
@@ -731,7 +728,7 @@ test("Gecko package instructions stage dist bin before creating platform install
 test("new-tab result rendering treats provider text as untrusted text", () => {
   assert.match(js, /safeUrl/);
   assert.match(js, /textContent = String\(item\.title/);
-  assert.match(js, /textContent = String\\(item\\.content/);
+  assert.match(js, /textContent = String\(item\.content/);
   assert.doesNotMatch(js, /innerHTML/);
   assert.match(js, /noopener noreferrer/);
 });
@@ -797,8 +794,7 @@ test("Linden Start restricts map frames to OpenStreetMap embed URLs", () => {
   assert.equal(
     safeMapEmbed("https://www.openstreetmap.org/export/embed.html?bbox=1"),
     "https://www.openstreetmap.org/export/embed.html?bbox=1"
-  );
-  assert.equal(
+  );  assert.equal(
     safeMapEmbed("https://www.openstreetmap.org.evil.example/export/embed.html?bbox=1"),
     ""
   );
