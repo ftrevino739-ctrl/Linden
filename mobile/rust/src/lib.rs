@@ -513,12 +513,36 @@ pub unsafe extern "C" fn linden_string_free(value: *mut c_char) {
 
 #[cfg(target_os = "android")]
 mod android {
-    use super::{render_search_html, resolve_input};
+    use super::{
+        add_bookmark, clear_history, list_bookmarks, list_history, record_history,
+        remove_bookmark, render_search_html, resolve_input,
+    };
+    use std::path::{Path, PathBuf};
     use jni::{
         JNIEnv,
         objects::{JClass, JString},
         sys::jstring,
     };
+
+    fn read_argument(env: &mut JNIEnv, value: &JString) -> Result<String, String> {
+        env.get_string(value)
+            .map(|value| value.into())
+            .map_err(|error| format!("No se pudo leer el argumento JNI: {error}"))
+    }
+
+    fn into_jstring(env: &mut JNIEnv, value: String) -> jstring {
+        match env.new_string(value) {
+            Ok(value) => value.into_raw(),
+            Err(_) => std::ptr::null_mut(),
+        }
+    }
+
+    fn status_string(result: Result<(), String>) -> String {
+        match result {
+            Ok(()) => "ok".into(),
+            Err(error) => format!("error: {error}"),
+        }
+    }
 
     #[unsafe(no_mangle)]
     pub extern "system" fn Java_io_linden_browser_NativeBridge_resolveInputNative(
@@ -526,14 +550,11 @@ mod android {
         _class: JClass,
         input: JString,
     ) -> jstring {
-        let value: String = match env.get_string(&input) {
-            Ok(value) => value.into(),
+        let value = match read_argument(&mut env, &input) {
+            Ok(value) => value,
             Err(_) => return std::ptr::null_mut(),
         };
-        match env.new_string(resolve_input(&value)) {
-            Ok(value) => value.into_raw(),
-            Err(_) => std::ptr::null_mut(),
-        }
+        into_jstring(&mut env, resolve_input(&value))
     }
 
     #[unsafe(no_mangle)]
@@ -543,18 +564,103 @@ mod android {
         query: JString,
         provider_json: JString,
     ) -> jstring {
-        let query: String = match env.get_string(&query) {
-            Ok(value) => value.into(),
+        let query = match read_argument(&mut env, &query) {
+            Ok(value) => value,
             Err(_) => return std::ptr::null_mut(),
         };
-        let provider_json: String = match env.get_string(&provider_json) {
-            Ok(value) => value.into(),
+        let provider_json = match read_argument(&mut env, &provider_json) {
+            Ok(value) => value,
             Err(_) => return std::ptr::null_mut(),
         };
-        match env.new_string(render_search_html(&query, &provider_json)) {
-            Ok(value) => value.into_raw(),
+        into_jstring(&mut env, render_search_html(&query, &provider_json))
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "system" fn Java_io_linden_browser_NativeBridge_historyRecordNative(
+        mut env: JNIEnv,
+        _class: JClass,
+        path: JString,
+        url: JString,
+        title: JString,
+    ) -> jstring {
+        let result = (|| {
+            let path = PathBuf::from(read_argument(&mut env, &path)?);
+            let url = read_argument(&mut env, &url)?;
+            let title = read_argument(&mut env, &title)?;
+            record_history(&path, &url, &title)
+        })();
+        into_jstring(&mut env, status_string(result))
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "system" fn Java_io_linden_browser_NativeBridge_historyListNative(
+        mut env: JNIEnv,
+        _class: JClass,
+        path: JString,
+    ) -> jstring {
+        let result = read_argument(&mut env, &path)
+            .and_then(|path| list_history(Path::new(&path)));
+        match result {
+            Ok(value) => into_jstring(&mut env, value),
             Err(_) => std::ptr::null_mut(),
         }
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "system" fn Java_io_linden_browser_NativeBridge_historyClearNative(
+        mut env: JNIEnv,
+        _class: JClass,
+        path: JString,
+    ) -> jstring {
+        let result = read_argument(&mut env, &path)
+            .and_then(|path| clear_history(Path::new(&path)));
+        into_jstring(&mut env, status_string(result))
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "system" fn Java_io_linden_browser_NativeBridge_bookmarkAddNative(
+        mut env: JNIEnv,
+        _class: JClass,
+        path: JString,
+        url: JString,
+        title: JString,
+    ) -> jstring {
+        let result = (|| {
+            let path = PathBuf::from(read_argument(&mut env, &path)?);
+            let url = read_argument(&mut env, &url)?;
+            let title = read_argument(&mut env, &title)?;
+            add_bookmark(&path, &url, &title)
+        })();
+        into_jstring(&mut env, status_string(result))
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "system" fn Java_io_linden_browser_NativeBridge_bookmarkListNative(
+        mut env: JNIEnv,
+        _class: JClass,
+        path: JString,
+    ) -> jstring {
+        let result = read_argument(&mut env, &path)
+            .and_then(|path| list_bookmarks(Path::new(&path)));
+        match result {
+            Ok(value) => into_jstring(&mut env, value),
+            Err(_) => std::ptr::null_mut(),
+        }
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "system" fn Java_io_linden_browser_NativeBridge_bookmarkRemoveNative(
+        mut env: JNIEnv,
+        _class: JClass,
+        path: JString,
+        url: JString,
+    ) -> jstring {
+        let result = (|| {
+            let path = PathBuf::from(read_argument(&mut env, &path)?);
+            let url = read_argument(&mut env, &url)?;
+            remove_bookmark(&path, &url)
+        })();
+        into_jstring(&mut env, status_string(result))
     }
 }
 
