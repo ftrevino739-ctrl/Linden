@@ -109,6 +109,12 @@ def normalize_macos_bundle(contents: Path) -> Path:
         source.replace(target)
     target.chmod(target.stat().st_mode | 0o111)
 
+    resources = contents / "Resources"
+    upstream_icon = resources / "firefox.icns"
+    linden_icon = resources / "linden.icns"
+    if upstream_icon.is_file() and not linden_icon.exists():
+        shutil.copy2(upstream_icon, linden_icon)
+
     info_plist = contents / "Info.plist"
     if info_plist.is_file():
         try:
@@ -120,16 +126,10 @@ def normalize_macos_bundle(contents: Path) -> Path:
         metadata["CFBundleIdentifier"] = "io.linden.browser"
         metadata["CFBundleName"] = "Linden"
         metadata["CFBundleDisplayName"] = "Linden"
-        if (contents / "Resources" / "linden.icns").is_file():
+        if linden_icon.is_file():
             metadata["CFBundleIconFile"] = "linden"
         with info_plist.open("wb") as handle:
             plistlib.dump(metadata, handle, fmt=plistlib.FMT_BINARY, sort_keys=True)
-
-    resources = contents / "Resources"
-    upstream_icon = resources / "firefox.icns"
-    linden_icon = resources / "linden.icns"
-    if upstream_icon.is_file() and not linden_icon.exists():
-        shutil.copy2(upstream_icon, linden_icon)
     return target
 
 
