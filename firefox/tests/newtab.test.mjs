@@ -527,6 +527,14 @@ test("Gecko source preparation scripts use Mozilla bootstrap and preserve existi
   assert.match(windowsBuildScript, /MOZ_SOURCE_GIT_CHANGESET/);
   assert.match(unixBuildScript, /MOZ_SOURCE_GIT_REPO/);
   assert.match(unixBuildScript, /MOZ_SOURCE_GIT_CHANGESET/);
+  assert.ok(
+    unixBuildScript.indexOf("export MOZ_SOURCE_GIT_REPO") < unixBuildScript.indexOf("./mach build"),
+    "Linux/macOS must export the artifact source before mach build."
+  );
+  assert.ok(
+    windowsBuildScript.indexOf("$env:MOZ_SOURCE_GIT_REPO") < windowsBuildScript.indexOf('"mach" "build"'),
+    "Windows must export the artifact source before mach build."
+  );
   assert.match(extractorScript, /rename_artifact_executable/);
   assert.match(extractorScript, /CFBundleIdentifier/);
   assert.match(extractorScript, /linden-bin/);
