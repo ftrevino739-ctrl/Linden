@@ -21,6 +21,8 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
     private let webView = WKWebView(frame: .zero)
     private let pageContainer = UIView()
     private let header = UIView()
+    private let headerGlass = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterialDark))
+    private let toolbarGlass = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterialDark))
     private let controls = UIStackView()
     private let progressView = UIProgressView(progressViewStyle: .default)
     private var backButton: UIButton?
@@ -31,8 +33,6 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
     private let brass = UIColor(red: 214.0 / 255.0, green: 196.0 / 255.0, blue: 155.0 / 255.0, alpha: 1)
     private var currentQuery = ""
     private var isShowingSearch = true
-    private var searchTask: URLSessionDataTask?
-    private var searchRequestID = 0
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -80,12 +80,22 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
             pageContainer.trailingAnchor.constraint(lessThanOrEqualTo: view.trailingAnchor, constant: -14)
         ])
 
-        header.backgroundColor = UIColor(red: 21.0 / 255.0, green: 22.0 / 255.0, blue: 25.0 / 255.0, alpha: 1)
-        header.layer.cornerRadius = 16
+        header.backgroundColor = .clear
+        header.layer.cornerRadius = 18
         header.layer.borderWidth = 1
-        header.layer.borderColor = UIColor(white: 1, alpha: 0.07).cgColor
+        header.layer.borderColor = UIColor(white: 1, alpha: 0.10).cgColor
+        header.clipsToBounds = true
         header.translatesAutoresizingMaskIntoConstraints = false
         pageContainer.addSubview(header)
+
+        headerGlass.translatesAutoresizingMaskIntoConstraints = false
+        header.addSubview(headerGlass)
+        NSLayoutConstraint.activate([
+            headerGlass.topAnchor.constraint(equalTo: header.topAnchor),
+            headerGlass.leadingAnchor.constraint(equalTo: header.leadingAnchor),
+            headerGlass.trailingAnchor.constraint(equalTo: header.trailingAnchor),
+            headerGlass.bottomAnchor.constraint(equalTo: header.bottomAnchor)
+        ])
 
         let mark = UIImageView(image: UIImage(named: "LindenMark") ?? UIImage(systemName: "drop.fill"))
         mark.contentMode = .scaleAspectFit
@@ -93,9 +103,27 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
         mark.accessibilityLabel = "Linden"
         mark.translatesAutoresizingMaskIntoConstraints = false
 
-        let brand = UIStackView(arrangedSubviews: [mark])
+        let brandTitle = UILabel()
+        brandTitle.text = "LINDEN"
+        brandTitle.textColor = UIColor(red: 0.95, green: 0.92, blue: 0.84, alpha: 1)
+        brandTitle.font = .systemFont(ofSize: 13, weight: .bold)
+        brandTitle.adjustsFontForContentSizeCategory = true
+
+        let brandSubtitle = UILabel()
+        brandSubtitle.text = "BROWSER"
+        brandSubtitle.textColor = brass.withAlphaComponent(0.82)
+        brandSubtitle.font = .systemFont(ofSize: 9, weight: .semibold)
+        brandSubtitle.textAlignment = .left
+        brandSubtitle.adjustsFontForContentSizeCategory = true
+
+        let brandText = UIStackView(arrangedSubviews: [brandTitle, brandSubtitle])
+        brandText.axis = .vertical
+        brandText.alignment = .leading
+        brandText.spacing = 1
+
+        let brand = UIStackView(arrangedSubviews: [mark, brandText])
         brand.axis = .horizontal
-        brand.spacing = 10
+        brand.spacing = 9
         brand.alignment = .center
         brand.translatesAutoresizingMaskIntoConstraints = false
         header.addSubview(brand)
@@ -119,11 +147,11 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
         addressField.setLeftPadding(13)
 
         let go = UIButton(type: .system)
-        go.setTitle("Buscar", for: .normal)
-        go.setTitleColor(UIColor(red: 25.0 / 255.0, green: 21.0 / 255.0, blue: 15.0 / 255.0, alpha: 1), for: .normal)
-        go.titleLabel?.font = .systemFont(ofSize: 14, weight: .semibold)
+        go.setImage(UIImage(systemName: "arrow.up.right"), for: .normal)
+        go.tintColor = UIColor(red: 25.0 / 255.0, green: 21.0 / 255.0, blue: 15.0 / 255.0, alpha: 1)
+        go.accessibilityLabel = "Buscar o abrir sitio"
         go.backgroundColor = brass
-        go.layer.cornerRadius = 11
+        go.layer.cornerRadius = 12
         go.addTarget(self, action: #selector(loadAddress), for: .touchUpInside)
 
         let addressRow = UIStackView(arrangedSubviews: [addressField, go])
@@ -152,26 +180,33 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
         controls.addArrangedSubview(more)
         controls.axis = .horizontal
         controls.distribution = .fillEqually
-        controls.spacing = 10
+        controls.spacing = 5
         controls.translatesAutoresizingMaskIntoConstraints = false
-        pageContainer.addSubview(controls)
+
+        toolbarGlass.layer.cornerRadius = 18
+        toolbarGlass.layer.borderWidth = 1
+        toolbarGlass.layer.borderColor = UIColor(white: 1, alpha: 0.10).cgColor
+        toolbarGlass.clipsToBounds = true
+        toolbarGlass.translatesAutoresizingMaskIntoConstraints = false
+        pageContainer.addSubview(toolbarGlass)
+        toolbarGlass.contentView.addSubview(controls)
 
         NSLayoutConstraint.activate([
             header.topAnchor.constraint(equalTo: pageContainer.topAnchor),
             header.leadingAnchor.constraint(equalTo: pageContainer.leadingAnchor),
             header.trailingAnchor.constraint(equalTo: pageContainer.trailingAnchor),
-            header.heightAnchor.constraint(equalToConstant: 112),
+            header.heightAnchor.constraint(equalToConstant: 116),
 
-            brand.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 16),
-            brand.topAnchor.constraint(equalTo: header.topAnchor, constant: 10),
-            mark.widthAnchor.constraint(equalToConstant: 31),
-            mark.heightAnchor.constraint(equalToConstant: 37),
+            brand.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 15),
+            brand.topAnchor.constraint(equalTo: header.topAnchor, constant: 9),
+            mark.widthAnchor.constraint(equalToConstant: 27),
+            mark.heightAnchor.constraint(equalToConstant: 33),
 
-            addressRow.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 14),
-            addressRow.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -14),
+            addressRow.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 13),
+            addressRow.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -13),
             addressRow.topAnchor.constraint(equalTo: brand.bottomAnchor, constant: 8),
             addressRow.heightAnchor.constraint(equalToConstant: 48),
-            go.widthAnchor.constraint(equalToConstant: 84),
+            go.widthAnchor.constraint(equalToConstant: 48),
 
             progressView.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 1),
             progressView.leadingAnchor.constraint(equalTo: pageContainer.leadingAnchor),
@@ -181,12 +216,17 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
             webView.topAnchor.constraint(equalTo: progressView.bottomAnchor, constant: 8),
             webView.leadingAnchor.constraint(equalTo: pageContainer.leadingAnchor),
             webView.trailingAnchor.constraint(equalTo: pageContainer.trailingAnchor),
-            webView.bottomAnchor.constraint(equalTo: controls.topAnchor, constant: -12),
+            webView.bottomAnchor.constraint(equalTo: toolbarGlass.topAnchor, constant: -12),
 
-            controls.leadingAnchor.constraint(equalTo: pageContainer.leadingAnchor),
-            controls.trailingAnchor.constraint(equalTo: pageContainer.trailingAnchor),
-            controls.bottomAnchor.constraint(equalTo: pageContainer.bottomAnchor),
-            controls.heightAnchor.constraint(equalToConstant: 48)
+            toolbarGlass.leadingAnchor.constraint(equalTo: pageContainer.leadingAnchor),
+            toolbarGlass.trailingAnchor.constraint(equalTo: pageContainer.trailingAnchor),
+            toolbarGlass.bottomAnchor.constraint(equalTo: pageContainer.bottomAnchor),
+            toolbarGlass.heightAnchor.constraint(equalToConstant: 58),
+
+            controls.leadingAnchor.constraint(equalTo: toolbarGlass.contentView.leadingAnchor, constant: 5),
+            controls.trailingAnchor.constraint(equalTo: toolbarGlass.contentView.trailingAnchor, constant: -5),
+            controls.topAnchor.constraint(equalTo: toolbarGlass.contentView.topAnchor, constant: 5),
+            controls.bottomAnchor.constraint(equalTo: toolbarGlass.contentView.bottomAnchor, constant: -5)
         ])
     }
 
@@ -254,9 +294,6 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
         let query = String(rawQuery.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
         currentQuery = query
         isShowingSearch = true
-        searchRequestID += 1
-        let requestID = searchRequestID
-        searchTask?.cancel()
         addressField.text = query
 
         guard !query.isEmpty else {
@@ -264,56 +301,20 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
             return
         }
 
-        var components = URLComponents(string: Self.searchAPIURL)!
-        components.queryItems = [
-            URLQueryItem(name: "action", value: "query"),
-            URLQueryItem(name: "list", value: "search"),
-            URLQueryItem(name: "srsearch", value: query),
-            URLQueryItem(name: "srlimit", value: "16"),
-            URLQueryItem(name: "format", value: "json"),
-            URLQueryItem(name: "formatversion", value: "2"),
-            URLQueryItem(name: "utf8", value: "1"),
-            URLQueryItem(name: "origin", value: "*")
-        ]
-        guard let url = components.url else {
-            let html = renderSearchHTML(query: query, providerJSON: "")
-            webView.loadHTMLString(html, baseURL: Self.searchBaseURL)
+        guard let url = Self.webSearchURL(query: query) else {
+            presentStoreAlert(title: "No se pudo buscar", message: "La consulta no se pudo convertir en una dirección válida.")
             return
         }
 
-        var request = URLRequest(url: url, timeoutInterval: 15)
-        request.setValue(
-            "LindenBrowser/0.3 (iOS; WebKit)",
-            forHTTPHeaderField: "User-Agent"
-        )
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-
-        searchTask = URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
-            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-            let providerJSON: String
-            if error == nil, (200..<300).contains(status), let data, data.count <= Self.maxProviderBytes {
-                providerJSON = String(data: data, encoding: .utf8) ?? ""
-            } else {
-                NSLog("Linden Search request failed: %@ (HTTP %ld)", error?.localizedDescription ?? "invalid response", status)
-                providerJSON = ""
-            }
-
-            let html = self?.renderSearchHTML(query: query, providerJSON: providerJSON) ?? ""
-            DispatchQueue.main.async {
-                guard let self, self.searchRequestID == requestID,
-                      !self.isBeingDismissed, self.viewIfLoaded?.window != nil else { return }
-                self.webView.loadHTMLString(html, baseURL: Self.searchBaseURL)
-            }
-        }
-        searchTask?.resume()
+        // Search results are served by a general web search index, not Wikipedia.
+        // The iOS web renderer remains WKWebView unless Apple grants Linden the
+        // alternative-engine entitlement for an eligible distribution region.
+        webView.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20))
     }
 
     private func loadHome() {
         currentQuery = ""
         isShowingSearch = true
-        searchRequestID += 1
-        searchTask?.cancel()
-        searchTask = nil
         addressField.text = ""
         webView.loadHTMLString(
             renderSearchHTML(query: "", providerJSON: ""),
@@ -537,14 +538,7 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
 
     @objc private func sharePage() {
         guard let currentURL = currentBrowserURL ?? URL(string: Self.searchBaseURL.absoluteString) else { return }
-        let sharedURL: URL
-        if Self.isSearchURL(currentURL) {
-            var components = URLComponents(string: "https://es.wikipedia.org/w/index.php")
-            components?.queryItems = [URLQueryItem(name: "search", value: currentQuery)]
-            sharedURL = components?.url ?? currentURL
-        } else {
-            sharedURL = currentURL
-        }
+        let sharedURL = currentURL
         let activity = UIActivityViewController(activityItems: [sharedURL], applicationActivities: nil)
         if let popover = activity.popoverPresentationController {
             popover.sourceView = view
@@ -582,8 +576,22 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
     private static let searchHost = "example.org"
     private static let searchPath = "/search"
     private static let searchBaseURL = URL(string: "https://example.org/search?q=")!
-    private static let searchAPIURL = "https://es.wikipedia.org/w/api.php"
-    private static let maxProviderBytes = 1_500_000
+
+    private static func webSearchURL(query: String) -> URL? {
+        var components = URLComponents(string: "https://www.mojeek.com/search")
+        components?.queryItems = [
+            URLQueryItem(name: "q", value: query),
+            URLQueryItem(name: "lb", value: "es"),
+            URLQueryItem(name: "rb", value: "MX")
+        ]
+        return components?.url
+    }
+
+    private static func isWebSearchURL(_ url: URL) -> Bool {
+        url.scheme?.lowercased() == "https" &&
+            url.host?.lowercased() == "www.mojeek.com" &&
+            url.path == "/search"
+    }
 }
 
 private extension NSLayoutConstraint {
@@ -633,7 +641,10 @@ extension LindenBrowserController: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         progressView.progress = 0.05
         progressView.alpha = 1
-        if let url = webView.url, !Self.isSearchURL(url) {
+        if let url = webView.url, Self.isWebSearchURL(url) {
+            isShowingSearch = true
+            addressField.text = currentQuery
+        } else if let url = webView.url, !Self.isSearchURL(url) {
             isShowingSearch = false
             addressField.text = url.absoluteString
         }
@@ -642,7 +653,7 @@ extension LindenBrowserController: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard let url = webView.url else { return }
-        let isSearch = Self.isSearchURL(url)
+        let isSearch = Self.isSearchURL(url) || Self.isWebSearchURL(url)
         isShowingSearch = isSearch
         addressField.text = isSearch ? currentQuery : url.absoluteString
         if let storedURL = currentBrowserURL, !isSearch || !currentQuery.isEmpty {
