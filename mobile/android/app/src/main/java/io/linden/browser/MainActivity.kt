@@ -21,11 +21,6 @@ import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoView
-import java.io.ByteArrayOutputStream
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
-import java.net.URLEncoder
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicInteger
@@ -35,9 +30,7 @@ class MainActivity : Activity() {
     private lateinit var runtime: GeckoRuntime
     private lateinit var geckoView: GeckoView
     private val sessions = mutableListOf<GeckoSession>()
-    private val searchExecutor = Executors.newSingleThreadExecutor()
     private val storageExecutor = Executors.newSingleThreadExecutor()
-    private val searchRequestId = AtomicInteger(0)
     private lateinit var browserStorage: BrowserStorage
     private var activePageUrl = ""
     private var activePageTitle = ""
@@ -280,69 +273,26 @@ class MainActivity : Activity() {
 
     private fun startSearch(input: String) {
         val query = input.trim().take(MAX_QUERY_LENGTH)
-        val requestId = searchRequestId.incrementAndGet()
-        runOnUiThread {
-            address.setText(query)
-            val searchUrl = Uri.parse("https://$SEARCH_HOST$SEARCH_PATH")
-                .buildUpon()
-                .appendQueryParameter("q", query)
-                .build()
-                .toString()
-            activePageUrl = searchUrl
-            activePageTitle = query.ifEmpty { "Linden" }
-            recordVisit(searchUrl, activePageTitle)
+        address.setText(query)
+        if (query.isEmpty()) {
+            session.loadUri("https://www.mojeek.com/")
+            return
         }
+
+        val searchUrl = Uri.parse("https://www.mojeek.com/search")
+            .buildUpon()
+            .appendQueryParameter("q", query)
+            .appendQueryParameter("lb", "es")
+            .appendQueryParameter("rb", "MX")
+            .build()
+            .toString()
+        activePageUrl = searchUrl
+        activePageTitle = query
+        recordVisit(searchUrl, query)
+        Log.i("LindenGecko", "SEARCH_PROVIDER=Mojeek")
         Log.i("LindenGecko", "SEARCH_QUERY=$query")
-
-        searchExecutor.execute {
-            val providerJson = try {
-                if (query.isEmpty()) "" else fetchSearchResults(query)
-            } catch (error: Exception) {
-                Log.e("LindenGecko", "SEARCH_NETWORK_ERROR=" + (error.message ?: "unknown"))
-                ""
-            }
-            if (requestId != searchRequestId.get()) return@execute
-            val html = NativeBridge.renderSearchResultsNative(query, providerJson)
-            val resultCount = Regex("class=\"result\"").findAll(html).count()
-            runOnUiThread {
-                if (isFinishing || isDestroyed || requestId != searchRequestId.get()) return@runOnUiThread
-                Log.i("LindenGecko", "SEARCH_RESULTS=$resultCount")
-                Log.i("LindenGecko", "SEARCH_RENDERED=$query")
-                session.load(GeckoSession.Loader().data(html, "text/html"))
-            }
-        }
-    }
-
-    @Throws(IOException::class)
-    private fun fetchSearchResults(query: String): String {
-        val encoded = URLEncoder.encode(query, "UTF-8")
-        val target = URL("$SEARCH_API_URL?action=query&list=search&srsearch=$encoded&srlimit=16&format=json&formatversion=2&utf8=1&origin=*")
-        val connection = target.openConnection() as HttpURLConnection
-        connection.requestMethod = "GET"
-        connection.connectTimeout = 10_000
-        connection.readTimeout = 15_000
-        connection.instanceFollowRedirects = true
-        connection.setRequestProperty("User-Agent", "LindenBrowser/0.3 (Android; GeckoView)")
-        connection.setRequestProperty("Accept", "application/json")
-        return try {
-            val status = connection.responseCode
-            if (status !in 200..299) throw IOException("Search API returned HTTP " + status)
-            connection.inputStream.use { stream ->
-                val output = ByteArrayOutputStream()
-                val buffer = ByteArray(8192)
-                var total = 0
-                while (true) {
-                    val count = stream.read(buffer)
-                    if (count < 0) break
-                    total += count
-                    if (total > MAX_PROVIDER_BYTES) throw IOException("Search response exceeded size limit")
-                    output.write(buffer, 0, count)
-                }
-                String(output.toByteArray(), Charsets.UTF_8)
-            }
-        } finally {
-            connection.disconnect()
-        }
+        // GeckoView loads the real web results and opens result links in Gecko.
+        session.loadUri(searchUrl)
     }
 
     private fun recordVisit(url: String, title: String) {
@@ -521,7 +471,6 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        searchExecutor.shutdownNow()
         storageExecutor.shutdown()
         super.onDestroy()
     }
@@ -529,9 +478,7 @@ class MainActivity : Activity() {
     companion object {
         private const val SEARCH_HOST = "example.org"
         private const val SEARCH_PATH = "/search"
-        private const val SEARCH_API_URL = "https://es.wikipedia.org/w/api.php"
         private const val MAX_QUERY_LENGTH = 200
-        private const val MAX_PROVIDER_BYTES = 1_500_000
 
         @Volatile
         private var runtimeInstance: GeckoRuntime? = null
