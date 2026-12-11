@@ -1,6 +1,7 @@
 package io.linden.browser
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -34,7 +35,11 @@ class MainActivity : Activity() {
     private lateinit var geckoView: GeckoView
     private val sessions = mutableListOf<GeckoSession>()
     private val searchExecutor = Executors.newSingleThreadExecutor()
+    private val storageExecutor = Executors.newSingleThreadExecutor()
     private val searchRequestId = AtomicInteger(0)
+    private lateinit var browserStorage: BrowserStorage
+    private var activePageUrl = ""
+    private var activePageTitle = ""
     private lateinit var address: EditText
     private var goBack: Button? = null
     private var goForward: Button? = null
@@ -126,11 +131,18 @@ class MainActivity : Activity() {
         goBack = controlButton("‹") { navigateBack() }.apply { isEnabled = false }
         goForward = controlButton("›") { if (canGoForward) session.goForward() }.apply { isEnabled = false }
         val reload = controlButton("↻") { session.reload() }
+        val saveBookmark = controlButton("★") { saveCurrentBookmark() }
+        val bookmarks = controlButton("Marc.") { showBookmarks() }
+        val history = controlButton("Hist.") { showHistory() }
         controls.addView(goBack, LinearLayout.LayoutParams(0, dp(42), 1f))
         controls.addView(goForward, LinearLayout.LayoutParams(0, dp(42), 1f))
         controls.addView(reload, LinearLayout.LayoutParams(0, dp(42), 1f))
+        controls.addView(saveBookmark, LinearLayout.LayoutParams(0, dp(42), 1f))
+        controls.addView(bookmarks, LinearLayout.LayoutParams(0, dp(42), 1f))
+        controls.addView(history, LinearLayout.LayoutParams(0, dp(42), 1f))
         content.addView(controls)
         setContentView(root)
+        browserStorage = BrowserStorage(this)
 
         runtime = runtimeInstance ?: GeckoRuntime.create(this.applicationContext).also {
             runtimeInstance = it
@@ -147,6 +159,13 @@ class MainActivity : Activity() {
         created.setContentDelegate(object : GeckoSession.ContentDelegate {
             override fun onTitleChange(session: GeckoSession, title: String?) {
                 Log.i("LindenGecko", "TITLE=$title")
+                if (this@MainActivity.session === session && activePageUrl.isNotBlank() &&
+                    !isSearchUri(Uri.parse(activePageUrl))
+                ) {
+                    val pageTitle = title?.trim().orEmpty().ifEmpty { activePageUrl }
+                    activePageTitle = pageTitle
+                    recordVisit(activePageUrl, pageTitle)
+                }
             }
         })
         created.navigationDelegate = object : GeckoSession.NavigationDelegate {
@@ -174,8 +193,11 @@ class MainActivity : Activity() {
                 val currentUri = url?.let(Uri::parse)
                 if (url.isNullOrEmpty() || url.startsWith("data:") || currentUri?.let(::isSearchUri) == true) return
                 runOnUiThread {
-                    if (this@MainActivity.session === session && !address.hasFocus()) {
-                        address.setText(url)
+                    if (this@MainActivity.session === session) {
+                        activePageUrl = url
+                        activePageTitle = url
+                        if (!address.hasFocus()) address.setText(url)
+                        recordVisit(url, url)
                     }
                 }
             }
@@ -253,7 +275,17 @@ class MainActivity : Activity() {
     private fun startSearch(input: String) {
         val query = input.trim().take(MAX_QUERY_LENGTH)
         val requestId = searchRequestId.incrementAndGet()
-        runOnUiThread { address.setText(query) }
+        runOnUiThread {
+            address.setText(query)
+            val searchUrl = Uri.parse("https://$SEARCH_HOST$SEARCH_PATH")
+                .buildUpon()
+                .appendQueryParameter("q", query)
+                .build()
+                .toString()
+            activePageUrl = searchUrl
+            activePageTitle = query.ifEmpty { "Linden" }
+            recordVisit(searchUrl, activePageTitle)
+        }
         Log.i("LindenGecko", "SEARCH_QUERY=$query")
 
         searchExecutor.execute {
@@ -307,6 +339,136 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun recordVisit(url: String, title: String) {
+        if (!url.startsWith("https://", ignoreCase = true) &&
+            !url.startsWith("http://", ignoreCase = true)
+        ) return
+        storageExecutor.execute {
+            val status = browserStorage.recordVisit(url, title)
+            if (status != "ok") Log.w("LindenStorage", "History save failed: $status")
+        }
+    }
+
+    private fun saveCurrentBookmark() {
+        val url = activePageUrl
+        if (url.isBlank() || (!url.startsWith("https://", true) && !url.startsWith("http://", true))) {
+            showStorageMessage("No hay una página para guardar", "Abre una página o realiza una búsqueda antes de añadir un marcador.")
+            return
+        }
+        val title = activePageTitle.ifBlank { url }
+        storageExecutor.execute {
+            val status = browserStorage.addBookmark(url, title)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                showStorageMessage(
+                    if (status == "ok") "Marcador guardado" else "No se pudo guardar",
+                    if (status == "ok") title else status
+                )
+            }
+        }
+    }
+
+    private fun showBookmarks() {
+        storageExecutor.execute {
+            val entries = browserStorage.bookmarks()
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (entries == null) {
+                    showStorageMessage(
+                        "No se pudieron leer los marcadores",
+                        "El archivo local está dañado o no se puede acceder. Linden no lo sobrescribió."
+                    )
+                    return@runOnUiThread
+                }
+                showStoredPages("Marcadores", entries, isHistory = false)
+            }
+        }
+    }
+
+    private fun showHistory() {
+        storageExecutor.execute {
+            val entries = browserStorage.history()
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (entries == null) {
+                    showStorageMessage(
+                        "No se pudo leer el historial",
+                        "El archivo local está dañado o no se puede acceder. Linden no lo sobrescribió."
+                    )
+                    return@runOnUiThread
+                }
+                showStoredPages("Historial", entries, isHistory = true)
+            }
+        }
+    }
+
+    private fun showStoredPages(title: String, entries: List<BrowserStoredPage>, isHistory: Boolean) {
+        val visibleEntries = entries.take(12)
+        val builder = AlertDialog.Builder(this).setTitle(title)
+        if (visibleEntries.isEmpty()) {
+            builder.setMessage(if (isHistory) "Todavía no hay páginas en el historial." else "Todavía no has guardado páginas.")
+        } else {
+            builder.setItems(visibleEntries.map { it.title }.toTypedArray()) { _, index ->
+                val entry = visibleEntries[index]
+                if (isHistory) {
+                    openStoredPage(entry)
+                } else {
+                    AlertDialog.Builder(this)
+                        .setTitle(entry.title)
+                        .setMessage(entry.url)
+                        .setPositiveButton("Abrir") { _, _ -> openStoredPage(entry) }
+                        .setNeutralButton("Eliminar") { _, _ -> removeBookmark(entry.url) }
+                        .setNegativeButton("Cerrar", null)
+                        .show()
+                }
+            }
+        }
+        if (isHistory && entries.isNotEmpty()) {
+            builder.setNeutralButton("Borrar historial") { _, _ -> clearHistory() }
+        }
+        builder.setNegativeButton("Cerrar", null).show()
+    }
+
+    private fun openStoredPage(entry: BrowserStoredPage) {
+        address.setText(entry.url)
+        loadInput(entry.url)
+        address.clearFocus()
+    }
+
+    private fun removeBookmark(url: String) {
+        storageExecutor.execute {
+            val status = browserStorage.removeBookmark(url)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                showStorageMessage(
+                    if (status == "ok") "Marcador eliminado" else "No se pudo eliminar",
+                    if (status == "ok") "La página se quitó de tus marcadores." else status
+                )
+            }
+        }
+    }
+
+    private fun clearHistory() {
+        storageExecutor.execute {
+            val status = browserStorage.clearHistory()
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                showStorageMessage(
+                    if (status == "ok") "Historial eliminado" else "No se pudo borrar",
+                    if (status == "ok") "Los marcadores se conservaron." else status
+                )
+            }
+        }
+    }
+
+    private fun showStorageMessage(title: String, message: String) {
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(message)
+            .setPositiveButton("Aceptar", null)
+            .show()
+    }
+
     private fun isSearchUri(uri: Uri): Boolean =
         uri.scheme.equals("https", ignoreCase = true) &&
             uri.host.equals(SEARCH_HOST, ignoreCase = true) &&
@@ -322,7 +484,9 @@ class MainActivity : Activity() {
     private fun controlButton(label: String, action: () -> Unit): Button =
         Button(this).apply {
             text = label
-            textSize = 24f
+            textSize = if (label.length > 2) 11f else 22f
+            minWidth = 0
+            minimumWidth = 0
             isAllCaps = false
             setTextColor(Color.rgb(215, 216, 219))
             background = rounded(Color.rgb(29, 31, 34), dp(8), Color.TRANSPARENT)
@@ -348,6 +512,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         searchExecutor.shutdownNow()
+        storageExecutor.shutdown()
         super.onDestroy()
     }
 
