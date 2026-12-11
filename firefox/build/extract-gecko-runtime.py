@@ -46,8 +46,8 @@ def rename_artifact_executable(directory: Path, platform: str) -> Path:
 
     if platform == "linux":
         target = directory / "linden"
-        source = target if target.is_file() else directory / "firefox"
-        if not source.is_file():
+        source = target if (target.exists() or target.is_symlink()) else directory / "firefox"
+        if not (source.exists() or source.is_symlink()):
             raise SystemExit(
                 f"Linux Gecko runtime did not contain firefox or linden in {directory}."
             )
