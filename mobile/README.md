@@ -4,15 +4,21 @@ Android and iOS share a Rust core for address resolution, safe result parsing an
 
 ## Search
 
-- Typing ordinary text resolves in Rust to `/search?q=...`.
-- Android and iOS currently query the public Wikimedia Search API over HTTPS and pass its JSON response to the shared Rust renderer.
-- Rust parses result titles and snippets, constructs safe Wikipedia article URLs, escapes content and renders the Linden Search page.
-- Mobile clients no longer use DuckDuckGo or Brave as search-data sources.
-- This is a working encyclopedia-search integration, not a full-web search engine. The first-party Linden crawler/index remains small and paused pending safe live-crawl validation.
+- Typing ordinary text resolves in Rust to Linden's virtual route `/search?q=...`.
+- Mobile clients now send general web searches to Mojeek using its public web results page at `https://www.mojeek.com/search?q=...`; the results are actual web pages, not encyclopedia articles.
+- Android loads the results page and every destination in Mozilla GeckoView. iOS loads the same search page in WKWebView because Apple does not currently authorize Linden to embed Gecko in an iOS IPA distributed in Mexico.
+- The Rust core still owns address resolution, the virtual `/search?q=` route, safe HTML for Linden's start page, history and bookmarks. It no longer parses Wikipedia API responses or generates encyclopedia article links.
+- Linden's desktop Search gateway continues to use its own `/api/search` backend; it is separate from the mobile provider route.
 
-Android embeds Mozilla GeckoView 159 and uses a native Kotlin UI plus the shared Rust core through JNI. GeckoView renders actual pages and Linden Search results.
+Mojeek's web search URL supports the `q` query parameter. Its Search API is a separate paid/keyed product and is not used by the mobile app. See [Mojeek Search](https://www.mojeek.com/) and [Mojeek API documentation](https://www.mojeek.com/support/api/search/request_parameters.html).
 
-iOS uses Apple's WKWebView with the same Rust core through a C interface. This iOS target is not Gecko; GeckoView is the Android embedding component, while iOS uses the platform WebKit engine. A normal device IPA must remain on WKWebView unless Apple grants the relevant alternative-browser-engine entitlement. Apple restricts alternative engine distribution by region and requires BrowserEngineKit, dedicated web-content/network/rendering processes and ongoing security/privacy compliance. Linden does not currently have that entitlement, so the iOS build must not be labelled as Gecko. See [Apple BrowserEngineKit](https://developer.apple.com/documentation/browserenginekit) and [Apple's alternative browser engine requirements](https://developer.apple.com/support/alternative-browser-engines/).
+### Browser engine by platform
+
+Android embeds Mozilla GeckoView 159 and uses a native Kotlin UI plus the shared Rust core through JNI. GeckoView renders actual webpages and search results.
+
+Desktop Linden embeds Mozilla Gecko in its own application package.
+
+iOS/iPadOS in the current Mexico distribution uses Apple's WKWebView. This is a platform restriction, not a missing Rust feature: Apple only permits alternative iOS browser engines in eligible regions after granting a specific entitlement and requiring BrowserEngineKit, dedicated web-content/network/rendering processes, high web-platform test scores, and ongoing security/privacy compliance. The current Apple entitlement program for iOS/iPadOS alternative engines is limited to eligible EU distribution; Linden does not hold that entitlement. Therefore the IPA must not claim to use Gecko. See [Apple BrowserEngineKit](https://developer.apple.com/documentation/browserenginekit) and [Apple's alternative browser engine requirements](https://developer.apple.com/support/alternative-browser-engines/).
 
 ## Android
 
