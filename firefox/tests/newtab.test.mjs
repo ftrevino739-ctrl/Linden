@@ -248,12 +248,16 @@ test("Android GeckoView connects history and bookmarks to the shared Rust store"
 
 test("Mobile search opens general web results in the platform browser engine", () => {
   const android = fs.readFileSync(path.join(root, "mobile", "android", "app", "src", "main", "java", "io", "linden", "browser", "MainActivity.kt"), "utf8");
+  const bridge = fs.readFileSync(path.join(root, "mobile", "android", "app", "src", "main", "java", "io", "linden", "browser", "NativeBridge.kt"), "utf8");
   const ios = fs.readFileSync(path.join(root, "mobile", "ios", "Linden", "BrowserScreen.swift"), "utf8");
   const rust = fs.readFileSync(path.join(root, "mobile", "rust", "src", "lib.rs"), "utf8");
   const mobileReadme = fs.readFileSync(path.join(root, "mobile", "README.md"), "utf8");
 
   assert.match(android, /https:\/\/www\.mojeek\.com\/search/);
   assert.match(android, /session\.loadUri\(searchUrl\)/);
+  assert.match(android, /NativeBridge\.renderHomeNative\(\)/);
+  assert.match(bridge, /external fun renderHomeNative\(\)/);
+  assert.match(rust, /Java_io_linden_browser_NativeBridge_renderHomeNative/);
   assert.match(android, /GeckoView loads the real web results/);
   assert.match(ios, /https:\/\/www\.mojeek\.com\/search/);
   assert.match(ios, /webView\.load\(URLRequest\(url: url/);
