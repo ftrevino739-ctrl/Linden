@@ -274,7 +274,10 @@ class MainActivity : Activity() {
         val query = input.trim().take(MAX_QUERY_LENGTH)
         address.setText(query)
         if (query.isEmpty()) {
-            session.loadUri("https://www.mojeek.com/")
+            activePageUrl = "https://$SEARCH_HOST$SEARCH_PATH?q="
+            activePageTitle = "Linden"
+            val homeHtml = NativeBridge.renderHomeNative()
+            session.load(GeckoSession.Loader().data(homeHtml, "text/html"))
             return
         }
 
