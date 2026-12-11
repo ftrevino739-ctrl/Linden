@@ -27,6 +27,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicInteger
 
 class MainActivity : Activity() {
@@ -224,6 +225,11 @@ class MainActivity : Activity() {
                 geckoView.releaseSession()
                 this@MainActivity.session = next
                 geckoView.setSession(next)
+                activePageUrl = uri
+                activePageTitle = uri
+                if (uri.startsWith("http://", true) || uri.startsWith("https://", true)) {
+                    recordVisit(uri, uri)
+                }
                 updateHistoryControls()
                 Log.i("LindenGecko", "NEW_SESSION=$uri")
                 return GeckoResult.fromValue(next)
@@ -343,9 +349,13 @@ class MainActivity : Activity() {
         if (!url.startsWith("https://", ignoreCase = true) &&
             !url.startsWith("http://", ignoreCase = true)
         ) return
-        storageExecutor.execute {
-            val status = browserStorage.recordVisit(url, title)
-            if (status != "ok") Log.w("LindenStorage", "History save failed: $status")
+        try {
+            storageExecutor.execute {
+                val status = browserStorage.recordVisit(url, title)
+                if (status != "ok") Log.w("LindenStorage", "History save failed: $status")
+            }
+        } catch (_: RejectedExecutionException) {
+            // A late Gecko callback can arrive while the activity is closing.
         }
     }
 
