@@ -301,7 +301,6 @@ pub fn resolve_input(input: &str) -> String {
     format!("{SEARCH_ORIGIN}/search?q={encoded}")
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
 fn escape_html(value: &str) -> String {
     value
         .replace('&', "&amp;")
