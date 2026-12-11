@@ -28,7 +28,7 @@ The app pins Mozilla's stable GeckoView artifact at `159.0.20261102144711`. The 
 
 ## iOS
 
-The iOS target uses WKWebView and the shared Rust resolver/renderer. Its native browser menu now reads and writes history and bookmarks through the Rust C interface. The data stays on the device in the app's Application Support directory: history is limited to 100 pages and bookmarks to 200. Clearing history does not delete bookmarks. There is no iCloud sync, and Android's screen has not yet been connected to these storage actions.
+The iOS target uses WKWebView and the shared Rust resolver/renderer. Its native browser menu reads and writes history and bookmarks through the Rust C interface. Android's GeckoView toolbar is also connected to the same Rust storage operations through JNI. Each platform keeps its data locally in its app-private storage: history is limited to 100 pages and bookmarks to 200. Clearing history does not delete bookmarks. There is no iCloud or cross-device sync.
 
 CI generates the Linden gold-drop app icon and image asset from the source SVG, includes the AppIcon asset catalog in the Xcode build and produces an unsigned arm64 iPhone/iPad build. Physical device installation still requires signing/provisioning. For a local build on macOS, install XcodeGen and ImageMagick 7, then run:
 
