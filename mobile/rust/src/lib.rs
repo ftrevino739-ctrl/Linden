@@ -438,7 +438,7 @@ pub unsafe extern "C" fn linden_string_free(value: *mut c_char) {
 mod android {
     use super::{
         add_bookmark, clear_history, list_bookmarks, list_history, record_history,
-        remove_bookmark, resolve_input,
+        remove_bookmark, render_search_html, resolve_input,
     };
     use std::path::{Path, PathBuf};
     use jni::{
@@ -478,6 +478,14 @@ mod android {
             Err(_) => return std::ptr::null_mut(),
         };
         into_jstring(&mut env, resolve_input(&value))
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "system" fn Java_io_linden_browser_NativeBridge_renderHomeNative(
+        mut env: JNIEnv,
+        _class: JClass,
+    ) -> jstring {
+        into_jstring(&mut env, render_search_html("", ""))
     }
 
     #[unsafe(no_mangle)]
