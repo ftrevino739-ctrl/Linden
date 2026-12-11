@@ -225,6 +225,27 @@ test("Gecko runtime extractor normalizes Windows, Linux and macOS launchers", ()
   }
 });
 
+test("Android GeckoView connects history and bookmarks to the shared Rust store", () => {
+  const androidBase = path.join(root, "mobile", "android", "app", "src", "main", "java", "io", "linden", "browser");
+  const activity = fs.readFileSync(path.join(androidBase, "MainActivity.kt"), "utf8");
+  const bridge = fs.readFileSync(path.join(androidBase, "NativeBridge.kt"), "utf8");
+  const storage = fs.readFileSync(path.join(androidBase, "BrowserStorage.kt"), "utf8");
+  const rust = fs.readFileSync(path.join(root, "mobile", "rust", "src", "lib.rs"), "utf8");
+
+  for (const action of ["historyRecordNative", "historyListNative", "historyClearNative", "bookmarkAddNative", "bookmarkListNative", "bookmarkRemoveNative"]) {
+    assert.match(bridge, new RegExp("external fun " + action + "\\("));
+    assert.match(rust, new RegExp("Java_io_linden_browser_NativeBridge_" + action));
+  }
+  for (const action of ["saveCurrentBookmark", "showBookmarks", "showHistory", "clearHistory", "recordVisit"]) {
+    assert.match(activity, new RegExp("fun " + action + "\\("));
+  }
+  assert.match(storage, /File\(context\.filesDir, "Linden"\)/);
+  assert.match(storage, /NativeBridge\.historyRecordNative/);
+  assert.match(storage, /NativeBridge\.bookmarkAddNative/);
+  assert.match(activity, /controlButton\("Marc\."/);
+  assert.match(activity, /controlButton\("Hist\."/);
+});
+
 test("Linden Search uses Qwant and Wikimedia while excluding Brave, DuckDuckGo, Google and Bing", () => {
   const config = fs.readFileSync(path.join(root, "firefox", "search-engine", "searxng", "settings.yml"), "utf8");
   assert.match(config, /keep_only:/);
