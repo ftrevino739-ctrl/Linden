@@ -121,7 +121,7 @@ On macOS, the branding script uses the installed Xcode command-line tools to com
 
 ## Build the actual browser and create a package
 
-For a local development build on Linux or macOS, use:
+For a local development build of Linden's browser frontend and branding on Linux or macOS, use:
 
 ```sh
 bash "$LINDEN_REPO/firefox/build/build-gecko.sh" "$HOME/mozilla-source/firefox"
@@ -207,7 +207,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$LINDEN_REPO\\firefox\\buil
 
 The stager checks the add-on ID and the presence of Mozilla signature metadata. It does not perform cryptographic signature verification; Firefox performs the final signature checks when it installs the extension. The `userChrome.css` customization is not an officially supported Firefox interface and can need changes after a Firefox update.
 
-## Source-built Linden browser and packaging
+## Bundled Linden Gecko browser and packaging
 
 The desktop workflow builds Linden's browser frontend and resources from the pinned Mozilla source revision in `source-lock.json` using Artifact Mode, then packages the matching native Gecko components from Mozilla's build system. The extractor normalizes the bundled platform launchers to `linden` / `linden.exe` and updates the macOS bundle identity. The resulting installer contains its own Gecko runtime; the Rust launcher never falls back to a system Firefox installation. This pipeline does not claim to compile Mozilla's native Gecko C/C++/Rust implementation from source.
 
