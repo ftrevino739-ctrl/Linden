@@ -4,6 +4,8 @@ Linden is an independent browser project built on Mozilla Gecko. Rust owns the d
 
 The interface uses charcoal, warm grey and a restrained brass accent. The gold drop is the mark, and the page should take up most of the window.
 
+Linden product guidance: [.agents/skills/linden-product/SKILL.md](.agents/skills/linden-product/SKILL.md).
+
 ## Project layout
 
 - `desktop-rust` contains the desktop launcher, private profile setup, settings, local search ranking and Rust search gateway.
