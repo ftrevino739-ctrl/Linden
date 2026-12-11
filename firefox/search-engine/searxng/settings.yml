@@ -6,8 +6,6 @@ use_default_settings:
       - qwant news
       - qwant images
       - qwant videos
-      - wikipedia
-      - wikinews
 
 engines:
   - name: qwant
