@@ -136,6 +136,94 @@ test("desktop packages build Gecko from the pinned Mozilla source, not an instal
   assert.match(extractor, /CFBundleIdentifier/);
 });
 
+test("Gecko runtime extractor normalizes Windows, Linux and macOS launchers", () => {
+  const buildDirectory = path.join(root, "firefox", "build");
+  const extractor = path.join(buildDirectory, "extract-gecko-runtime.py");
+  const python = process.platform === "win32" ? "py" : "python3";
+  const pythonPrefix = process.platform === "win32" ? ["-3"] : [];
+
+  function prepareSource(label) {
+    const temporary = fs.mkdtempSync(path.join(os.tmpdir(), "linden-gecko-extractor-"));
+    const source = path.join(temporary, label);
+    const distribution = path.join(source, "obj-linden", "dist");
+    const staged = path.join(distribution, "bin");
+    fs.mkdirSync(staged, { recursive: true });
+    fs.writeFileSync(path.join(staged, "application.ini"), "[App]\nName=Firefox\nVendor=Mozilla\n", "utf8");
+    return { temporary, source, distribution, staged, output: path.join(temporary, "runtime") };
+  }
+
+  function run(source, platform, output) {
+    const result = spawnSync(
+      python,
+      [...pythonPrefix, extractor, "--source", source, "--platform", platform, "--output", output],
+      { encoding: "utf8", timeout: 30000 }
+    );
+    assert.equal(result.error, undefined, result.error?.message);
+    assert.equal(result.status, 0, result.stderr || result.stdout || platform + " extraction failed");
+  }
+
+  const windows = prepareSource("windows");
+  try {
+    fs.writeFileSync(path.join(windows.staged, "firefox.exe"), "windows launcher", "utf8");
+    run(windows.source, "windows", windows.output);
+    assert.ok(fs.existsSync(path.join(windows.output, "linden.exe")));
+    assert.equal(fs.existsSync(path.join(windows.output, "firefox.exe")), false);
+    const application = fs.readFileSync(path.join(windows.output, "application.ini"), "utf8");
+    assert.match(application, /Name=Linden/);
+    assert.match(application, /Vendor=Linden/);
+  } finally {
+    fs.rmSync(windows.temporary, { recursive: true, force: true });
+  }
+
+  if (process.platform !== "win32") {
+    const linux = prepareSource("linux");
+    try {
+      fs.writeFileSync(path.join(linux.staged, "firefox-bin"), "#!/bin/sh\nexit 0\n", "utf8");
+      fs.chmodSync(path.join(linux.staged, "firefox-bin"), 0o755);
+      fs.symlinkSync("firefox-bin", path.join(linux.staged, "firefox"));
+      run(linux.source, "linux", linux.output);
+      assert.ok(fs.existsSync(path.join(linux.output, "linden-bin")));
+      assert.equal(fs.readlinkSync(path.join(linux.output, "linden")), "linden-bin");
+      assert.equal(fs.existsSync(path.join(linux.output, "firefox-bin")), false);
+    } finally {
+      fs.rmSync(linux.temporary, { recursive: true, force: true });
+    }
+  }
+
+  const macos = prepareSource("macos");
+  try {
+    const contents = path.join(macos.distribution, "Linden.app", "Contents");
+    const macosDirectory = path.join(contents, "MacOS");
+    const resources = path.join(contents, "Resources");
+    fs.mkdirSync(macosDirectory, { recursive: true });
+    fs.mkdirSync(resources, { recursive: true });
+    fs.writeFileSync(path.join(macosDirectory, "firefox"), "#!/bin/sh\nexit 0\n", "utf8");
+    fs.chmodSync(path.join(macosDirectory, "firefox"), 0o755);
+    fs.writeFileSync(path.join(resources, "firefox.icns"), "icon", "utf8");
+    fs.writeFileSync(
+      path.join(contents, "Info.plist"),
+      '<?xml version="1.0" encoding="UTF-8"?>\n' +
+      '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n' +
+      '<plist version="1.0"><dict>' +
+      '<key>CFBundleExecutable</key><string>firefox</string>' +
+      '<key>CFBundleIdentifier</key><string>org.mozilla.firefox</string>' +
+      '<key>CFBundleName</key><string>Firefox</string>' +
+      '</dict></plist>',
+      "utf8"
+    );
+    run(macos.source, "macos", macos.output);
+    assert.ok(fs.existsSync(path.join(macos.output, "MacOS", "linden")));
+    assert.equal(fs.existsSync(path.join(macos.output, "MacOS", "firefox")), false);
+    assert.ok(fs.existsSync(path.join(macos.output, "Resources", "linden.icns")));
+    const info = fs.readFileSync(path.join(macos.output, "Info.plist"));
+    assert.ok(info.includes(Buffer.from("io.linden.browser")));
+    assert.ok(info.includes(Buffer.from("CFBundleExecutable")));
+    assert.ok(info.includes(Buffer.from("linden")));
+  } finally {
+    fs.rmSync(macos.temporary, { recursive: true, force: true });
+  }
+});
+
 test("Linden Search uses Qwant and Wikimedia while excluding Brave, DuckDuckGo, Google and Bing", () => {
   const config = fs.readFileSync(path.join(root, "firefox", "search-engine", "searxng", "settings.yml"), "utf8");
   assert.match(config, /keep_only:/);
