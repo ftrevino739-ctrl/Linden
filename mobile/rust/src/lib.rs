@@ -129,14 +129,21 @@ fn clear_history(path: &Path) -> Result<(), String> {
 fn add_bookmark(path: &Path, url: &str, title: &str) -> Result<(), String> {
     let url = normalize_stored_url(url)?;
     let title = title.trim();
-    let title = if title.is_empty() { url.as_str() } else { title };
+    let title = if title.is_empty() {
+        url.as_str()
+    } else {
+        title
+    };
     let mut entries = read_stored_pages(path)?;
     entries.retain(|entry| entry.url != url);
-    entries.insert(0, StoredPage {
-        title: title.chars().take(300).collect(),
-        url,
-        timestamp: current_timestamp(),
-    });
+    entries.insert(
+        0,
+        StoredPage {
+            title: title.chars().take(300).collect(),
+            url,
+            timestamp: current_timestamp(),
+        },
+    );
     entries.truncate(BOOKMARK_LIMIT);
     write_stored_pages(path, &entries)
 }
@@ -197,8 +204,7 @@ pub unsafe extern "C" fn linden_history_record(
 
 /// Returns the history store as a JSON array allocated for the C caller.
 ///
-/// # Safety
-/// `path` must reference a valid NUL-terminated string for this call. Release
+/// # Safety/// `path` must reference a valid NUL-terminated string for this call. Release
 /// a non-null result exactly once with `linden_string_free`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn linden_history_list(path: *const c_char) -> *mut c_char {
@@ -397,8 +403,7 @@ pub fn render_search_html(query: &str, provider_json: &str) -> String {
         }
     }
 
-    format!(
-        r##"<!doctype html>
+    format!(        r##"<!doctype html>
 <html lang="es-MX">
 <head>
 <meta charset="utf-8">
@@ -597,8 +602,7 @@ mod tests {
     #[test]
     fn api_json_titles_urls_and_snippets_are_extracted() {
         let fixture = r#"{"query":{"search":[{"title":"Hola mundo","snippet":"Una página de <b>ejemplo</b> para probar Search."}]}}"#;
-        let results = parse_search_results(fixture, 8);
-        assert_eq!(results.len(), 1);
+        let results = parse_search_results(fixture, 8);        assert_eq!(results.len(), 1);
         assert_eq!(results[0].url, "https://es.wikipedia.org/wiki/Hola_mundo");
         assert_eq!(results[0].title, "Hola mundo");
         assert_eq!(
