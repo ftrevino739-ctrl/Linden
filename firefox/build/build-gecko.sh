@@ -49,6 +49,18 @@ fi
   ./mach build
 )
 
+# Firefox Artifact Mode needs the Git remote and exact changeset to walk
+# back from a shallow Git clone to the matching Taskcluster-built revision.
+source_git_repository="$(git -C "$source_directory" remote get-url origin)"
+source_git_changeset="$(git -C "$source_directory" rev-parse HEAD)"
+if [[ -z "$source_git_repository" || -z "$source_git_changeset" ]]; then
+  printf 'Could not resolve the pinned Mozilla Git remote and changeset.\\n' >&2
+  exit 2
+fi
+export MOZ_SOURCE_GIT_REPO="$source_git_repository"
+export MOZ_SOURCE_GIT_CHANGESET="$source_git_changeset"
+printf 'Artifact source: %s @ %s\\n' "$MOZ_SOURCE_GIT_REPO" "$MOZ_SOURCE_GIT_CHANGESET"
+
 object_directory="$source_directory/obj-linden"
 application_directory="$object_directory/dist/bin"
 if [[ ! -f "$application_directory/application.ini" ]]; then
