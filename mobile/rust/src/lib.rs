@@ -302,75 +302,6 @@ pub fn resolve_input(input: &str) -> String {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct SearchResult {
-    title: String,
-    url: String,
-    snippet: String,
-}
-
-fn html_text(value: &str) -> String {
-    let mut plain = String::with_capacity(value.len());
-    let mut inside_tag = false;
-    for character in value.chars() {
-        match character {
-            '<' => inside_tag = true,
-            '>' => inside_tag = false,
-            _ if !inside_tag => plain.push(character),
-            _ => {}
-        }
-    }
-    plain
-        .replace("&nbsp;", " ")
-        .replace("&#160;", " ")
-        .replace("&amp;", "&")
-        .replace("&quot;", "\"")
-        .replace("&#34;", "\"")
-        .replace("&#39;", "'")
-        .replace("&apos;", "'")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
-fn parse_search_results(provider_json: &str, limit: usize) -> Vec<SearchResult> {
-    let Ok(payload) = serde_json::from_str::<serde_json::Value>(provider_json) else {
-        return Vec::new();
-    };
-    let Some(items) = payload
-        .pointer("/query/search")
-        .and_then(serde_json::Value::as_array)
-    else {
-        return Vec::new();
-    };
-
-    let mut results = Vec::new();
-    let mut seen = std::collections::HashSet::new();
-    for item in items.iter().take(limit.max(1)) {
-        let Some(title) = item["title"]
-            .as_str()
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-        else {
-            continue;
-        };
-        let slug = url::form_urlencoded::byte_serialize(title.replace(' ', "_").as_bytes())
-            .collect::<String>();
-        let url = format!("https://es.wikipedia.org/wiki/{slug}");
-        if !seen.insert(url.clone()) {
-            continue;
-        }
-        let snippet = html_text(item["snippet"].as_str().unwrap_or_default());
-        results.push(SearchResult {
-            title: title.to_owned(),
-            url,
-            snippet,
-        });
-    }
-    results
-}
-
 fn escape_html(value: &str) -> String {
     value
         .replace('&', "&amp;")
@@ -380,29 +311,22 @@ fn escape_html(value: &str) -> String {
         .replace('\'', "&#39;")
 }
 
-pub fn render_search_html(query: &str, provider_json: &str) -> String {
+pub fn render_search_html(query: &str, _provider_json: &str) -> String {
     const LOGO: &str = r##"<svg viewBox="0 0 96 112" role="img" aria-label="Linden" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="gold" x1="18" y1="8" x2="78" y2="104" gradientUnits="userSpaceOnUse"><stop stop-color="#E7D2A0"/><stop offset=".48" stop-color="#B88D48"/><stop offset="1" stop-color="#80602F"/></linearGradient></defs><path d="M48 5C39 21 13 49 13 73a35 35 0 0 0 70 0C83 49 57 21 48 5Z" fill="url(#gold)"/><path d="M46 20C37 36 25 51 25 69c0 11 5 20 13 25-12-3-20-14-20-27 0-18 17-39 28-47Z" fill="#FFF8E8" fill-opacity=".45"/></svg>"##;
 
     let query = query.trim();
     let escaped_query = escape_html(query);
-    let mut result_markup = String::new();
-
-    if !query.is_empty() {
-        for result in parse_search_results(provider_json, 16) {
-            let _ = std::fmt::Write::write_fmt(
-                &mut result_markup,
-                format_args!(
-                    r#"<article class="result"><a href="{}" target="_blank" rel="noopener noreferrer">{}</a><p>{}</p></article>"#,
-                    escape_html(&result.url),
-                    escape_html(&result.title),
-                    escape_html(&result.snippet)
-                ),
-            );
-        }
-        if result_markup.is_empty() {
-            result_markup.push_str(r#"<p class="empty">No se encontraron resultados.</p>"#);
-        }
-    }
+    let result_markup = if query.is_empty() {
+        String::new()
+    } else {
+        let encoded_query =
+            url::form_urlencoded::byte_serialize(query.as_bytes()).collect::<String>();
+        format!(
+            r#"<article class="result"><a href="https://www.mojeek.com/search?q={}" target="_blank" rel="noopener noreferrer">Buscar en la web: {}</a><p>Resultados web generales proporcionados por Mojeek.</p></article>"#,
+            escape_html(&encoded_query),
+            escaped_query
+        )
+    };
 
     format!(
         r##"<!doctype html>
@@ -666,7 +590,7 @@ mod android {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_search_results, render_search_html, resolve_input};
+    use super::{render_search_html, resolve_input};
 
     #[test]
     fn a_full_web_address_is_preserved() {
@@ -708,19 +632,6 @@ mod tests {
     }
 
     #[test]
-    fn api_json_titles_urls_and_snippets_are_extracted() {
-        let fixture = r#"{"query":{"search":[{"title":"Hola mundo","snippet":"Una página de <b>ejemplo</b> para probar Search."}]}}"#;
-        let results = parse_search_results(fixture, 8);
-        assert_eq!(results.len(), 1);
-        assert_eq!(results[0].url, "https://es.wikipedia.org/wiki/Hola_mundo");
-        assert_eq!(results[0].title, "Hola mundo");
-        assert_eq!(
-            results[0].snippet,
-            "Una página de ejemplo para probar Search."
-        );
-    }
-
-    #[test]
     fn homepage_renders_only_linden_mark_and_search_input() {
         let html = render_search_html("", "");
         assert!(html.contains("aria-label=\"Linden\""));
@@ -734,13 +645,11 @@ mod tests {
     }
 
     #[test]
-    fn search_results_escape_provider_content_and_keep_wikipedia_links() {
-        let provider = r#"{"query":{"search":[{"title":"<script>alert(1)</script>","snippet":"Texto <b>seguro</b>"}]}}"#;
-        let html = render_search_html("test", provider);
+    fn mobile_search_uses_general_web_results_and_escapes_query_text() {
+        let html = render_search_html("<script>alert(1)</script>", "");
+        assert!(html.contains("https://www.mojeek.com/search?q="));
         assert!(html.contains("&lt;script&gt;"));
-        assert!(html.contains("https://es.wikipedia.org/wiki/"));
         assert!(!html.contains("<script>alert(1)</script>"));
-        assert!(html.contains("Texto seguro"));
     }
 
     #[test]
