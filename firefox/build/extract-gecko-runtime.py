@@ -10,6 +10,7 @@ Firefox installation or launches an external browser.
 from __future__ import annotations
 
 import argparse
+import os
 from pathlib import Path
 import plistlib
 import shutil
@@ -52,22 +53,28 @@ def rename_artifact_executable(directory: Path, platform: str) -> Path:
             )
 
         target_binary = directory / "linden-bin"
-        source_binary = target_binary if target_binary.is_file() else directory / "firefox-bin"
-        if source_binary.is_file() and source_binary != target_binary:
+        source_binary = target_binary if target_binary.exists() else directory / "firefox-bin"
+        if source_binary.exists() and source_binary != target_binary:
             source_binary.replace(target_binary)
 
+        launcher_is_symlink = source.is_symlink()
+        launcher_link = os.readlink(source) if launcher_is_symlink else None
         if source != target:
             source.replace(target)
 
-        # The upstream Linux launcher is a text wrapper around firefox-bin.
-        # Update only that wrapper; never rewrite binary payloads.
-        try:
-            launcher_text = target.read_text(encoding="utf-8")
-        except UnicodeDecodeError:
-            launcher_text = ""
-        if launcher_text and "firefox-bin" in launcher_text and target_binary.is_file():
-            target.write_text(launcher_text.replace("firefox-bin", "linden-bin"), encoding="utf-8")
-            target.chmod(target.stat().st_mode | 0o111)
+        if launcher_is_symlink:
+            target.unlink()
+            target.symlink_to(launcher_link.replace("firefox-bin", "linden-bin"))
+        else:
+            # The upstream Linux launcher is a text wrapper around firefox-bin.
+            # Update only that wrapper; never rewrite binary payloads.
+            try:
+                launcher_text = target.read_text(encoding="utf-8")
+            except (UnicodeDecodeError, OSError):
+                launcher_text = ""
+            if launcher_text and "firefox-bin" in launcher_text and target_binary.exists():
+                target.write_text(launcher_text.replace("firefox-bin", "linden-bin"), encoding="utf-8")
+                target.chmod(target.stat().st_mode | 0o111)
         return target
 
     raise ValueError(f"Unsupported launcher normalization platform: {platform}")
@@ -113,6 +120,8 @@ def normalize_macos_bundle(contents: Path) -> Path:
         metadata["CFBundleIdentifier"] = "io.linden.browser"
         metadata["CFBundleName"] = "Linden"
         metadata["CFBundleDisplayName"] = "Linden"
+        if (contents / "Resources" / "linden.icns").is_file():
+            metadata["CFBundleIconFile"] = "linden"
         with info_plist.open("wb") as handle:
             plistlib.dump(metadata, handle, fmt=plistlib.FMT_BINARY, sort_keys=True)
 
@@ -145,13 +154,13 @@ def main() -> int:
             ),
             key=lambda path: (len(path.parts), str(path)),
         )
-        if apps:
-            contents = apps[0] / "Contents"
-            copy_tree(contents, output)
-        else:
-            copy_tree(staged, output)
-            contents = output
-        executable = normalize_macos_bundle(contents)
+        if not apps:
+            raise SystemExit(
+                "macOS Gecko build did not produce a Firefox.app or Linden.app bundle "
+                "with its Info.plist and browser executable."
+            )
+        copy_tree(apps[0] / "Contents", output)
+        executable = normalize_macos_bundle(output)
     else:
         copy_tree(staged, output)
         executable = rename_artifact_executable(output, args.platform)
