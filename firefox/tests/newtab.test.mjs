@@ -13,16 +13,18 @@ const html = read("index.html");
 const css = read("style.css");
 const js = read("app.js");
 const manifest = JSON.parse(read("manifest.json"));
+const searchPage = fs.readFileSync(path.join(root, "firefox", "search-engine", "gateway", "search.html"), "utf8");
 
 test("standalone iOS home renders only Linden branding and search", () => {
   const mobileRust = fs.readFileSync(path.join(root, "mobile", "rust", "src", "lib.rs"), "utf8");
   const mobileSwift = fs.readFileSync(path.join(root, "mobile", "ios", "Linden", "BrowserScreen.swift"), "utf8");
   assert.match(mobileRust, /placeholder="Buscar"/);
   assert.match(mobileRust, /id="search-form"/);
-  assert.doesNotMatch(mobileRust, /Noticias más recientes|Visitados recientemente|news-attribution|recent-sites/i);
+  const mobileRustProduction = mobileRust.split("#[cfg(test)]", 1)[0];
+  assert.doesNotMatch(mobileRustProduction, /Noticias más recientes|Visitados recientemente|news-attribution|recent-sites/i);
   assert.match(mobileSwift, /private func loadHome\(\)/);
   assert.doesNotMatch(mobileSwift, /LindenNewsStory|feeds\.bbci\.co\.uk|fetchNewsStories|RSSParser/i);
-  assert.doesNotMatch(mobileRust + mobileSwift, /browser\.(history|storage|favicons)/i);
+  assert.doesNotMatch(mobileRustProduction + mobileSwift, /browser\.(history|storage|favicons)/i);
 });
 
 test("GitHub Pages home contains only Linden branding and one search field", () => {
@@ -130,7 +132,8 @@ test("desktop packages build Gecko from the pinned Mozilla source, not an instal
   assert.match(workflow, /extract-gecko-runtime\.py/);
   assert.match(sourceBuild, /\.\/mach package/);
   assert.doesNotMatch(workflow, /download\.mozilla\.org.*product=firefox|choco install[^\n]*firefox/i);
-  assert.match(extractor, /Firefox-named executable is not an accepted substitute/);
+  assert.match(extractor, /rename_artifact_executable/);
+  assert.match(extractor, /CFBundleIdentifier/);
 });
 
 test("Linden Search uses Qwant and Wikimedia while excluding Brave, DuckDuckGo, Google and Bing", () => {
@@ -197,7 +200,8 @@ test("Linden Start uses a matte dark palette and a quiet brass accent", () => {
   assert.doesNotMatch(css, /backdrop-filter\s*:/);
   assert.doesNotMatch(css, /radial-gradient|linear-gradient|backdrop-filter/);
   assert.match(css, /#d3bd91/);
-  assert.match(css, /#101113/);  assert.match(css, /#191a1c/);
+  assert.match(css, /#101113/);
+  assert.match(css, /#191a1c/);
 });
 
 
@@ -273,30 +277,23 @@ test("Linden start page contains no promotional labels or extra panels", () => {
   assert.doesNotMatch(js, /browser\\.history|browser\\.storage|loadFeed|renderNews/);
 });
 
-test("external result links are disabled when their URL is not HTTP or HTTPS", () => {
+test("new-tab result URLs reject unsafe schemes and credentials", () => {
   const helperStart = js.indexOf("function safeUrl(");
-  const helperEnd = js.indexOf("function safeMapEmbed", helperStart);
+  const helperEnd = js.indexOf("function addResult(", helperStart);
   assert.ok(helperStart >= 0);
   assert.ok(helperEnd > helperStart);
 
-  const helpers = js.slice(helperStart, helperEnd);
-  const linkAttributes = new Function(
-    "escapeHTML",
-    helpers + "\nreturn externalLinkAttributes;"
-  )(value => value);
+  const safeUrl = new Function(
+    js.slice(helperStart, helperEnd) + "\nreturn safeUrl;"
+  )();
 
-  assert.equal(
-    linkAttributes("https://example.org/path"),
-    'href="https://example.org/path" target="_blank" rel="noopener noreferrer"'
-  );
-  assert.equal(
-    linkAttributes("javascript:alert(1)"),
-    'aria-disabled="true" tabindex="-1"'
-  );
-  assert.equal(
-    linkAttributes("https://user:password@example.org/"),
-    'aria-disabled="true" tabindex="-1"'
-  );
+  assert.equal(safeUrl("https://example.org/path"), "https://example.org/path");
+  assert.equal(safeUrl("javascript:alert(1)"), "");
+  assert.equal(safeUrl("data:text/html,content"), "");
+  assert.equal(safeUrl("file:///etc/passwd"), "");
+  assert.equal(safeUrl("https://user:password@example.org/"), "");
+  assert.match(js, /const url = safeUrl\(item\.url\)/);
+  assert.match(js, /link\.setAttribute\("aria-disabled", "true"\)/);
 });
 
 test("Linden Start uses its dark graphite palette with restrained brass accents", () => {
@@ -390,13 +387,14 @@ test("Gecko build configs select Linden Firefox Desktop and enable artifact buil
     assert.match(config, /^ac_add_options --enable-release$/m);
     assert.match(config, /^ac_add_options --enable-artifact-builds$/m);
     assert.match(config, /^ac_add_options --with-branding=browser\/branding\/linden$/m);
-    assert.match(config, /^ac_add_options --with-app-name=linden$/m);
+    assert.match(config, /^ac_add_options --with-app-name=firefox$/m);
     assert.match(config, /^ac_add_options --with-app-basename=Linden$/m);
     assert.doesNotMatch(config, /^export MOZ_APP_ID=/m);
     assert.match(config, /^export MOZ_APP_VENDOR=Linden$/m);
     assert.doesNotMatch(config, /^export MOZ_APP_PROFILE=/m);
     assert.doesNotMatch(config, /--enable-application=browser/);
-    assert.equal(      config.split(/\r?\n/).filter(line => /^ac_add_options\b/.test(line)).length,
+    assert.equal(
+      config.split(/\r?\n/).filter(line => /^ac_add_options\b/.test(line)).length,
       6
     );
   }
@@ -780,62 +778,45 @@ test("Linden Search rejects unsafe external URLs, image sources and map embeds",
   );
 });
 
-test("Linden Start restricts map frames to OpenStreetMap embed URLs", () => {
-  const helperStart = js.indexOf("function safeMapEmbed(");
-  const helperEnd = js.indexOf("\nfunction hostOf", helperStart);
+test("Linden Search restricts map frames to HTTPS OpenStreetMap embeds", () => {
+  const helperStart = searchPage.indexOf("function safeExternalUrl(");
+  const helperEnd = searchPage.indexOf("function node(", helperStart);
   assert.ok(helperStart >= 0);
   assert.ok(helperEnd > helperStart);
 
-  const helperSource = js.slice(helperStart, helperEnd);
-  const safeMapEmbed = new Function(
-    helperSource + "\nreturn safeMapEmbed;"
-  )();
+  const helpers = searchPage.slice(helperStart, helperEnd);
+  const safeMapEmbed = new Function(helpers + "\nreturn safeMapEmbed;")();
 
   assert.equal(
     safeMapEmbed("https://www.openstreetmap.org/export/embed.html?bbox=1"),
     "https://www.openstreetmap.org/export/embed.html?bbox=1"
-  );  assert.equal(
-    safeMapEmbed("https://www.openstreetmap.org.evil.example/export/embed.html?bbox=1"),
-    ""
   );
-  assert.equal(
-    safeMapEmbed("https://maps.example.org/export/embed.html?bbox=1"),
-    ""
-  );
-  assert.equal(
-    safeMapEmbed("http://www.openstreetmap.org/export/embed.html?bbox=1"),
-    ""
-  );
-  assert.equal(
-    safeMapEmbed("https://www.openstreetmap.org/"),
-    ""
-  );
-  assert.equal(
-    safeMapEmbed("javascript:alert(1)"),
-    ""
-  );
-  assert.ok(js.includes("const firstMap = items.find(item => safeMapEmbed(item.embed));"));
-  assert.ok(js.includes("escapeHTML(safeMapEmbed(firstMap.embed))"));
+  assert.equal(safeMapEmbed("https://www.openstreetmap.org.evil.example/export/embed.html?bbox=1"), "");
+  assert.equal(safeMapEmbed("https://maps.example.org/export/embed.html?bbox=1"), "");
+  assert.equal(safeMapEmbed("http://www.openstreetmap.org/export/embed.html?bbox=1"), "");
+  assert.equal(safeMapEmbed("https://www.openstreetmap.org/"), "");
+  assert.equal(safeMapEmbed("javascript:alert(1)"), "");
+  assert.match(searchPage, /const embed=safeMapEmbed\(valid\[0\]\.embed\)/);
+  assert.match(searchPage, /frame\.referrerPolicy='no-referrer'/);
 });
 
-test("Linden Start rejects unsafe and credential-bearing external links", () => {
-  const helperStart = js.indexOf("function safeUrl(");
-  const helperEnd = js.indexOf("function safeMapEmbed", helperStart);
+test("Linden Search rejects unsafe and credential-bearing external links", () => {
+  const helperStart = searchPage.indexOf("function safeExternalUrl(");
+  const helperEnd = searchPage.indexOf("function safeImageUrl(", helperStart);
   assert.ok(helperStart >= 0);
   assert.ok(helperEnd > helperStart);
 
-  const safeUrlSource = js.slice(helperStart, helperEnd);
-  const safeUrl = new Function(
-    "escapeHTML",
-    safeUrlSource + "\nreturn safeUrl;"
-  )(value => value);
+  const safeExternalUrl = new Function(
+    searchPage.slice(helperStart, helperEnd) + "\nreturn safeExternalUrl;"
+  )();
 
-  assert.equal(safeUrl("javascript:alert(1)"), "");
-  assert.equal(safeUrl("data:text/html,content"), "");
-  assert.equal(safeUrl("file:///etc/passwd"), "");
-  assert.equal(safeUrl("https://user:secret@example.org/"), "");
-  assert.equal(safeUrl("https://example.org/"), "https://example.org/");
-  assert.equal(safeUrl("http://example.org/"), "http://example.org/");
+  assert.equal(safeExternalUrl("javascript:alert(1)"), "");
+  assert.equal(safeExternalUrl("data:text/html,content"), "");
+  assert.equal(safeExternalUrl("file:///etc/passwd"), "");
+  assert.equal(safeExternalUrl("https://user:secret@example.org/"), "");
+  assert.equal(safeExternalUrl("https://example.org/"), "https://example.org/");
+  assert.equal(safeExternalUrl("http://example.org/"), "http://example.org/");
+  assert.match(searchPage, /anchor\.rel='noopener noreferrer'/);
 });
 
 // Tests above pin the browser to Linden-named Gecko binaries.
