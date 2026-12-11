@@ -402,6 +402,18 @@ test("Gecko build configs select Linden Firefox Desktop and enable artifact buil
 
 test("Gecko source preparation scripts use Mozilla bootstrap and preserve existing checkouts", () => {
   const buildDirectory = path.join(root, "firefox", "build");
+  const windowsBuildScript = fs.readFileSync(
+    path.join(buildDirectory, "build-gecko.ps1"),
+    "utf8"
+  );
+  const unixBuildScript = fs.readFileSync(
+    path.join(buildDirectory, "build-gecko.sh"),
+    "utf8"
+  );
+  const extractorScript = fs.readFileSync(
+    path.join(buildDirectory, "extract-gecko-runtime.py"),
+    "utf8"
+  );
   const windowsScript = fs.readFileSync(
     path.join(buildDirectory, "prepare-source.ps1"),
     "utf8"
@@ -423,6 +435,13 @@ test("Gecko source preparation scripts use Mozilla bootstrap and preserve existi
     "utf8"
   );
 
+  assert.match(windowsBuildScript, /MOZ_SOURCE_GIT_REPO/);
+  assert.match(windowsBuildScript, /MOZ_SOURCE_GIT_CHANGESET/);
+  assert.match(unixBuildScript, /MOZ_SOURCE_GIT_REPO/);
+  assert.match(unixBuildScript, /MOZ_SOURCE_GIT_CHANGESET/);
+  assert.match(extractorScript, /rename_artifact_executable/);
+  assert.match(extractorScript, /CFBundleIdentifier/);
+  assert.match(extractorScript, /linden-bin/);
   assert.match(windowsScript, /mozilla-firefox\/firefox\/refs\/heads\/main\/python\/mozboot\/bin\/bootstrap\.py/);
   assert.match(windowsScript, /python3/);
   assert.match(windowsScript, /--no-interactive --no-system-changes --application-choice browser_artifact_mode/);
@@ -593,7 +612,8 @@ test("Gecko branding preparation copies Mozilla assets and applies Linden identi
     fs.writeFileSync(
       path.join(upstreamBranding, "firefox.VisualElementsManifest.xml"),
       "<Application><VisualElements BackgroundColor='#14171a'/></Application>\\n",
-      "utf8"    );
+      "utf8"
+    );
     fs.writeFileSync(
       path.join(upstreamBranding, "private_browsing.VisualElementsManifest.xml"),
       "<Application><VisualElements BackgroundColor='#14171a'/></Application>\\n",
