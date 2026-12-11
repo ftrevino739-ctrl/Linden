@@ -16,7 +16,7 @@ Mozilla currently documents these minimum host requirements:
 | 64-bit Linux | 30 GB | 8 GB recommended |
 | Recent macOS | 30 GB | 8 GB recommended |
 
-A full source build downloads and compiles a large codebase. The first build can take hours. Keep the source checkout and build output on a local disk with enough free space. Install ImageMagick 7 and ensure its `magick` command is on `PATH`; the branding step uses it to generate PNG, ICO and ICNS assets. On macOS, the script also uses Xcode's `actool` to compile a Linden `Assets.car` from the same drop artwork instead of retaining Mozilla's upstream app-icon catalog.
+The normal desktop pipeline uses Mozilla Artifact Mode: it compiles Linden's browser chrome, branding, JavaScript, CSS and application resources from the pinned source, while downloading the matching native Gecko components built by Mozilla. This keeps the build practical on supported CI runners. A full source build is still required when changing compiled Gecko C, C++ or Rust code; it downloads and compiles a much larger codebase and can take hours. Keep the source checkout and build output on a local disk with enough free space. Install ImageMagick 7 and ensure its `magick` command is on `PATH`; the branding step uses it to generate PNG, ICO and ICNS assets. On macOS, the script also uses Xcode's `actool` to compile a Linden `Assets.car` from the same drop artwork instead of retaining Mozilla's upstream app-icon catalog.
 
 Official guides:
 - [Windows build guide](https://firefox-source-docs.mozilla.org/setup/windows_build.html)
@@ -36,7 +36,7 @@ Official guides:
    ```
 
    The script downloads Mozilla's current `bootstrap.py` and runs it non-interactively with `browser_artifact_mode`. It clones the source into `$HOME\mozilla-source\firefox`, prepares `browser/branding/linden`, renders Linden's drop into the app icons, and copies `mozconfig.win` into the source tree.
-5. The source-preparation script copies a `mozconfig` that enables `--enable-artifact-builds`, writes to the separate `obj-linden` directory and limits build parallelism to two jobs. Mozilla downloads prebuilt native C++ components, then builds Linden's local browser chrome, JavaScript, CSS and assets. Artifact mode does not support edits to native C, C++ or Rust code.
+5. The source-preparation script copies a `mozconfig` that enables `--enable-artifact-builds`, writes to the separate `obj-linden` directory and limits build parallelism to two jobs. The build wrapper exports `MOZ_SOURCE_GIT_REPO` and `MOZ_SOURCE_GIT_CHANGESET` from the exact pinned checkout before running `mach build`. This lets Mozilla's artifact resolver deepen the Git checkout and locate matching Taskcluster binaries for the 162.0 source revision; see [Mozilla Bug 2095225](https://bugzilla.mozilla.org/show_bug.cgi?id=2095225). Mozilla supplies the prebuilt native Gecko components while Linden's browser chrome, JavaScript, CSS and branding are built from the pinned source. Artifact mode does not support edits to native C, C++ or Rust code.
 6. The wrapper prepares the pinned source and runs `./mach build`. When it finishes, return to the MozillaBuild shell and start the browser:
 
    ```sh
@@ -112,10 +112,10 @@ The platform mozconfig files set:
 - `--enable-release` to use Mozilla's release build defaults.
 - `--enable-artifact-builds` to download prebuilt native C++ components and build Linden's local browser chrome and assets.
 - `--with-branding=browser/branding/linden` to select the generated Linden branding directory.
-- `--with-app-name=linden` for the executable name.
+- `--with-app-name=firefox` to match the executable name of Mozilla's prebuilt Artifact Mode runtime.
 - `--with-app-basename=Linden` for the application name used by system integration.
 
-They also export a Linden-specific `MOZ_APP_ID`, `MOZ_APP_VENDOR=Linden` and `MOZ_APP_PROFILE=linden`. These settings separate the Gecko distribution's identity and default profile root from Mozilla Firefox. The Rust launcher continues to use its own explicit profile directory. Do not point either profile at your everyday Firefox data.
+The branding preparation patch supplies Linden's `MOZ_APP_ID` and `MOZ_APP_VENDOR`. The unsupported `MOZ_APP_PROFILE` override is deliberately not set; the Rust launcher instead creates and selects an isolated per-user `GeckoProfile`. The runtime extractor renames the bundled platform launcher to `linden` / `linden.exe`, updates the Linux launcher target and macOS bundle metadata, and keeps the runtime inside the Linden installer. This is a bundled Gecko runtime, not a call to a separately installed Firefox application. Do not point the Linden profile at your everyday Firefox data.
 
 On macOS, the branding script uses the installed Xcode command-line tools to compile the icon asset catalog; the Windows and Linux branding files do not depend on Xcode. Artifact mode is the default because Linden currently changes browser chrome, JavaScript, CSS and packaged assets, not Gecko's compiled C, C++ or Rust code. Mozilla's artifact system downloads and caches compatible native components. If Linden later changes compiled Gecko code, remove `--enable-artifact-builds` from the local `mozconfig` and perform a full source build. For that build on a machine with 8 GB RAM, add `mk_add_options MOZ_PARALLEL_BUILD=2` to limit concurrent compilation.
 
@@ -209,7 +209,7 @@ The stager checks the add-on ID and the presence of Mozilla signature metadata. 
 
 ## Source-built Linden browser and packaging
 
-The desktop workflow builds the browser from the pinned Mozilla source revision in `source-lock.json`. It applies Linden branding and the platform `mozconfig`, runs `mach build` and `mach package`, then extracts only a runtime whose executable is named `linden` or `linden.exe`. A downloaded Firefox binary is not accepted as a substitute.
+The desktop workflow builds Linden's browser frontend and resources from the pinned Mozilla source revision in `source-lock.json` using Artifact Mode, then packages the matching native Gecko components from Mozilla's build system. The extractor normalizes the bundled platform launchers to `linden` / `linden.exe` and updates the macOS bundle identity. The resulting installer contains its own Gecko runtime; the Rust launcher never falls back to a system Firefox installation. This pipeline does not claim to compile Mozilla's native Gecko C/C++/Rust implementation from source.
 
 Build locally without a signed Linden Start extension:
 
@@ -229,8 +229,8 @@ python "$LINDEN_REPO/firefox/build/extract-gecko-runtime.py" --source "C:\\mozil
 
 The signed Linden Start extension is optional. When supplied through `LINDEN_SIGNED_XPI`, it is staged before `mach package`; without it, the browser still builds and launches.
 
-The desktop frontend is Mozilla's browser frontend compiled with Linden's display name, branding, icon, application identity and isolated profile. Rust owns Linden's launcher, Search gateway, local index and application services. Gecko remains Mozilla's engine and is not written exclusively in Rust.
+The desktop frontend is Mozilla's browser frontend built from the pinned source with Linden's display name, branding, icon, application identity and isolated profile, paired with Mozilla's matching prebuilt native Gecko components. Rust owns Linden's launcher, Search gateway, local index and application services. Gecko remains Mozilla's engine and is not written exclusively in Rust.
 
-iOS is a separate platform restriction: Apple's alternative-engine entitlement is limited to apps distributed solely in the European Union. The Mexico-distributed iOS IPA therefore uses WebKit/WKWebView; Android uses GeckoView. Desktop Windows, macOS and Linux use the source-built Linden Gecko browser.
+iOS is a separate platform restriction: Apple's alternative-engine entitlement is limited to apps distributed solely in the European Union. The Mexico-distributed iOS IPA therefore uses WebKit/WKWebView; Android uses GeckoView. Desktop Windows, macOS and Linux use the bundled Linden-branded Gecko runtime.
 
 Before a public release, complete signed Windows packaging, macOS signing/notarization, upgrade QA, security review and interactive physical-device tests.
