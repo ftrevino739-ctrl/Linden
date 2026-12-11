@@ -9,6 +9,9 @@ internal object NativeBridge {
     external fun resolveInputNative(input: String): String
 
     @JvmStatic
+    external fun renderHomeNative(): String
+
+    @JvmStatic
     external fun historyRecordNative(path: String, url: String, title: String): String
 
     @JvmStatic
