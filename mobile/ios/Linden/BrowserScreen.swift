@@ -306,7 +306,7 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
             return
         }
 
-        // Search results are served by a general web search index, not Wikipedia.
+        // Search results come only from Linden's own published search index.
         // The iOS web renderer remains WKWebView unless Apple grants Linden the
         // alternative-engine entitlement for an eligible distribution region.
         webView.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20))
@@ -578,19 +578,18 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
     private static let searchBaseURL = URL(string: "https://example.org/search?q=")!
 
     private static func webSearchURL(query: String) -> URL? {
-        var components = URLComponents(string: "https://www.mojeek.com/search")
+        var components = URLComponents(string: "https://ftrevino739-ctrl.github.io/Linden/")
         components?.queryItems = [
-            URLQueryItem(name: "q", value: query),
-            URLQueryItem(name: "lb", value: "es"),
-            URLQueryItem(name: "rb", value: "MX")
+            URLQueryItem(name: "q", value: query)
         ]
         return components?.url
     }
 
     private static func isWebSearchURL(_ url: URL) -> Bool {
         url.scheme?.lowercased() == "https" &&
-            url.host?.lowercased() == "www.mojeek.com" &&
-            url.path == "/search"
+            url.host?.lowercased() == "ftrevino739-ctrl.github.io" &&
+            (url.path == "/Linden/" || url.path == "/Linden") &&
+            URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.contains(where: { $0.name == "q" }) == true
     }
 }
 
