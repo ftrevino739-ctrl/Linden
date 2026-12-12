@@ -29,6 +29,7 @@ test("standalone iOS home renders only Linden branding and search", () => {
 
 test("GitHub Pages is a Linden search home with news below the search", () => {
   const pages = fs.readFileSync(path.join(root, "web-demo", "index.html"), "utf8");
+  const searchPage = fs.readFileSync(path.join(root, "web-demo", "search", "index.html"), "utf8");
   const script = fs.readFileSync(path.join(root, "web-demo", "app.js"), "utf8");
   const styles = fs.readFileSync(path.join(root, "web-demo", "styles.css"), "utf8");
   const workflow = fs.readFileSync(path.join(root, ".github", "workflows", "pages-preview.yml"), "utf8");
@@ -38,6 +39,10 @@ test("GitHub Pages is a Linden search home with news below the search", () => {
   assert.match(pages, /id="query"/);
   assert.match(pages, /data-category="general"/);
   assert.match(pages, /data-category="images"/);
+  assert.match(searchPage, /src="../app.js"/);
+  assert.match(searchPage, /href="../styles.css"/);
+  assert.match(script, /location.assign/);
+  assert.match(script, /location.pathname.endsWith/);
   assert.ok(searchIndex >= 0 && newsIndex > searchIndex);
   assert.match(script, /fetch\("\.\/search-index\.json"/);
   assert.match(script, /rank\(query,documents/);
@@ -49,6 +54,8 @@ test("GitHub Pages is a Linden search home with news below the search", () => {
   const serviceWorker = fs.readFileSync(path.join(root, "web-demo", "sw.js"), "utf8");
   assert.match(serviceWorker, /requestUrl\.pathname\.endsWith\("\/search-index\.json"\)/);
   assert.match(serviceWorker, /CACHE_NAME = "linden-pages-shell-v5"/);
+  const settings = fs.readFileSync(path.join(root, "desktop-rust", "src", "settings.rs"), "utf8");
+  assert.match(settings, /Linden\\/search\\?q=/);
   assert.doesNotMatch(pages + script, /mojeek|qwant|searxng|search\.brave\.com|google\.com\/search|bing\.com\/search/i);
   assert.doesNotMatch(pages, /Firefox|Brave/);
 });
