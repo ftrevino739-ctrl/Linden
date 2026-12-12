@@ -18,15 +18,22 @@
 </head>
 <body>
   <main class="linden" id="app">
-    <img class="mark" src="./assets/linden-drop.svg" alt="Linden" width="76" height="88">
+    <header class="brand">
+      <img class="mark" src="./assets/linden-drop.svg" alt="" width="34" height="40">
+      <h1>Linden</h1>
+    </header>
     <form id="search-form" role="search" autocomplete="off">
       <label class="visually-hidden" for="query">Buscar</label>
-      <input id="query" name="q" type="search" placeholder="Buscar" spellcheck="false" autocomplete="off" enterkeyhint="search">
+      <input id="query" name="q" type="search" placeholder="Buscar en la web" spellcheck="false" autocomplete="off" enterkeyhint="search">
       <button type="submit" aria-label="Buscar">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg>
       </button>
     </form>
     <section id="results" aria-live="polite" aria-label="Resultados"></section>
+    <section class="news" aria-labelledby="news-heading">
+      <h2 id="news-heading">Noticias</h2>
+      <div id="news-list" class="news-list" aria-live="polite"></div>
+    </section>
   </main>
 </body>
 </html>
