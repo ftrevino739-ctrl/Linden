@@ -10,7 +10,7 @@ const assetRoot=searchRoute?"../":"./";
 const normalize=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("es-MX").replace(/[^\p{L}\p{N}]+/gu," ").trim();
 const tokens=value=>[...new Set(normalize(value).split(/\s+/).filter(word=>word.length>1))];
 function loadIndex(){if(!indexPromise)indexPromise=fetch(assetRoot+"search-index.json",{headers:{Accept:"application/json"},cache:"no-cache"}).then(r=>{if(!r.ok)throw Error("El índice de Linden no está disponible.");return r.json()}).then(v=>{if(!Array.isArray(v.documents))throw Error("El índice de Linden no es válido.");return v.documents});return indexPromise}
-function safeUrl(value){try{const u=new URL(String(value||""));return ["https:","http:"].includes(u.protocol)?u.href:""}catch{return ""}}
+function safeUrl(value){try{const u=new URL(String(value||""));return ["https:","http:"].includes(u.protocol)&&u.hostname&&!u.username&&!u.password?u.href:""}catch{return ""}}
 function rank(query,documents,imagesOnly){
  const terms=tokens(query);if(!terms.length)return [];
  const docs=documents.map(document=>{const title=tokens(document.title),description=tokens(document.description),content=tokens(document.content),images=Array.isArray(document.images)?document.images:[];return {document,title,description,content,images,all:new Set([...title,...description,...content])}});
