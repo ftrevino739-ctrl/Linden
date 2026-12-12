@@ -1,7 +1,8 @@
-const CACHE_NAME = "linden-pages-shell-v5";
+const CACHE_NAME = "linden-pages-shell-v6";
 const SHELL_FILES = [
   "./",
   "./index.html",
+  "./search/",
   "./styles.css",
   "./app.js",
   "./news.json",
