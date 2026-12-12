@@ -85,7 +85,7 @@ jobs:
           grep -Fq 'id="news-heading"' web-demo/index.html
           grep -Fq 'id="search-tools"' web-demo/index.html
           grep -Fq 'data-category="images"' web-demo/index.html
-          grep -Fq 'fetch("./search-index.json"' web-demo/app.js
+          grep -Fq 'fetch(assetRoot+"search-index.json"' web-demo/app.js
           grep -Fq 'rank(query,documents' web-demo/app.js
           ! grep -Eqi 'mojeek|qwant|searxng|brave\\.com/search|google\\.com/search|bing\\.com/search' web-demo/index.html web-demo/app.js
           grep -Fq 'Linden' web-demo/index.html
