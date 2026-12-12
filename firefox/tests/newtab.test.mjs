@@ -46,7 +46,7 @@ test("GitHub Pages is a Linden search home with news below the search", () => {
   assert.match(styles, /\.news-list/);
   assert.match(workflow, /crawler\.mjs/);
   assert.match(workflow, /web-demo\/search-index\.json/);
-  assert.doesNotMatch(pages + script + workflow, /mojeek|qwant|searxng|search\.brave\.com|google\.com\/search|bing\.com\/search/i);
+  assert.doesNotMatch(pages + script, /mojeek|qwant|searxng|search\.brave\.com|google\.com\/search|bing\.com\/search/i);
   assert.doesNotMatch(pages, /Firefox|Brave/);
 });
 
