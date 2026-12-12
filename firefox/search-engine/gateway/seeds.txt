@@ -1,5 +1,4 @@
-# Linden Search initial crawl seeds. HTTPS only; every robots.txt policy is checked.
-# The first crawler is intentionally small and domain-scoped, not a whole-web crawler.
+# LindenBot crawl seeds. HTTPS only; robots.txt and public-IP checks are enforced.
 https://developer.mozilla.org/en-US/docs/Web
 https://developer.mozilla.org/en-US/docs/Web/JavaScript
 https://developer.mozilla.org/en-US/docs/Web/HTML
@@ -7,3 +6,9 @@ https://developer.mozilla.org/en-US/docs/Web/CSS
 https://www.mozilla.org/en-US/firefox/
 https://support.mozilla.org/en-US/products/firefox
 https://www.wikipedia.org/
+https://www.rust-lang.org/
+https://doc.rust-lang.org/book/
+https://docs.github.com/en
+https://www.w3.org/
+https://www.python.org/
+https://www.kernel.org/
