@@ -33,12 +33,14 @@ jobs:
           test -s web-demo/styles.css
           test -s web-demo/app.js
           test -s web-demo/sw.js
+          test -s web-demo/news.json
           test -s web-demo/manifest.webmanifest
           test -s web-demo/assets/linden-drop.svg
           node --check web-demo/app.js
           node --check web-demo/sw.js
           grep -Fq 'caches.match(request)' web-demo/sw.js
           python3 -m json.tool web-demo/manifest.webmanifest > /dev/null
+          python3 -m json.tool web-demo/news.json > /dev/null
           grep -Fq 'linden-icon-192.png' web-demo/manifest.webmanifest
           grep -Fq 'linden-icon-512.png' web-demo/manifest.webmanifest
           grep -Fq 'linden-icon-180.png' web-demo/index.html
@@ -47,8 +49,12 @@ jobs:
           grep -Fq 'serviceWorker.register' web-demo/app.js
           grep -Fq 'id="search-form"' web-demo/index.html
           grep -Fq 'id="query"' web-demo/index.html
-          grep -Fq 'linden-drop.svg' web-demo/index.html
-          ! grep -Eqi 'news|recent|shortcut|Wikipedia|UN NUEVO PUNTO|punto de partida|Búsqueda disponible' web-demo/index.html
+          grep -Fq 'id="news-list"' web-demo/index.html
+          grep -Fq 'id="news-heading"' web-demo/index.html
+          grep -Fq 'Linden' web-demo/index.html
+          grep -Fq 'fetch("./news.json"' web-demo/app.js
+          grep -Fq '"stories"' web-demo/news.json
+          ! grep -Eqi 'recent|shortcut|UN NUEVO PUNTO|punto de partida|Búsqueda disponible' web-demo/index.html
           python3 - <<'PY'
           from html.parser import HTMLParser
           from pathlib import Path
