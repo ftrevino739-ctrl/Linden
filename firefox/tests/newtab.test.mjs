@@ -44,7 +44,7 @@ test("GitHub Pages is a Linden search home with news below the search", () => {
   assert.match(script, /location.assign/);
   assert.match(script, /location.pathname.endsWith/);
   assert.ok(searchIndex >= 0 && newsIndex > searchIndex);
-  assert.match(script, /fetch\("\.\/search-index\.json"/);
+  assert.match(script, /fetch\(assetRoot\+"search-index\.json"/);
   assert.match(script, /rank\(query,documents/);
   assert.match(script, /fetch\("\.\/news\.json"/);
   assert.match(styles, /\.result-tabs/);
