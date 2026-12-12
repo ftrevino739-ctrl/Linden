@@ -578,7 +578,7 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
     private static let searchBaseURL = URL(string: "https://example.org/search?q=")!
 
     private static func webSearchURL(query: String) -> URL? {
-        var components = URLComponents(string: "https://ftrevino739-ctrl.github.io/Linden/")
+        var components = URLComponents(string: "https://ftrevino739-ctrl.github.io/Linden/search")
         components?.queryItems = [
             URLQueryItem(name: "q", value: query)
         ]
@@ -588,7 +588,7 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
     private static func isWebSearchURL(_ url: URL) -> Bool {
         url.scheme?.lowercased() == "https" &&
             url.host?.lowercased() == "ftrevino739-ctrl.github.io" &&
-            (url.path == "/Linden/" || url.path == "/Linden") &&
+            (url.path == "/Linden/search" || url.path == "/Linden/search/") &&
             URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.contains(where: { $0.name == "q" }) == true
     }
 }
