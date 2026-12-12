@@ -1,4 +1,4 @@
-const CACHE_NAME = "linden-pages-shell-v4";
+const CACHE_NAME = "linden-pages-shell-v5";
 const SHELL_FILES = [
   "./",
   "./index.html",
@@ -48,6 +48,21 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (requestUrl.pathname.endsWith("/news.json")) {
+    event.respondWith(
+      fetch(request, { cache: "no-cache" })
+        .then(async (response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(async () => (await caches.match(request)) || Response.error())
+    );
+    return;
+  }
+
+  if (requestUrl.pathname.endsWith("/search-index.json")) {
     event.respondWith(
       fetch(request, { cache: "no-cache" })
         .then(async (response) => {
