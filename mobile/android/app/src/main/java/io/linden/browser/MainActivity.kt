@@ -281,19 +281,17 @@ class MainActivity : Activity() {
             return
         }
 
-        val searchUrl = Uri.parse("https://www.mojeek.com/search")
+        val searchUrl = Uri.parse("https://ftrevino739-ctrl.github.io/Linden/")
             .buildUpon()
             .appendQueryParameter("q", query)
-            .appendQueryParameter("lb", "es")
-            .appendQueryParameter("rb", "MX")
             .build()
             .toString()
         activePageUrl = searchUrl
         activePageTitle = query
         recordVisit(searchUrl, query)
-        Log.i("LindenGecko", "SEARCH_PROVIDER=Mojeek")
+        Log.i("LindenGecko", "SEARCH_PROVIDER=Linden")
         Log.i("LindenGecko", "SEARCH_QUERY=$query")
-        // GeckoView loads the real web results and opens result links in Gecko.
+        // GeckoView renders Linden Pages and its first-party static search index.
         session.loadUri(searchUrl)
     }
 
