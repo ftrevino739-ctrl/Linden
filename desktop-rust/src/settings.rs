@@ -67,7 +67,10 @@ mod tests {
             settings.search_template,
             "http://127.0.0.1:8787/search?q={query}"
         );
-        assert_eq!(settings.homepage, "https://ftrevino739-ctrl.github.io/Linden/");
+        assert_eq!(
+            settings.homepage,
+            "https://ftrevino739-ctrl.github.io/Linden/"
+        );
         assert!(settings.restore_session);
         assert!(settings.show_sidebar);
         assert_eq!(settings.tracking_protection, "strict");
