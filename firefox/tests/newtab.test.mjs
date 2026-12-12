@@ -285,45 +285,41 @@ test("Android GeckoView connects history and bookmarks to the shared Rust store"
   assert.match(activity, /controlButton\("Hist\."/);
 });
 
-test("Mobile search opens general web results in the platform browser engine", () => {
+test("Mobile search opens Linden's own /search route in the platform browser engine", () => {
   const android = fs.readFileSync(path.join(root, "mobile", "android", "app", "src", "main", "java", "io", "linden", "browser", "MainActivity.kt"), "utf8");
   const bridge = fs.readFileSync(path.join(root, "mobile", "android", "app", "src", "main", "java", "io", "linden", "browser", "NativeBridge.kt"), "utf8");
   const ios = fs.readFileSync(path.join(root, "mobile", "ios", "Linden", "BrowserScreen.swift"), "utf8");
   const rust = fs.readFileSync(path.join(root, "mobile", "rust", "src", "lib.rs"), "utf8");
   const mobileReadme = fs.readFileSync(path.join(root, "mobile", "README.md"), "utf8");
-
-  assert.match(android, /https:\/\/www\.mojeek\.com\/search/);
+  assert.match(android, /ftrevino739-ctrl\.github\.io\/Linden\/search/);
   assert.match(android, /session\.loadUri\(searchUrl\)/);
-  assert.match(android, /NativeBridge\.renderHomeNative\(\)/);
+  assert.match(android, /SEARCH_PROVIDER=Linden/);
   assert.match(bridge, /external fun renderHomeNative\(\)/);
   assert.match(rust, /Java_io_linden_browser_NativeBridge_renderHomeNative/);
-  assert.match(android, /GeckoView loads the real web results/);
-  assert.match(ios, /https:\/\/www\.mojeek\.com\/search/);
+  assert.match(ios, /ftrevino739-ctrl\.github\.io\/Linden\/search/);
   assert.match(ios, /webView\.load\(URLRequest\(url: url/);
+  assert.doesNotMatch(android + ios, /mojeek\.com|qwant|searxng/i);
   assert.doesNotMatch(android + ios + rust, /wikipedia\.org|es\.wikipedia/);
-  assert.match(mobileReadme, /Android embeds Mozilla GeckoView/);
-  assert.match(mobileReadme, /iOS\/iPadOS.*WKWebView/);
+  assert.match(mobileReadme, /Linden Pages at `\/search\?q=`/);
 });
-
-test("Linden Search uses Qwant web verticals and excludes encyclopedia and unwanted providers", () => {
-  const config = fs.readFileSync(path.join(root, "firefox", "search-engine", "searxng", "settings.yml"), "utf8");
-  assert.match(config, /keep_only:/);
-  for (const engine of ["qwant", "qwant news", "qwant images", "qwant videos"]) {
-    assert.ok(config.includes("- " + engine), "Missing configured engine: " + engine);
-  }
-  assert.doesNotMatch(config, /wikipedia|wikinews|brave|duckduckgo|google|bing/i);
-  assert.match(config, /formats:\s*\n\s*- html\s*\n\s*- json/);
+test("Linden Search uses only its first-party index", () => {
+  const compose = fs.readFileSync(path.join(root, "firefox", "search-engine", "docker-compose.yml"), "utf8");
+  const gateway = fs.readFileSync(path.join(root, "desktop-rust", "src", "bin", "search.rs"), "utf8");
+  const configPath = path.join(root, "firefox", "search-engine", "searxng", "settings.yml");
+  assert.equal(fs.existsSync(configPath), false);
+  assert.doesNotMatch(compose, /searxng/i);
+  assert.doesNotMatch(gateway, /SEARXNG_URL|searxng_url|Mojeek|Qwant/i);
+  assert.match(gateway, /"source": "Linden Index"/);
+  assert.match(gateway, /rank_local_documents/);
 });
-
 test("Linden Search gateway is bound to loopback on the host", () => {
   const compose = fs.readFileSync(path.join(root, "firefox", "search-engine", "docker-compose.yml"), "utf8");
   assert.match(compose, /127\.0\.0\.1:8787:8787/);
   assert.match(compose, /HOST: 0\.0\.0\.0/);
-  assert.match(compose, /SEARXNG_URL: http:\/\/searxng:8080\//);
+  assert.match(compose, /LINDEN_INDEX_PATH/);
+  assert.doesNotMatch(compose, /SEARXNG_URL|searxng/i);
   assert.match(compose, /MELI_SITE_ID: MLM/);
 });
-
-
 test("Rust search gateway only accepts the configured extension and local origins", () => {
   const gateway = fs.readFileSync(path.join(root, "desktop-rust", "src", "bin", "search.rs"), "utf8");
   assert.match(gateway, /LINDEN_EXTENSION_ORIGIN/);
@@ -347,18 +343,17 @@ test("Linden first-party crawler is present and respects crawl boundaries", () =
   assert.match(crawler, /visited < MAX_PAGES/);
 });
 
-test("Rust gateway blends local index matches with upstream search", () => {
+test("Rust gateway ranks results exclusively from the Linden index", () => {
   const gateway = fs.readFileSync(path.join(root, "desktop-rust", "src", "bin", "search.rs"), "utf8");
   assert.match(gateway, /rank_local_documents/);
   assert.match(gateway, /search_local/);
-  assert.ok(gateway.includes("merge_results(&local, &remote_results"));
+  assert.match(gateway, /"source": "Linden Index"/);
+  assert.doesNotMatch(gateway, /merge_results\(&local, &remote_results/);
   assert.ok(gateway.includes("/api/index/stats"));
   for (const route of ["/api/search", "/api/shopping", "/api/maps", "/health"]) {
     assert.ok(gateway.includes(route), "Missing Rust route " + route);
   }
 });
-
-
 test("new tab keeps history, bookmarklets and news off the start screen", () => {
   assert.doesNotMatch(html, /history-dialog|bookmarklets-dialog|recent-grid|news-grid|quick-actions/i);
   assert.doesNotMatch(js, /browser\.history|browser\.favicons|bookmarklet/i);
@@ -402,19 +397,15 @@ test("Linden Start keeps surfaces flat and avoids decorative glow effects", () =
 });
 
 
-test("standalone search page exposes all six verticals and their gateway routes", () => {
+test("standalone search page exposes Linden Web and Images verticals only", () => {
   const page = fs.readFileSync(path.join(root, "firefox", "search-engine", "gateway", "search.html"), "utf8");
-  for (const category of ["general", "images", "videos", "news", "shopping", "maps"]) {
-    assert.ok(page.includes('data-category="' + category + '"'), "Missing category " + category);
-  }
-  assert.match(page, /\/api\/shopping/);
-  assert.match(page, /\/api\/maps/);
-  assert.match(page, /createElement/);
+  assert.ok(page.includes('data-category="general"'));
+  assert.ok(page.includes('data-category="images"'));
+  assert.match(page, /\/api\/search\?category=/);
   assert.match(page, /image-grid/);
-  assert.ok(page.includes('item.img_src||item.thumbnail'));
+  assert.doesNotMatch(page, /data-category="(?:videos|news|shopping|maps)"/);
   assert.doesNotMatch(page, /innerHTML\s*=\s*['"`]/);
 });
-
 test("Linden product guidance records the current interface and runtime boundaries", () => {
   const skillPath = path.join(root, ".agents", "skills", "linden-product", "SKILL.md");
   const skill = fs.readFileSync(skillPath, "utf8");
@@ -928,92 +919,37 @@ test("new-tab result rendering treats provider text as untrusted text", () => {
   assert.match(js, /noopener noreferrer/);
 });
 
-test("Linden Search rejects unsafe external URLs, image sources and map embeds", () => {
-  const searchPage = fs.readFileSync(
-    path.join(root, "firefox", "search-engine", "gateway", "search.html"),
-    "utf8"
-  );
-  const script = searchPage.match(/<script>([\s\S]*?)<\/script>/)?.[1];
-  assert.ok(script, "Search page must contain its client script");
-
-  const helperStart = script.indexOf("function safeExternalUrl(");
-  const helperEnd = script.indexOf("function node(", helperStart);
-  assert.ok(helperStart >= 0);
-  assert.ok(helperEnd > helperStart);
-
-  const helperSource = script.slice(helperStart, helperEnd);
-  const helpers = new Function(
-    helperSource + "\nreturn { safeExternalUrl, safeImageUrl, safeMapEmbed };"
-  )();
-
-  assert.equal(helpers.safeExternalUrl("javascript:alert(1)"), "");
-  assert.equal(helpers.safeExternalUrl("data:text/html,<script>alert(1)</script>"), "");
-  assert.equal(helpers.safeExternalUrl("file:///etc/passwd"), "");
-  assert.equal(helpers.safeExternalUrl("https://user:pass@example.com/"), "");
-  assert.equal(helpers.safeExternalUrl("https://example.org/article"), "https://example.org/article");
-
-  assert.equal(
-    helpers.safeImageUrl("data:image/svg+xml,<svg onload=alert(1)>"),
-    ""
-  );
-  assert.equal(
-    helpers.safeImageUrl("https://images.example.org/result.png"),
-    "https://images.example.org/result.png"
-  );
-
-  assert.equal(
-    helpers.safeMapEmbed("https://maps.example.org/export/embed.html?bbox=1"),
-    ""
-  );
-  assert.equal(
-    helpers.safeMapEmbed("https://www.openstreetmap.org.evil.example/export/embed.html?bbox=1"),
-    ""
-  );
-  assert.equal(
-    helpers.safeMapEmbed("https://www.openstreetmap.org/export/embed.html?bbox=1"),
-    "https://www.openstreetmap.org/export/embed.html?bbox=1"
-  );
+test("Linden Search result links reject unsafe URLs and credentials", () => {
+  const page = fs.readFileSync(path.join(root, "firefox", "search-engine", "gateway", "search.html"), "utf8");
+  const script = page.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  assert.ok(script);
+  const start = script.indexOf("function safeUrl(");
+  const end = script.indexOf("async function search(", start);
+  assert.ok(start >= 0 && end > start);
+  const safeUrl = new Function(script.slice(start, end) + "\nreturn safeUrl;")();
+  assert.equal(safeUrl("javascript:alert(1)"), "");
+  assert.equal(safeUrl("data:text/html,content"), "");
+  assert.equal(safeUrl("file:///etc/passwd"), "");
+  assert.equal(safeUrl("https://user:secret@example.org/"), "");
+  assert.equal(safeUrl("https://example.org/article"), "https://example.org/article");
+  assert.match(page, /noopener noreferrer/);
 });
-
-test("Linden Search restricts map frames to HTTPS OpenStreetMap embeds", () => {
-  const helperStart = searchPage.indexOf("function safeExternalUrl(");
-  const helperEnd = searchPage.indexOf("function node(", helperStart);
-  assert.ok(helperStart >= 0);
-  assert.ok(helperEnd > helperStart);
-
-  const helpers = searchPage.slice(helperStart, helperEnd);
-  const safeMapEmbed = new Function(helpers + "\nreturn safeMapEmbed;")();
-
-  assert.equal(
-    safeMapEmbed("https://www.openstreetmap.org/export/embed.html?bbox=1"),
-    "https://www.openstreetmap.org/export/embed.html?bbox=1"
-  );
-  assert.equal(safeMapEmbed("https://www.openstreetmap.org.evil.example/export/embed.html?bbox=1"), "");
-  assert.equal(safeMapEmbed("https://maps.example.org/export/embed.html?bbox=1"), "");
-  assert.equal(safeMapEmbed("http://www.openstreetmap.org/export/embed.html?bbox=1"), "");
-  assert.equal(safeMapEmbed("https://www.openstreetmap.org/"), "");
-  assert.equal(safeMapEmbed("javascript:alert(1)"), "");
-  assert.match(searchPage, /const embed=safeMapEmbed\(valid\[0\]\.embed\)/);
-  assert.match(searchPage, /frame\.referrerPolicy='no-referrer'/);
+test("Linden Pages safely renders the first-party static index", () => {
+  const app = fs.readFileSync(path.join(root, "web-demo", "app.js"), "utf8");
+  assert.match(app, /fetch\(assetRoot\+"search-index\.json"/);
+  assert.match(app, /function safeUrl/);
+  assert.match(app, /!u\.username&&!u\.password/);
+  assert.doesNotMatch(app, /mojeek\.com|qwant|searxng|search\.brave\.com|google\.com\/search|bing\.com\/search/i);
 });
-
-test("Linden Search rejects unsafe and credential-bearing external links", () => {
-  const helperStart = searchPage.indexOf("function safeExternalUrl(");
-  const helperEnd = searchPage.indexOf("function safeImageUrl(", helperStart);
-  assert.ok(helperStart >= 0);
-  assert.ok(helperEnd > helperStart);
-
-  const safeExternalUrl = new Function(
-    searchPage.slice(helperStart, helperEnd) + "\nreturn safeExternalUrl;"
-  )();
-
-  assert.equal(safeExternalUrl("javascript:alert(1)"), "");
-  assert.equal(safeExternalUrl("data:text/html,content"), "");
-  assert.equal(safeExternalUrl("file:///etc/passwd"), "");
-  assert.equal(safeExternalUrl("https://user:secret@example.org/"), "");
-  assert.equal(safeExternalUrl("https://example.org/"), "https://example.org/");
-  assert.equal(safeExternalUrl("http://example.org/"), "http://example.org/");
-  assert.match(searchPage, /anchor\.rel='noopener noreferrer'/);
+test("Linden Pages uses its own /search route for every web query", () => {
+  const app = fs.readFileSync(path.join(root, "web-demo", "app.js"), "utf8");
+  const settings = fs.readFileSync(path.join(root, "desktop-rust", "src", "settings.rs"), "utf8");
+  const android = fs.readFileSync(path.join(root, "mobile", "android", "app", "src", "main", "java", "io", "linden", "browser", "MainActivity.kt"), "utf8");
+  const ios = fs.readFileSync(path.join(root, "mobile", "ios", "Linden", "BrowserScreen.swift"), "utf8");
+  assert.match(app, /new URL\(assetRoot\+"search"/);
+  assert.match(app, /destination\.searchParams\.set\("q",query\)/);
+  assert.match(settings, /Linden\/search\?q=\{query\}/);
+  assert.match(android, /Linden\/search/);
+  assert.match(ios, /Linden\/search/);
 });
-
 // Tests above pin the browser to Linden-named Gecko binaries.
