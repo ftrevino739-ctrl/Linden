@@ -28,7 +28,7 @@ function resultCard(item){
  article.append(domain,link);if(item.document.description||item.document.content){const snippet=document.createElement("p");snippet.textContent=item.document.description||String(item.document.content).slice(0,260);article.append(snippet)}return article
 }
 async function runSearch(updateUrl=true){
- const query=input.value.trim();if(!query)return;
+ const query=input.value.trim();if(!query)return;document.body.classList.add("searching");
  if(updateUrl)history.pushState({query,category},"","?q="+encodeURIComponent(query)+(category==="general"?"":"&category="+category));
  tools.hidden=false;newsSection.hidden=true;results.replaceChildren();status.textContent="Buscando en el índice de Linden…";
  tabs.forEach(t=>t.setAttribute("aria-pressed",String(t.dataset.category===category)));
@@ -56,7 +56,7 @@ async function loadNews(){try{const response=await fetch("./news.json",{headers:
  }catch{const message=document.createElement("p");message.className="news-empty";message.textContent="Las noticias no están disponibles en este momento.";newsList.replaceChildren(message)}}
 form.addEventListener("submit",e=>{e.preventDefault();runSearch()});
 tabs.forEach(tab=>tab.addEventListener("click",()=>{category=tab.dataset.category;runSearch()}));
-window.addEventListener("popstate",()=>{const p=new URLSearchParams(location.search);input.value=p.get("q")||"";category=p.get("category")==="images"?"images":"general";if(input.value)runSearch(false);else{tools.hidden=true;results.replaceChildren();newsSection.hidden=false}});
+window.addEventListener("popstate",()=>{const p=new URLSearchParams(location.search);input.value=p.get("q")||"";category=p.get("category")==="images"?"images":"general";if(input.value)runSearch(false);else{tools.hidden=true;results.replaceChildren();newsSection.hidden=false;document.body.classList.remove("searching")}});
 const params=new URLSearchParams(location.search);input.value=params.get("q")||"";category=params.get("category")==="images"?"images":"general";
 tabs.forEach(t=>t.setAttribute("aria-pressed",String(t.dataset.category===category)));
 void loadNews();if(input.value)runSearch(false);
