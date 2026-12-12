@@ -8,12 +8,12 @@ Linden product guidance: [.agents/skills/linden-product/SKILL.md](.agents/skills
 
 ## Project layout
 
-- `desktop-rust` contains the desktop launcher, private profile setup, settings, local search ranking and Rust search gateway.
+- `desktop-rust` contains the desktop launcher, private profile setup, settings, BM25 search ranking and Rust search gateway.
 - `firefox/newtab` is Linden Start, a Firefox WebExtension. Firefox's extension APIs require JavaScript.
-- `firefox/search-engine` contains the crawler, SearXNG configuration and search page. The gateway is Rust; the crawler remains JavaScript and applies DNS, HTTPS, redirect and crawl-boundary checks.
+- `firefox/search-engine` contains LindenBot, the first-party crawler, index and search interface. The search results are ranked from Linden's own index; there is no external web-search fallback.
 - `firefox/build` pins Mozilla source, prepares Linden branding and builds/packages the browser frontend.
 - `mobile` contains Android GeckoView, iOS WKWebView and the shared Rust address resolver, search renderer and storage layer.
-- `web-demo` contains the GitHub Pages start screen: Linden branding, a general-web search field and news cards. When opened inside the native desktop app, the page is rendered by Linden’s bundled Gecko runtime; Pages itself cannot host an embedded engine.
+- `web-demo` contains Linden Pages: the Linden wordmark, its own search field, Web/Images results from `search-index.json`, and news below the search. The website does not redirect queries to another search engine.
 
 ## Desktop browser
 
@@ -32,6 +32,14 @@ Planned desktop files:
 
 Existing downloads are on the [Linden Releases](https://github.com/ftrevino739-ctrl/Linden/releases) page.
 
+## Linden Search
+
+Linden Search uses LindenBot to crawl approved HTTPS sources and builds its own index. Rust ranks the indexed documents using BM25. Search queries never fall back to Google, Bing, Brave, Mojeek, Qwant, SearXNG or another search engine. If a page has not been indexed by Linden, Linden reports no match instead of sending the query elsewhere.
+
+The GitHub Pages workflow crawls a bounded number of pages, caches the index between runs and publishes `web-demo/search-index.json`. The static site ranks against that first-party index in the browser. The native desktop gateway exposes `/search?q=` and `/api/search` over the local loopback interface.
+
+The current index is deliberately limited by the crawl seeds, robots.txt rules, crawl budget and compute. It is an early independent search index, not yet a full-web index.
+
 ## Rust desktop build
 
 From `desktop-rust`, run:
@@ -44,19 +52,9 @@ cargo build --release --bins
 
 The launcher is written to `target/release/linden` (or `linden.exe` on Windows); the companion search gateway is `linden-search`.
 
-## Linden Search
-
-The Rust gateway reads its local index and queries the configured SearXNG service. Start the search stack with:
-
-```sh
-docker compose -f firefox/search-engine/docker-compose.yml up -d --build
-```
-
-The host gateway is bound to `127.0.0.1:8787`. The crawler is a separate service and is not started by that command. The first-party crawler remains deliberately bounded and must pass the crawl-safety regression tests before broad indexing is enabled.
-
 ## Mobile
 
-Android embeds Mozilla GeckoView and calls the shared Rust core through JNI. iOS uses Apple's WKWebView with the same Rust core through a C interface; it is not a Gecko build. The shared core resolves ordinary text to Linden's `/search?q=` route and stores history/bookmarks. Mobile web searches open Mojeek's general web results page; desktop Linden Search uses its Qwant-backed SearXNG providers and local index. Wikipedia and Wikinews are not enabled as search providers. Apple's alternative-engine entitlements currently apply only to eligible EU distribution and Japan (iOS 26.2+); Mexico is not eligible, so the Mexico IPA uses WKWebView rather than Gecko.
+Android embeds Mozilla GeckoView and calls the shared Rust core through JNI. iOS uses Apple's WKWebView with the same Rust core through a C interface; it is not a Gecko build. Both mobile applications open Linden's own hosted search interface and use the Linden-maintained index; they do not send queries to a third-party search engine. Apple's alternative-engine entitlements currently apply only to eligible EU distribution and Japan (iOS 26.2+); Mexico is not eligible, so the Mexico IPA uses WKWebView rather than Gecko.
 
 The [mobile build workflow](.github/workflows/mobile-build.yml) produces an Android debug APK, an unsigned arm64 iPhone IPA for Sideloadly and an iOS Simulator build/smoke test. A physical iOS install still requires signing with an Apple ID through Sideloadly or an appropriate Apple provisioning setup.
 
@@ -67,5 +65,3 @@ See [mobile/README.md](mobile/README.md) for build and installation notes.
 The desktop build workflow creates installers only after the Gecko runtime has been built and extracted, then checks the package and launcher integration. Windows signing and macOS signing/notarization remain separate release requirements. Public desktop packages must also pass clean-machine navigation tests before they are released.
 
 Android's debug APK is for testing, not a Play Store release. The unsigned iOS IPA is for sideloading and is not an App Store build. Linden is an independent project, not an official Mozilla product.
-
-Further details: [Desktop packaging](desktop-rust/packaging/README.md) · [Mobile builds](mobile/README.md) · [Linden product guidance](.agents/skills/linden-product/SKILL.md).
