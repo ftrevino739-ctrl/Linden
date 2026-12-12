@@ -125,6 +125,7 @@ fn main() -> ExitCode {
 
     if settings.search_template.is_empty()
         || settings.search_template == "http://127.0.0.1:8787/search?q={query}"
+        || settings.search_template == "https://ftrevino739-ctrl.github.io/Linden/?q={query}"
     {
         settings.search_template = BrowserSettings::default().search_template;
     }
