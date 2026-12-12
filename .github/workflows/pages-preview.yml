@@ -57,6 +57,7 @@ jobs:
         run: |
           set -euo pipefail
           test -s web-demo/index.html
+          test -s web-demo/search/index.html
           test -s web-demo/styles.css
           test -s web-demo/app.js
           test -s web-demo/sw.js
@@ -77,6 +78,8 @@ jobs:
           grep -Fq 'rel="manifest"' web-demo/index.html
           grep -Fq 'serviceWorker.register' web-demo/app.js
           grep -Fq 'id="search-form"' web-demo/index.html
+          grep -Fq 'src="../app.js"' web-demo/search/index.html
+          grep -Fq 'href="../styles.css"' web-demo/search/index.html
           grep -Fq 'id="query"' web-demo/index.html
           grep -Fq 'id="news-list"' web-demo/index.html
           grep -Fq 'id="news-heading"' web-demo/index.html
