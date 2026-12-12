@@ -26,6 +26,28 @@ jobs:
     steps:
       - name: Check out Linden
         uses: actions/checkout@v4
+      - name: Restore Linden search index cache
+        uses: actions/cache@v4
+        with:
+          path: .linden-data
+          key: linden-index-${{ github.ref_name }}-${{ github.run_id }}
+          restore-keys: |
+            linden-index-${{ github.ref_name }}-
+      - name: Crawl pages into Linden's own index
+        env:
+          LINDEN_INDEX_PATH: ${{ github.workspace }}/.linden-data/index.json
+          LINDEN_QUEUE_PATH: ${{ github.workspace }}/.linden-data/crawl-queue.json
+          LINDEN_SEEDS_PATH: ${{ github.workspace }}/firefox/search-engine/gateway/seeds.txt
+          LINDEN_CRAWL_MAX_PAGES: 18
+        run: |
+          set -euo pipefail
+          mkdir -p .linden-data web-demo
+          node firefox/search-engine/gateway/crawler.mjs
+          if [ ! -s "$LINDEN_INDEX_PATH" ]; then
+            printf '{"version":1,"updatedAt":null,"documents":[]}' > "$LINDEN_INDEX_PATH"
+          fi
+          cp "$LINDEN_INDEX_PATH" web-demo/search-index.json
+          python3 -m json.tool web-demo/search-index.json > /dev/null
       - name: Validate web assets
         run: |
           set -euo pipefail
@@ -34,6 +56,7 @@ jobs:
           test -s web-demo/app.js
           test -s web-demo/sw.js
           test -s web-demo/news.json
+          test -s web-demo/search-index.json
           test -s web-demo/manifest.webmanifest
           test -s web-demo/assets/linden-drop.svg
           node --check web-demo/app.js
@@ -51,12 +74,18 @@ jobs:
           grep -Fq 'id="query"' web-demo/index.html
           grep -Fq 'id="news-list"' web-demo/index.html
           grep -Fq 'id="news-heading"' web-demo/index.html
+          grep -Fq 'id="search-tools"' web-demo/index.html
+          grep -Fq 'data-category="images"' web-demo/index.html
+          grep -Fq 'fetch("./search-index.json"' web-demo/app.js
+          grep -Fq 'rank(query,documents' web-demo/app.js
+          ! grep -Eqi 'mojeek|qwant|searxng|brave\\.com/search|google\\.com/search|bing\\.com/search' web-demo/index.html web-demo/app.js
           grep -Fq 'Linden' web-demo/index.html
           grep -Fq 'fetch("./news.json"' web-demo/app.js
           grep -Fq 'action="https://www.mojeek.com/search"' web-demo/index.html
           grep -Fq 'name="lb"' web-demo/index.html
           grep -Fq 'name="rb"' web-demo/index.html
           grep -Fq '"stories"' web-demo/news.json
+          grep -Fq '"documents"' web-demo/search-index.json
           ! grep -Eqi 'recent|shortcut|UN NUEVO PUNTO|punto de partida|Búsqueda disponible' web-demo/index.html
           python3 - <<'PY'
           from html.parser import HTMLParser
