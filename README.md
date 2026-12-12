@@ -13,7 +13,7 @@ Linden product guidance: [.agents/skills/linden-product/SKILL.md](.agents/skills
 - `firefox/search-engine` contains the crawler, SearXNG configuration and search page. The gateway is Rust; the crawler remains JavaScript and applies DNS, HTTPS, redirect and crawl-boundary checks.
 - `firefox/build` pins Mozilla source, prepares Linden branding and builds/packages the browser frontend.
 - `mobile` contains Android GeckoView, iOS WKWebView and the shared Rust address resolver, search renderer and storage layer.
-- `web-demo` contains the GitHub Pages preview.
+- `web-demo` contains the GitHub Pages start screen: Linden branding, a general-web search field and news cards. When opened inside the native desktop app, the page is rendered by Linden’s bundled Gecko runtime; Pages itself cannot host an embedded engine.
 
 ## Desktop browser
 
