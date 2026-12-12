@@ -55,7 +55,7 @@ test("GitHub Pages is a Linden search home with news below the search", () => {
   assert.match(serviceWorker, /requestUrl\.pathname\.endsWith\("\/search-index\.json"\)/);
   assert.match(serviceWorker, /CACHE_NAME = "linden-pages-shell-v5"/);
   const settings = fs.readFileSync(path.join(root, "desktop-rust", "src", "settings.rs"), "utf8");
-  assert.match(settings, /Linden\\/search\\?q=/);
+  assert.ok(settings.includes("Linden/search?q={query}"));
   assert.doesNotMatch(pages + script, /mojeek|qwant|searxng|search\.brave\.com|google\.com\/search|bing\.com\/search/i);
   assert.doesNotMatch(pages, /Firefox|Brave/);
 });
@@ -948,7 +948,7 @@ test("Linden Pages uses its own /search route for every web query", () => {
   const ios = fs.readFileSync(path.join(root, "mobile", "ios", "Linden", "BrowserScreen.swift"), "utf8");
   assert.match(app, /new URL\(assetRoot\+"search"/);
   assert.match(app, /destination\.searchParams\.set\("q",query\)/);
-  assert.match(settings, /Linden\/search\?q=\{query\}/);
+  assert.ok(settings.includes("Linden/search?q={query}"));
   assert.match(android, /Linden\/search/);
   assert.match(ios, /Linden\/search/);
 });
