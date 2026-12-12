@@ -39,8 +39,8 @@ test("GitHub Pages is a Linden search home with news below the search", () => {
   assert.match(pages, /id="query"/);
   assert.match(pages, /data-category="general"/);
   assert.match(pages, /data-category="images"/);
-  assert.match(searchPage, /src="../app.js"/);
-  assert.match(searchPage, /href="../styles.css"/);
+  assert.ok(searchPage.includes('src="../app.js"'));
+  assert.ok(searchPage.includes('href="../styles.css"'));
   assert.match(script, /location.assign/);
   assert.match(script, /location.pathname.endsWith/);
   assert.ok(searchIndex >= 0 && newsIndex > searchIndex);
