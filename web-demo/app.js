@@ -1,35 +1,17 @@
 (() => {
   "use strict";
 
-  const API = "https://es.wikipedia.org/w/api.php";
   const form = document.querySelector("#search-form");
   const input = document.querySelector("#query");
-  const results = document.querySelector("#results");
   const newsList = document.querySelector("#news-list");
-  let controller = null;
-  let requestId = 0;
 
-  function safeSnippet(markup) {
-    const parsed = new DOMParser().parseFromString(String(markup || ""), "text/html");
-    return (parsed.body.textContent || "").replace(/\s+/g, " ").trim();
-  }
-
-  function makeResult(item) {
-    const article = document.createElement("article");
-    article.className = "result";
-    const title = String(item.title || "").trim();
-    const link = document.createElement("a");
-    link.href = "https://es.wikipedia.org/wiki/" + encodeURIComponent(title.replace(/ /g, "_"));
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    link.textContent = title;
-    const host = document.createElement("div");
-    host.className = "result-url";
-    host.textContent = "es.wikipedia.org";
-    const snippet = document.createElement("p");
-    snippet.textContent = safeSnippet(item.snippet);
-    article.append(link, host, snippet);
-    return article;
+  function safeHttpUrl(value) {
+    try {
+      const url = new URL(String(value || ""));
+      return url.protocol === "https:" || url.protocol === "http:" ? url.href : null;
+    } catch {
+      return null;
+    }
   }
 
   function formatDate(value) {
@@ -39,17 +21,21 @@
   }
 
   function makeNewsCard(story) {
+    const destination = safeHttpUrl(story.link);
+    if (!destination) return null;
+
     const article = document.createElement("article");
     article.className = "news-card";
     const link = document.createElement("a");
-    link.href = story.link;
+    link.href = destination;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
 
-    if (story.image) {
+    const imageUrl = safeHttpUrl(story.image);
+    if (imageUrl) {
       const image = document.createElement("img");
       image.className = "news-image";
-      image.src = story.image;
+      image.src = imageUrl;
       image.alt = "";
       image.loading = "lazy";
       image.referrerPolicy = "no-referrer";
@@ -82,20 +68,26 @@
 
   async function loadNews() {
     try {
-      const response = await fetch("./news.json", { headers: { Accept: "application/json" }, cache: "no-cache" });
+      const response = await fetch("./news.json", {
+        headers: { Accept: "application/json" },
+        cache: "no-cache"
+      });
       if (!response.ok) throw new Error("News feed unavailable");
       const payload = await response.json();
       if (!Array.isArray(payload.stories)) throw new Error("Invalid news feed");
+
       const fragment = document.createDocumentFragment();
       const seen = new Set();
       for (const story of payload.stories) {
         if (!story.title || !story.link || seen.has(story.link)) continue;
+        const card = makeNewsCard(story);
+        if (!card) continue;
         seen.add(story.link);
-        fragment.append(makeNewsCard(story));
+        fragment.append(card);
         if (seen.size === 8) break;
       }
+      if (!fragment.childElementCount) throw new Error("Empty news feed");
       newsList.replaceChildren(fragment);
-      if (!newsList.childElementCount) throw new Error("Empty news feed");
     } catch {
       const message = document.createElement("p");
       message.className = "news-empty";
@@ -104,72 +96,19 @@
     }
   }
 
-  function updateQuery(query, replace = false) {
-    const url = new URL(window.location.href);
-    if (query) url.searchParams.set("q", query);
-    else url.searchParams.delete("q");
-    history[replace ? "replaceState" : "pushState"]({ q: query }, "", url);
-  }
-
-  async function search(rawQuery, updateHistory = true) {
-    const query = String(rawQuery || "").trim();
-    input.value = query;
-    if (controller) controller.abort();
-    requestId += 1;
-    const currentRequest = requestId;
-    if (updateHistory) updateQuery(query);
-    results.replaceChildren();
-    if (!query) return;
-
-    controller = new AbortController();
-    const endpoint = new URL(API);
-    endpoint.search = new URLSearchParams({
-      action: "query",
-      list: "search",
-      srsearch: query,
-      srlimit: "12",
-      format: "json",
-      formatversion: "2",
-      utf8: "1",
-      origin: "*"
-    }).toString();
-
-    try {
-      const response = await fetch(endpoint, {
-        headers: { Accept: "application/json" },
-        signal: controller.signal
-      });
-      if (!response.ok) throw new Error("Search request failed: HTTP " + response.status);
-      const payload = await response.json();
-      if (currentRequest !== requestId) return;
-      const items = payload?.query?.search;
-      if (!Array.isArray(items)) throw new Error("Invalid search response");
-      const fragment = document.createDocumentFragment();
-      for (const item of items) fragment.append(makeResult(item));
-      results.replaceChildren(fragment);
-    } catch (error) {
-      if (error?.name === "AbortError" || currentRequest !== requestId) return;
-      const message = document.createElement("p");
-      message.className = "search-error";
-      message.textContent = "No se pudo completar la búsqueda.";
-      results.replaceChildren(message);
-    }
-  }
-
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    void search(input.value);
-  });
-
-  window.addEventListener("popstate", () => {
-    const query = new URL(window.location.href).searchParams.get("q") || "";
-    void search(query, false);
-  });
-
   const initialQuery = new URL(window.location.href).searchParams.get("q") || "";
-  history.replaceState({ q: initialQuery }, "", window.location.href);
+  if (initialQuery) {
+    input.value = initialQuery;
+    const destination = new URL(form.action);
+    destination.search = new URLSearchParams({
+      q: initialQuery,
+      lb: "es",
+      rb: "MX"
+    }).toString();
+    window.location.replace(destination.toString());
+  }
+
   void loadNews();
-  if (initialQuery) void search(initialQuery, false);
 
   if ("serviceWorker" in navigator && window.isSecureContext) {
     navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {});
