@@ -5,34 +5,99 @@
   const form = document.querySelector("#search-form");
   const input = document.querySelector("#query");
   const results = document.querySelector("#results");
+  const newsList = document.querySelector("#news-list");
   let controller = null;
   let requestId = 0;
 
   function safeSnippet(markup) {
-    const documentFragment = new DOMParser().parseFromString(String(markup || ""), "text/html");
-    return (documentFragment.body.textContent || "").replace(/\s+/g, " ").trim();
+    const parsed = new DOMParser().parseFromString(String(markup || ""), "text/html");
+    return (parsed.body.textContent || "").replace(/\\s+/g, " ").trim();
   }
 
   function makeResult(item) {
     const article = document.createElement("article");
     article.className = "result";
-
     const title = String(item.title || "").trim();
     const link = document.createElement("a");
     link.href = "https://es.wikipedia.org/wiki/" + encodeURIComponent(title.replace(/ /g, "_"));
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     link.textContent = title;
-
     const host = document.createElement("div");
     host.className = "result-url";
     host.textContent = "es.wikipedia.org";
-
     const snippet = document.createElement("p");
     snippet.textContent = safeSnippet(item.snippet);
-
     article.append(link, host, snippet);
     return article;
+  }
+
+  function formatDate(value) {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    return new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short" }).format(date);
+  }
+
+  function makeNewsCard(story) {
+    const article = document.createElement("article");
+    article.className = "news-card";
+    const link = document.createElement("a");
+    link.href = story.link;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+
+    if (story.image) {
+      const image = document.createElement("img");
+      image.className = "news-image";
+      image.src = story.image;
+      image.alt = "";
+      image.loading = "lazy";
+      image.referrerPolicy = "no-referrer";
+      link.append(image);
+    }
+
+    const copy = document.createElement("div");
+    copy.className = "news-copy";
+    const meta = document.createElement("div");
+    meta.className = "news-meta";
+    const category = document.createElement("span");
+    category.textContent = story.label || story.category || "Actualidad";
+    const date = document.createElement("span");
+    date.className = "news-date";
+    date.textContent = formatDate(story.date);
+    meta.append(category, date);
+
+    const title = document.createElement("h3");
+    title.textContent = story.title || "";
+    copy.append(meta, title);
+    if (story.description) {
+      const description = document.createElement("p");
+      description.textContent = story.description;
+      copy.append(description);
+    }
+    link.append(copy);
+    article.append(link);
+    return article;
+  }
+
+  async function loadNews() {
+    try {
+      const response = await fetch("./news.json", { headers: { Accept: "application/json" }, cache: "no-cache" });
+      if (!response.ok) throw new Error("News feed unavailable");
+      const payload = await response.json();
+      if (!Array.isArray(payload.stories)) throw new Error("Invalid news feed");
+      const fragment = document.createDocumentFragment();
+      for (const story of payload.stories.slice(0, 10)) {
+        if (story.title && story.link) fragment.append(makeNewsCard(story));
+      }
+      newsList.replaceChildren(fragment);
+      if (!newsList.childElementCount) throw new Error("Empty news feed");
+    } catch {
+      const message = document.createElement("p");
+      message.className = "news-empty";
+      message.textContent = "Las noticias no están disponibles en este momento.";
+      newsList.replaceChildren(message);
+    }
   }
 
   function updateQuery(query, replace = false) {
@@ -48,7 +113,6 @@
     if (controller) controller.abort();
     requestId += 1;
     const currentRequest = requestId;
-
     if (updateHistory) updateQuery(query);
     results.replaceChildren();
     if (!query) return;
@@ -100,6 +164,7 @@
 
   const initialQuery = new URL(window.location.href).searchParams.get("q") || "";
   history.replaceState({ q: initialQuery }, "", window.location.href);
+  void loadNews();
   if (initialQuery) void search(initialQuery, false);
 
   if ("serviceWorker" in navigator && window.isSecureContext) {
