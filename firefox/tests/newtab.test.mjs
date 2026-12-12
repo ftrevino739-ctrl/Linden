@@ -27,18 +27,47 @@ test("standalone iOS home renders only Linden branding and search", () => {
   assert.doesNotMatch(mobileRustProduction + mobileSwift, /browser\.(history|storage|favicons)/i);
 });
 
-test("GitHub Pages home contains only Linden branding and one search field", () => {
+test("GitHub Pages is a Linden search home with news below the search", () => {
   const pages = fs.readFileSync(path.join(root, "web-demo", "index.html"), "utf8");
   const script = fs.readFileSync(path.join(root, "web-demo", "app.js"), "utf8");
+  const styles = fs.readFileSync(path.join(root, "web-demo", "styles.css"), "utf8");
   const workflow = fs.readFileSync(path.join(root, ".github", "workflows", "pages-preview.yml"), "utf8");
-  assert.match(pages, /id="search-form"/);
+  const newsIndex = pages.indexOf('id="news-list"');
+  const searchIndex = pages.indexOf('id="search-form"');
+  assert.match(pages, /<h1>Linden<\/h1>/);
   assert.match(pages, /id="query"/);
-  assert.match(pages, /linden-drop\.svg/);
-  assert.match(script, /es\.wikipedia\.org\/w\/api\.php/);
-  assert.doesNotMatch(pages, /news|recent|shortcut|Wikipedia|UN NUEVO PUNTO|Búsqueda disponible/i);
-  assert.doesNotMatch(workflow, /Generate static Linden news feed from BBC RSS/);
-  assert.match(workflow, /id="search-form"/);
+  assert.match(pages, /data-category="general"/);
+  assert.match(pages, /data-category="images"/);
+  assert.ok(searchIndex >= 0 && newsIndex > searchIndex);
+  assert.match(script, /fetch\("\.\/search-index\.json"/);
+  assert.match(script, /rank\(query,documents/);
+  assert.match(script, /fetch\("\.\/news\.json"/);
+  assert.match(styles, /\.result-tabs/);
+  assert.match(styles, /\.news-list/);
+  assert.match(workflow, /crawler\.mjs/);
+  assert.match(workflow, /web-demo\/search-index\.json/);
+  assert.doesNotMatch(pages + script + workflow, /mojeek|qwant|searxng|search\.brave\.com|google\.com\/search|bing\.com\/search/i);
   assert.doesNotMatch(pages, /Firefox|Brave/);
+});
+
+test("Linden's native search gateway queries only the first-party index", () => {
+  const gateway = fs.readFileSync(path.join(root, "desktop-rust", "src", "bin", "search.rs"), "utf8");
+  const searchPage = fs.readFileSync(path.join(root, "firefox", "search-engine", "gateway", "search.html"), "utf8");
+  const compose = fs.readFileSync(path.join(root, "firefox", "search-engine", "docker-compose.yml"), "utf8");
+  assert.match(gateway, /"source": "Linden Index"/);
+  assert.match(gateway, /rank_local_documents/);
+  assert.doesNotMatch(gateway, /searxng_url|SEARXNG_URL|Qwant vía SearXNG|Mojeek/);
+  assert.match(searchPage, /\/api\/search\?category=/);
+  assert.doesNotMatch(searchPage, /mojeek|qwant|searxng|search\.brave\.com|google\.com\/search|bing\.com\/search/i);
+  assert.doesNotMatch(compose, /searxng/i);
+});
+
+test("mobile browser search routes to Linden Pages, not a third-party engine", () => {
+  const android = fs.readFileSync(path.join(root, "mobile", "android", "app", "src", "main", "java", "io", "linden", "browser", "MainActivity.kt"), "utf8");
+  const ios = fs.readFileSync(path.join(root, "mobile", "ios", "Linden", "BrowserScreen.swift"), "utf8");
+  assert.match(android, /ftrevino739-ctrl\.github\.io\/Linden/);
+  assert.match(ios, /ftrevino739-ctrl\.github\.io\/Linden/);
+  assert.doesNotMatch(android + ios, /mojeek\.com|qwant|searxng/i);
 });
 
 test("Firefox WebExtension manifest is valid and overrides new tabs", () => {
