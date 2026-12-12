@@ -281,7 +281,7 @@ class MainActivity : Activity() {
             return
         }
 
-        val searchUrl = Uri.parse("https://ftrevino739-ctrl.github.io/Linden/")
+        val searchUrl = Uri.parse("https://ftrevino739-ctrl.github.io/Linden/search")
             .buildUpon()
             .appendQueryParameter("q", query)
             .build()
