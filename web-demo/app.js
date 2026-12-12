@@ -87,8 +87,12 @@
       const payload = await response.json();
       if (!Array.isArray(payload.stories)) throw new Error("Invalid news feed");
       const fragment = document.createDocumentFragment();
-      for (const story of payload.stories.slice(0, 10)) {
-        if (story.title && story.link) fragment.append(makeNewsCard(story));
+      const seen = new Set();
+      for (const story of payload.stories) {
+        if (!story.title || !story.link || seen.has(story.link)) continue;
+        seen.add(story.link);
+        fragment.append(makeNewsCard(story));
+        if (seen.size === 8) break;
       }
       newsList.replaceChildren(fragment);
       if (!newsList.childElementCount) throw new Error("Empty news feed");
