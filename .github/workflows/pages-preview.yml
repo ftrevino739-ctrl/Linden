@@ -7,6 +7,11 @@ on:
       - feature/rust-os-integration
     paths:
       - "web-demo/**"
+      - "firefox/search-engine/gateway/crawler.mjs"
+      - "firefox/search-engine/gateway/crawl-discovery.mjs"
+      - "firefox/search-engine/gateway/crawl-safety.mjs"
+      - "firefox/search-engine/gateway/seeds.txt"
+      - "firefox/search-engine/gateway/redirect-hosts.txt"
       - ".github/workflows/pages-preview.yml"
   workflow_dispatch:
 
