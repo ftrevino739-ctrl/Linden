@@ -372,27 +372,7 @@ fn https_url(value: &str) -> Option<String> {
     Some(url.to_string())
 }
 
-fn normalize_search_result(item: &Value) -> Option<Value> {
-    let url = https_url(item["url"].as_str()?)?;
-    let engines = item["engines"].as_array().map(|values| {
-        values
-            .iter()
-            .filter_map(Value::as_str)
-            .collect::<Vec<_>>()
-            .join(", ")
-    });
-    Some(json!({
-        "title": item["title"].as_str().filter(|value| !value.is_empty()).unwrap_or("Resultado sin título"),
-        "url": url,
-        "content": item["content"].as_str().or_else(|| item["description"].as_str()).unwrap_or(""),
-        "img_src": https_url(item["img_src"].as_str().or_else(|| item["image"].as_str()).unwrap_or("")),
-        "thumbnail": https_url(item["thumbnail"].as_str().or_else(|| item["thumbnail_src"].as_str()).unwrap_or("")),
-        "publishedDate": item["publishedDate"],
-        "engine": item["engine"].as_str().or(engines.as_deref()).unwrap_or(""),
-        "score": item["score"].as_f64().unwrap_or(0.0)
-    }))
-}
-
+#[cfg(test)]
 fn merge_results(primary: &[Value], secondary: &[Value], include_image: bool) -> Vec<Value> {
     let mut seen = HashSet::new();
     let mut output = Vec::new();
@@ -422,6 +402,7 @@ fn merge_results(primary: &[Value], secondary: &[Value], include_image: bool) ->
     output
 }
 
+#[cfg(test)]
 fn normalized_url(value: &str) -> String {
     Url::parse(value)
         .map(|mut url| {
