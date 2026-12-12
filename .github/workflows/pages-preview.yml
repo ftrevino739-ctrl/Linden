@@ -81,9 +81,6 @@ jobs:
           ! grep -Eqi 'mojeek|qwant|searxng|brave\\.com/search|google\\.com/search|bing\\.com/search' web-demo/index.html web-demo/app.js
           grep -Fq 'Linden' web-demo/index.html
           grep -Fq 'fetch("./news.json"' web-demo/app.js
-          grep -Fq 'action="https://www.mojeek.com/search"' web-demo/index.html
-          grep -Fq 'name="lb"' web-demo/index.html
-          grep -Fq 'name="rb"' web-demo/index.html
           grep -Fq '"stories"' web-demo/news.json
           grep -Fq '"documents"' web-demo/search-index.json
           ! grep -Eqi 'recent|shortcut|UN NUEVO PUNTO|punto de partida|Búsqueda disponible' web-demo/index.html
