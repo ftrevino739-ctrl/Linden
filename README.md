@@ -36,7 +36,7 @@ Existing downloads are on the [Linden Releases](https://github.com/ftrevino739-c
 
 Linden Search uses LindenBot to crawl approved HTTPS sources and builds its own index. Rust ranks the indexed documents using BM25. Search queries never fall back to Google, Bing, Brave, Mojeek, Qwant, SearXNG or another search engine. If a page has not been indexed by Linden, Linden reports no match instead of sending the query elsewhere.
 
-The GitHub Pages workflow crawls a bounded number of pages, caches the index between runs and publishes `web-demo/search-index.json`. The static site ranks against that first-party index in the browser. The native desktop gateway exposes `/search?q=` and `/api/search` over the local loopback interface.
+The GitHub Pages workflow crawls a bounded number of pages, caches the index between runs and publishes `web-demo/search-index.json`. The static site ranks against that first-party index in the browser. The default desktop and mobile search route is Linden Pages `/search?q=`; the optional native Rust gateway also exposes `/search?q=` and `/api/search` over the local loopback interface.
 
 The current index is deliberately limited by the crawl seeds, robots.txt rules, crawl budget and compute. It is an early independent search index, not yet a full-web index.
 
