@@ -5,19 +5,19 @@ The service is written in Rust. Its local ranking, API routes and provider calls
 Linden Search combines two sources:
 
 1. **Linden Index:** a small first-party crawler and a locally stored index owned by this project.
-2. **Independent discovery:** a self-hosted SearXNG service configured to query Brave and Wikimedia sources, without Google or Bing.
+2. **Independent discovery:** a self-hosted SearXNG service configured to query Qwant and Wikimedia sources, without Google or Bing.
 
-The first-party index is real but deliberately small. It does not represent the whole web.
+The first-party index is real but deliberately small. It does not represent the whole web. Public discovery currently comes from the configured Qwant and Wikimedia engines; these are search providers, not browser engines.
 
 ## What is implemented
 
-- **Web:** local Linden Index matches are merged with Brave results through SearXNG.
-- **Images:** images extracted from indexed pages are merged with Brave image results.
-- **News:** Brave news and Wikinews through SearXNG.
-- **Videos:** Brave video results through SearXNG.
+- **Web:** local Linden Index matches are merged with Qwant results through SearXNG.
+- **Images:** images extracted from indexed pages are merged with Qwant image results.
+- **News:** Qwant News and Wikinews through SearXNG.
+- **Videos:** Qwant video results through SearXNG.
 - **Shopping:** Mercado Libre México listings; Open Food Facts is a fallback limited to food and related products.
 - **Maps:** OpenStreetMap/Nominatim search, cache and attribution.
-- **No Google or Bing:** SearXNG's `keep_only` list includes Brave and Wikimedia engines only.
+- **No Google or Bing:** SearXNG's `keep_only` list includes Qwant and Wikimedia engines only.
 - **Rust gateway:** `desktop-rust/src/bin/search.rs` serves the results page and JSON API at `http://127.0.0.1:8787`. The same binary powers the Docker service.
 - **Local access only:** Docker publishes the gateway on `127.0.0.1:8787`, not on the public network.
 - **Safe result rendering:** the results page rejects non-HTTP(S) links and image sources, rejects URLs containing embedded credentials, and only permits the exact OpenStreetMap export iframe host and path for map embeds.
@@ -111,7 +111,7 @@ Stop the local service with `docker compose down` from `firefox/search-engine`. 
 
 ## Sources and limitations
 
-- SearXNG is a metasearch service, not an index built by Linden. Brave supplies an independent upstream web index; its HTML-based integration may be rate-limited or change.
+- SearXNG is a metasearch service, not an index built by Linden. Qwant supplies an independent upstream search index; its HTML-based integration may be rate-limited or change.
 - The first-party Linden Index contains only pages the crawler has actually visited. Its local ranking uses exact token boundaries, field-aware BM25 scoring, phrase boosts for titles and descriptions, duplicate URL suppression and a relevance cutoff. Up to eight local matches are blended with upstream results. This remains an early ranking model without mature link-authority, freshness or large-scale quality signals.
 - Image results from Linden are limited to images the crawler extracted from its indexed pages. Image delivery, copyright and hotlink policies remain with the original sites.
 - Mercado Libre can rate-limit or change its public API. If it fails, Open Food Facts is a narrow fallback, not a general electronics/fashion marketplace.

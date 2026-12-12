@@ -1,14 +1,14 @@
 use axum::{
-    extract::{Query, State},
-    http::{header, HeaderName, HeaderValue, Method, Request, StatusCode},
-    middleware::{self, Next},
+    Json, Router,
     body::Body,
+    extract::{Query, State},
+    http::{HeaderName, HeaderValue, Method, Request, StatusCode, header},
+    middleware::{self, Next},
     response::{Html, IntoResponse, Response},
     routing::get,
-    Json, Router,
 };
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::{
     collections::{HashMap, HashSet},
     env,
@@ -21,7 +21,10 @@ use tokio::{net::TcpListener, sync::Mutex, time::sleep};
 use tower_http::cors::{AllowOrigin, CorsLayer};
 use url::Url;
 
-use linden_desktop::search::{rank_local_documents, SearchDocument};
+use linden_desktop::{
+    search::{SearchDocument, rank_local_documents},
+    storage,
+};
 
 const SEARCH_PAGE: &str = include_str!("../../../firefox/search-engine/gateway/search.html");
 
@@ -49,10 +52,15 @@ struct SearchQuery {
 impl Gateway {
     fn from_environment() -> Result<Self, Box<dyn std::error::Error>> {
         let port = env::var("PORT").unwrap_or_else(|_| "8787".into()).parse()?;
+        let data_directory = storage::data_dir()?;
         let host = env::var("HOST").unwrap_or_else(|_| "127.0.0.1".into());
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(12))
-            .user_agent("LindenSearch/0.5 (local browser search)")
+            .user_agent(concat!(
+                "LindenSearch/",
+                env!("CARGO_PKG_VERSION"),
+                " (local browser search)"
+            ))
             .build()?;
 
         Ok(Self {
@@ -64,12 +72,12 @@ impl Gateway {
                 .unwrap_or_else(|_| "http://127.0.0.1:8080/".into()),
             meli_site_id: env::var("MELI_SITE_ID").unwrap_or_else(|_| "MLM".into()),
             meli_access_token: env::var("MELI_ACCESS_TOKEN").unwrap_or_default(),
-            index_path: env::var("LINDEN_INDEX_PATH")
-                .unwrap_or_else(|_| "/data/index.json".into())
-                .into(),
-            queue_path: env::var("LINDEN_QUEUE_PATH")
-                .unwrap_or_else(|_| "/data/crawl-queue.json".into())
-                .into(),
+            index_path: env::var_os("LINDEN_INDEX_PATH")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| data_directory.join("index.json")),
+            queue_path: env::var_os("LINDEN_QUEUE_PATH")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| data_directory.join("crawl-queue.json")),
             map_cache: Mutex::new(HashMap::new()),
             nominatim_last_request: Mutex::new(Instant::now() - Duration::from_secs(2)),
         })
@@ -85,7 +93,10 @@ impl Gateway {
         if !status.is_success() {
             return Err(format!("El proveedor respondió HTTP {status}."));
         }
-        response.json::<Value>().await.map_err(|error| error.to_string())
+        response
+            .json::<Value>()
+            .await
+            .map_err(|error| error.to_string())
     }
 
     async fn search_local(&self, query: &str, images_only: bool) -> Vec<Value> {
@@ -109,12 +120,7 @@ impl Gateway {
             .collect()
     }
 
-    async fn search_web(
-        &self,
-        query: &str,
-        category: &str,
-        page: usize,
-    ) -> Result<Value, String> {
+    async fn search_web(&self, query: &str, category: &str, page: usize) -> Result<Value, String> {
         let local = if category == "general" || category == "images" {
             self.search_local(query, category == "images").await
         } else {
@@ -123,18 +129,14 @@ impl Gateway {
 
         let target = format!("{}/search", self.searxng_url.trim_end_matches('/'));
         let remote = self
-            .get_json(
-                self.client
-                    .get(target)
-                    .query(&[
-                        ("q", query),
-                        ("format", "json"),
-                        ("categories", category),
-                        ("language", "es-MX"),
-                        ("pageno", &page.to_string()),
-                        ("safesearch", "1"),
-                    ]),
-            )
+            .get_json(self.client.get(target).query(&[
+                ("q", query),
+                ("format", "json"),
+                ("categories", category),
+                ("language", "es-MX"),
+                ("pageno", &page.to_string()),
+                ("safesearch", "1"),
+            ]))
             .await;
 
         let (payload, remote_error) = match remote {
@@ -171,15 +173,15 @@ impl Gateway {
             "category": category,
             "total": remote_total + local.len(),
             "source": if local.is_empty() {
-                "Brave Search independiente vía SearXNG"
+                "Qwant vía SearXNG"
             } else {
-                "Linden Index + Brave Search independiente vía SearXNG"
+                "Linden Index + Qwant vía SearXNG"
             },
             "results": results
         });
         if let Some(error) = remote_error {
             response["notice"] = json!(format!(
-                "Brave no respondió; se muestran coincidencias del índice local de Linden. ({error})"
+                "Los proveedores configurados no respondieron; se muestran coincidencias del índice local de Linden. ({error})"
             ));
         }
         Ok(response)
@@ -191,7 +193,8 @@ impl Gateway {
         let domains = documents
             .iter()
             .filter_map(|document| {
-                Url::parse(document["url"].as_str()?).ok()
+                Url::parse(document["url"].as_str()?)
+                    .ok()
                     .and_then(|url| url.host_str().map(str::to_owned))
             })
             .collect::<HashSet<_>>();
@@ -214,11 +217,10 @@ impl Gateway {
             "https://api.mercadolibre.com/sites/{}/search",
             self.meli_site_id
         );
-        let mut request = self.client.get(target).query(&[
-            ("q", query),
-            ("limit", "30"),
-            ("sort", "relevance"),
-        ]);
+        let mut request =
+            self.client
+                .get(target)
+                .query(&[("q", query), ("limit", "30"), ("sort", "relevance")]);
         if !self.meli_access_token.is_empty() {
             request = request.bearer_auth(&self.meli_access_token);
         }
@@ -253,14 +255,21 @@ impl Gateway {
         }
 
         let fallback = self
-            .get_json(self.client.get("https://world.openfoodfacts.org/cgi/search.pl").query(&[
-                ("search_terms", query),
-                ("search_simple", "1"),
-                ("action", "process"),
-                ("json", "1"),
-                ("page_size", "24"),
-                ("fields", "product_name,brands,quantity,code,image_front_small_url,product_url"),
-            ]))
+            .get_json(
+                self.client
+                    .get("https://world.openfoodfacts.org/cgi/search.pl")
+                    .query(&[
+                        ("search_terms", query),
+                        ("search_simple", "1"),
+                        ("action", "process"),
+                        ("json", "1"),
+                        ("page_size", "24"),
+                        (
+                            "fields",
+                            "product_name,brands,quantity,code,image_front_small_url,product_url",
+                        ),
+                    ]),
+            )
             .await?;
 
         let results = fallback["products"]
@@ -268,8 +277,8 @@ impl Gateway {
             .into_iter()
             .flatten()
             .filter_map(|item| {
-                let product_url = https_url(item["product_url"].as_str().unwrap_or(""))
-                    .or_else(|| {
+                let product_url =
+                    https_url(item["product_url"].as_str().unwrap_or("")).or_else(|| {
                         let code = item["code"].as_str()?;
                         Some(format!("https://world.openfoodfacts.org/product/{code}"))
                     })?;
@@ -304,25 +313,27 @@ impl Gateway {
     async fn search_maps(&self, query: &str) -> Result<Value, String> {
         {
             let cache = self.map_cache.lock().await;
-            if let Some((expires, value)) = cache.get(&query.to_lowercase()) {
-                if *expires > Instant::now() {
-                    return Ok(value.clone());
-                }
+            if let Some((expires, value)) = cache.get(&query.to_lowercase())
+                && *expires > Instant::now()
+            {
+                return Ok(value.clone());
             }
         }
 
-        let target = self.client.get("https://nominatim.openstreetmap.org/search").query(&[
-            ("q", query),
-            ("format", "jsonv2"),
-            ("addressdetails", "1"),
-            ("limit", "8"),
-            ("accept-language", "es-MX"),
-        ]);
+        let target = self
+            .client
+            .get("https://nominatim.openstreetmap.org/search")
+            .query(&[
+                ("q", query),
+                ("format", "jsonv2"),
+                ("addressdetails", "1"),
+                ("limit", "8"),
+                ("accept-language", "es-MX"),
+            ]);
 
         {
             let mut last_request = self.nominatim_last_request.lock().await;
-            let wait = Duration::from_millis(1100)
-                .saturating_sub(last_request.elapsed());
+            let wait = Duration::from_millis(1100).saturating_sub(last_request.elapsed());
             if !wait.is_zero() {
                 sleep(wait).await;
             }
@@ -371,10 +382,10 @@ impl Gateway {
             "results": results
         });
         let mut cache = self.map_cache.lock().await;
-        if cache.len() > 100 {
-            if let Some(oldest) = cache.keys().next().cloned() {
-                cache.remove(&oldest);
-            }
+        if cache.len() > 100
+            && let Some(oldest) = cache.keys().next().cloned()
+        {
+            cache.remove(&oldest);
         }
         cache.insert(
             query.to_lowercase(),
@@ -385,7 +396,11 @@ impl Gateway {
 }
 
 fn clean_query(value: Option<&str>) -> Result<String, String> {
-    let query = value.unwrap_or("").split_whitespace().collect::<Vec<_>>().join(" ");
+    let query = value
+        .unwrap_or("")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
     if query.is_empty() {
         return Err("Escribe algo para buscar.".into());
     }
@@ -409,8 +424,13 @@ fn https_url(value: &str) -> Option<String> {
 
 fn normalize_search_result(item: &Value) -> Option<Value> {
     let url = https_url(item["url"].as_str()?)?;
-    let engines = item["engines"].as_array()
-        .map(|values| values.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", "));
+    let engines = item["engines"].as_array().map(|values| {
+        values
+            .iter()
+            .filter_map(Value::as_str)
+            .collect::<Vec<_>>()
+            .join(", ")
+    });
     Some(json!({
         "title": item["title"].as_str().filter(|value| !value.is_empty()).unwrap_or("Resultado sin título"),
         "url": url,
@@ -429,10 +449,17 @@ fn merge_results(primary: &[Value], secondary: &[Value], include_image: bool) ->
     let longest = primary.len().max(secondary.len());
     for index in 0..longest {
         for list in [primary, secondary] {
-            let Some(item) = list.get(index) else { continue };
-            let Some(url) = item["url"].as_str() else { continue };
+            let Some(item) = list.get(index) else {
+                continue;
+            };
+            let Some(url) = item["url"].as_str() else {
+                continue;
+            };
             let image_key = if include_image {
-                format!("|{}", normalized_url(item["img_src"].as_str().unwrap_or("")))
+                format!(
+                    "|{}",
+                    normalized_url(item["img_src"].as_str().unwrap_or(""))
+                )
             } else {
                 String::new()
             };
@@ -446,10 +473,12 @@ fn merge_results(primary: &[Value], secondary: &[Value], include_image: bool) ->
 }
 
 fn normalized_url(value: &str) -> String {
-    Url::parse(value).map(|mut url| {
-        url.set_fragment(None);
-        url.to_string().trim_end_matches('/').to_owned()
-    }).unwrap_or_else(|_| value.to_owned())
+    Url::parse(value)
+        .map(|mut url| {
+            url.set_fragment(None);
+            url.to_string().trim_end_matches('/').to_owned()
+        })
+        .unwrap_or_else(|_| value.to_owned())
 }
 
 fn marketplace_links(query: &str) -> Value {
@@ -472,10 +501,9 @@ async fn browser_gateway_headers(request: Request<Body>, next: Next) -> Response
         HeaderName::from_static("access-control-allow-private-network"),
         HeaderValue::from_static("true"),
     );
-    response.headers_mut().insert(
-        header::CACHE_CONTROL,
-        HeaderValue::from_static("no-store"),
-    );
+    response
+        .headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     response
 }
 
@@ -484,7 +512,9 @@ fn json_response(status: StatusCode, value: Value) -> Response {
 }
 
 async fn health() -> Json<Value> {
-    Json(json!({"ok":true,"name":"Linden Search Gateway","version":"0.5.0","runtime":"rust"}))
+    Json(
+        json!({"ok":true,"name":"Linden Search Gateway","version":env!("CARGO_PKG_VERSION"),"runtime":"rust"}),
+    )
 }
 
 async fn search_page() -> Html<&'static str> {
@@ -531,10 +561,7 @@ async fn shopping(
     }
 }
 
-async fn maps(
-    State(gateway): State<Arc<Gateway>>,
-    Query(params): Query<SearchQuery>,
-) -> Response {
+async fn maps(State(gateway): State<Arc<Gateway>>, Query(params): Query<SearchQuery>) -> Response {
     let query = match clean_query(params.q.as_deref()) {
         Ok(query) => query,
         Err(error) => return json_response(StatusCode::BAD_REQUEST, json!({"error":error})),
@@ -589,7 +616,10 @@ mod tests {
 
     #[test]
     fn query_is_trimmed_and_limited() {
-        assert_eq!(clean_query(Some("   navegador   privado  ")).unwrap(), "navegador privado");
+        assert_eq!(
+            clean_query(Some("   navegador   privado  ")).unwrap(),
+            "navegador privado"
+        );
         assert!(clean_query(Some(" ")).is_err());
         assert!(clean_query(Some(&"x".repeat(201))).is_err());
     }

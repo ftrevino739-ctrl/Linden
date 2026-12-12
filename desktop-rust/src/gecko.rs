@@ -1,8 +1,10 @@
 use crate::{settings::BrowserSettings, storage};
 use std::{
-    env, fs,
+    env,
+    ffi::OsString,
+    fs,
     path::{Path, PathBuf},
-    process::Command,
+    process::{Command, Stdio},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -14,18 +16,27 @@ impl GeckoRuntime {
     pub fn locate() -> Result<Self, String> {
         if let Some(path) = env::var_os("LINDEN_GECKO_BIN") {
             let executable = PathBuf::from(path);
-            if executable.is_file() {
-                return Ok(Self { executable });
+            if !executable.is_file() {
+                return Err(format!(
+                    "LINDEN_GECKO_BIN apunta a un archivo que no existe: {}",
+                    executable.display()
+                ));
             }
-            return Err(format!(
-                "LINDEN_GECKO_BIN apunta a un archivo que no existe: {}",
-                executable.display()
-            ));
+            if !is_linden_gecko_executable(&executable) {
+                return Err(format!(
+                    "LINDEN_GECKO_BIN debe apuntar al ejecutable Gecko de Linden ({}): {}",
+                    gecko_names().join(" o "),
+                    executable.display()
+                ));
+            }
+            return Ok(Self { executable });
         }
 
         if let Some(directory) = env::var_os("LINDEN_GECKO_DIR") {
             let directory = PathBuf::from(directory);
-            if let Some(executable) = first_existing(gecko_names().iter().map(|name| directory.join(*name))) {
+            if let Some(executable) =
+                first_existing(gecko_names().iter().map(|name| directory.join(*name)))
+            {
                 return Ok(Self { executable });
             }
             return Err(format!(
@@ -39,25 +50,8 @@ impl GeckoRuntime {
             return Ok(Self { executable });
         }
 
-        if let Some(path) = env::var_os("LINDEN_FIREFOX_BIN") {
-            let executable = PathBuf::from(path);
-            if executable.is_file() {
-                return Ok(Self { executable });
-            }
-            return Err(format!(
-                "LINDEN_FIREFOX_BIN apunta a un archivo que no existe: {}",
-                executable.display()
-            ));
-        }
-
-        let system = system_candidates();
-        if let Some(executable) = first_existing(system) {
-            return Ok(Self { executable });
-        }
-
         Err(
-            "No se encontró el runtime Gecko de Linden ni una instalación compatible de Firefox. \
-             Reinstala Linden para recuperar los archivos del runtime o define LINDEN_GECKO_BIN."
+            "No se encontró el motor Gecko incluido en Linden. Reinstala el paquete completo; no se abrirá un navegador externo."
                 .into(),
         )
     }
@@ -66,25 +60,23 @@ impl GeckoRuntime {
         &self.executable
     }
 
+    /// Starts Gecko as a detached application process. OS protocol handlers and
+    /// desktop launchers must return as soon as the browser has started, not when
+    /// the user closes the browser window.
     pub fn open(&self, profile: &Path, target: &str) -> Result<(), String> {
-        let status = Command::new(&self.executable)
-            .arg("-no-remote")
-            .arg("-profile")
-            .arg(profile)
-            .arg(target)
-            .status()
+        Command::new(&self.executable)
+            .args(launch_arguments(profile, target))
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .map(|_| ())
             .map_err(|error| {
                 format!(
                     "No se pudo iniciar Gecko desde {}: {error}",
                     self.executable.display()
                 )
-            })?;
-
-        if status.success() {
-            Ok(())
-        } else {
-            Err(format!("Gecko terminó con {status}"))
-        }
+            })
     }
 }
 
@@ -92,15 +84,14 @@ pub fn profile_dir() -> Result<PathBuf, String> {
     let profile = storage::data_dir()
         .map_err(|error| error.to_string())?
         .join("GeckoProfile");
-    fs::create_dir_all(&profile).map_err(|error| error.to_string())?;
+    storage::ensure_private_dir(&profile).map_err(|error| error.to_string())?;
     Ok(profile)
 }
 
 pub fn write_profile(profile: &Path, settings: &BrowserSettings) -> Result<(), String> {
-    let homepage =
-        serde_json::to_string(&settings.homepage).map_err(|error| error.to_string())?;
-    let tracking_protection = serde_json::to_string(&settings.tracking_protection)
-        .map_err(|error| error.to_string())?;
+    let homepage = serde_json::to_string(&settings.homepage).map_err(|error| error.to_string())?;
+    let tracking_protection =
+        serde_json::to_string(&settings.tracking_protection).map_err(|error| error.to_string())?;
 
     let preferences = format!(
         r#"// Linden profile defaults
@@ -140,11 +131,29 @@ user_pref("browser.contentblocking.category", {tracking_protection});
     Ok(())
 }
 
+fn launch_arguments(profile: &Path, target: &str) -> [OsString; 3] {
+    [
+        OsString::from("-profile"),
+        profile.as_os_str().to_os_string(),
+        OsString::from(target),
+    ]
+}
+
+fn is_linden_gecko_executable(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| {
+            gecko_names()
+                .iter()
+                .any(|expected| name.eq_ignore_ascii_case(expected))
+        })
+}
+
 fn gecko_names() -> &'static [&'static str] {
     if cfg!(target_os = "windows") {
-        &["linden.exe", "firefox.exe"]
+        &["linden.exe"]
     } else {
-        &["linden", "firefox", "firefox-bin"]
+        &["linden"]
     }
 }
 
@@ -164,28 +173,32 @@ fn bundled_candidates() -> Vec<PathBuf> {
     for &name in gecko_names() {
         candidates.push(application_directory.join("gecko").join(name));
         candidates.push(application_directory.join("Gecko").join(name));
-        candidates.push(application_directory.join("resources").join("gecko").join(name));
+        candidates.push(
+            application_directory
+                .join("resources")
+                .join("gecko")
+                .join(name),
+        );
     }
 
     if cfg!(target_os = "macos") {
         // Linden.app/Contents/MacOS/linden -> Contents/Resources/Gecko/linden
         if let Some(contents_directory) = application_directory.parent() {
             let gecko_directory = contents_directory.join("Resources/Gecko");
-            for &name in gecko_names() {
-                candidates.push(gecko_directory.join(name));
-            }
-            candidates.push(
-                gecko_directory.join("Firefox.app/Contents/MacOS/firefox"),
-            );
+            // The source-built macOS Linden.app Contents tree is staged in Resources/Gecko.
+            candidates.push(gecko_directory.join("MacOS/linden"));
+            candidates.push(gecko_directory.join("Linden.app/Contents/MacOS/linden"));
         }
     } else if cfg!(target_os = "linux") {
-        // /usr/bin/linden -> /usr/lib/linden/gecko/linden
+        // Portable installation: ~/.local/share/linden/gecko/<binary>.
+        if let Ok(data_directory) = storage::data_dir() {
+            for &name in gecko_names() {
+                candidates.push(data_directory.join("gecko").join(name));
+            }
+        }
+        // /usr/bin/linden -> /usr/lib/linden/gecko/<binary>.
         for &name in gecko_names() {
-            candidates.push(
-                application_directory
-                    .join("../lib/linden/gecko")
-                    .join(name),
-            );
+            candidates.push(application_directory.join("../lib/linden/gecko").join(name));
             candidates.push(
                 application_directory
                     .join("../lib64/linden/gecko")
@@ -202,84 +215,84 @@ fn bundled_candidates() -> Vec<PathBuf> {
     candidates
 }
 
-fn system_candidates() -> Vec<PathBuf> {
-    let mut candidates = Vec::new();
-
-    if cfg!(target_os = "windows") {
-        for root in [
-            env::var_os("PROGRAMFILES"),
-            env::var_os("PROGRAMFILES(X86)"),
-            env::var_os("LOCALAPPDATA"),
-        ]
-        .into_iter()
-        .flatten()
-        {
-            let base = PathBuf::from(root);
-            candidates.push(base.join("Mozilla Firefox/firefox.exe"));
-            candidates.push(base.join("Programs/Firefox/firefox.exe"));
-        }
-    } else if cfg!(target_os = "macos") {
-        candidates.push(PathBuf::from(
-            "/Applications/Firefox.app/Contents/MacOS/firefox",
-        ));
-        if let Some(home) = env::var_os("HOME") {
-            candidates.push(
-                PathBuf::from(home).join("Applications/Firefox.app/Contents/MacOS/firefox"),
-            );
-        }
-    } else {
-        candidates.extend(
-            ["/usr/bin/firefox", "/usr/bin/firefox-esr", "/snap/bin/firefox"]
-                .map(PathBuf::from),
-        );
-    }
-
-    let executable_names = gecko_names();
-    if let Some(path) = env::var_os("PATH") {
-        candidates.extend(
-            env::split_paths(&path)
-                .flat_map(|directory| executable_names.iter().map(move |name| directory.join(name))),
-        );
-    }
-
-    candidates
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use tempfile::tempdir;
 
     #[test]
-    fn runtime_search_uses_the_first_existing_candidate() {
+    fn runtime_search_uses_the_first_existing_linden_candidate() {
         let directory = tempdir().unwrap();
         let missing = directory.path().join("missing-gecko");
         let existing = directory.path().join("linden");
         fs::write(&existing, b"test executable").unwrap();
 
-        assert_eq!(
-            first_existing([missing, existing.clone()]),
-            Some(existing)
+        assert_eq!(first_existing([missing, existing.clone()]), Some(existing));
+    }
+
+    #[test]
+    fn explicit_runtime_override_rejects_firefox_named_binaries() {
+        let directory = tempdir().unwrap();
+        let linden_name = if cfg!(target_os = "windows") {
+            "linden.exe"
+        } else {
+            "linden"
+        };
+        let stock_name = format!(
+            "{}{}",
+            ["fire", "fox"].concat(),
+            if cfg!(target_os = "windows") {
+                ".exe"
+            } else {
+                ""
+            }
         );
+        let linden = directory.path().join(linden_name);
+        let stock = directory.path().join(stock_name);
+        fs::write(&linden, b"test executable").unwrap();
+        fs::write(&stock, b"test executable").unwrap();
+
+        assert!(is_linden_gecko_executable(&linden));
+        assert!(!is_linden_gecko_executable(&stock));
+    }
+
+    #[test]
+    fn runtime_allow_list_uses_only_linden_named_gecko() {
+        assert!(
+            gecko_names()
+                .iter()
+                .all(|name| !name.to_ascii_lowercase().contains("firefox"))
+        );
+        assert!(gecko_names().iter().any(|name| name.starts_with("linden")));
+    }
+
+    #[test]
+    fn launch_arguments_keep_paths_with_spaces_as_single_arguments() {
+        let profile = Path::new("/home/test user/.local/share/linden/GeckoProfile");
+        let arguments = launch_arguments(profile, "https://example.org/a path?q=hello world");
+
+        assert_eq!(arguments[0], "-profile");
+        assert_eq!(arguments[1], profile.as_os_str());
+        assert_eq!(arguments[2], "https://example.org/a path?q=hello world");
+        assert_eq!(arguments.len(), 3);
     }
 
     #[test]
     fn profile_preferences_escape_user_supplied_strings() {
         let directory = tempdir().unwrap();
-        let mut settings = BrowserSettings::default();
-        settings.homepage =
-            r#"https://example.test/"); user_pref("browser.startup.homepage", "about:config");//"#
-                .into();
+        let settings = BrowserSettings {
+            homepage: r#"https://example.test/"); user_pref("browser.startup.homepage", "about:config");//"#
+                .into(),
+            ..BrowserSettings::default()
+        };
 
         write_profile(directory.path(), &settings).unwrap();
 
         let preferences = fs::read_to_string(directory.path().join("user.js")).unwrap();
-        assert!(preferences.contains(
-            r#"user_pref(\"browser.startup.homepage\", \"about:config\")"#
-        ));
-        assert!(!preferences.contains(
-            r#"user_pref("browser.startup.homepage", "about:config")"#
-        ));
+        assert!(
+            preferences.contains(r#"user_pref(\"browser.startup.homepage\", \"about:config\")"#)
+        );
+        assert!(!preferences.contains(r#"user_pref("browser.startup.homepage", "about:config")"#));
     }
 
     #[test]

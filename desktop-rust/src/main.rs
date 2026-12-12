@@ -1,12 +1,13 @@
 pub mod address;
 pub mod gecko;
 pub mod search;
+pub mod service;
 pub mod settings;
 pub mod storage;
 
 use std::{env, process::ExitCode};
 
-use address::{resolve_input, search_url, AddressAction};
+use address::{AddressAction, resolve_input, search_url};
 use gecko::{GeckoRuntime, profile_dir, write_profile};
 use settings::BrowserSettings;
 
@@ -17,10 +18,11 @@ Uso:
   linden --open URL
   linden --search TEXTO
   linden --print-config
+  linden --print-gecko
   linden --version
   linden --help
 
-Linden inicia Firefox con un perfil separado. Firefox/Gecko debe estar instalado.
+Linden inicia el motor Gecko incluido en su paquete, con un perfil propio y servicios Rust locales. No abre una instalación externa de Firefox.
 ";
 
 #[derive(Debug, PartialEq, Eq)]
@@ -28,13 +30,11 @@ enum CliAction {
     Help,
     Version,
     PrintConfig,
+    PrintGecko,
     Open(String),
 }
 
-fn parse_arguments(
-    arguments: &[String],
-    settings: &BrowserSettings,
-) -> Result<CliAction, String> {
+fn parse_arguments(arguments: &[String], settings: &BrowserSettings) -> Result<CliAction, String> {
     let Some(first_argument) = arguments.first().map(String::as_str) else {
         return Ok(CliAction::Open(settings.homepage.clone()));
     };
@@ -44,6 +44,8 @@ fn parse_arguments(
         "--version" | "-V" => Ok(CliAction::Version),
         "--print-config" if arguments.len() == 1 => Ok(CliAction::PrintConfig),
         "--print-config" => Err("No se esperan argumentos después de --print-config.".into()),
+        "--print-gecko" if arguments.len() == 1 => Ok(CliAction::PrintGecko),
+        "--print-gecko" => Err("No se esperan argumentos después de --print-gecko.".into()),
         "--search" => {
             let query = arguments
                 .iter()
@@ -69,9 +71,9 @@ fn parse_arguments(
             };
             Ok(CliAction::Open(target))
         }
-        argument if argument.starts_with('-') => {
-            Err(format!("Opción no reconocida: {argument}. Ejecuta linden --help."))
-        }
+        argument if argument.starts_with('-') => Err(format!(
+            "Opción no reconocida: {argument}. Ejecuta linden --help."
+        )),
         _ => {
             let input = arguments
                 .iter()
@@ -122,7 +124,11 @@ fn main() -> ExitCode {
     };
 
     if settings.search_template.is_empty() {
-        settings = BrowserSettings::default();
+        settings.search_template = BrowserSettings::default().search_template;
+    }
+    // Migrate the old first-run homepage without overriding a custom homepage.
+    if settings.homepage == "about:home" || settings.homepage == "http://127.0.0.1:8787/search" {
+        settings.homepage = BrowserSettings::default().homepage;
     }
 
     let action = match parse_arguments(&arguments, &settings) {
@@ -153,6 +159,18 @@ fn main() -> ExitCode {
         );
         return ExitCode::SUCCESS;
     }
+    if action == CliAction::PrintGecko {
+        return match GeckoRuntime::locate() {
+            Ok(runtime) => {
+                println!("{}", runtime.executable().display());
+                ExitCode::SUCCESS
+            }
+            Err(error) => {
+                eprintln!("{error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
 
     let CliAction::Open(target) = action else {
         return ExitCode::FAILURE;
@@ -165,6 +183,10 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+
+    if let Err(error) = service::ensure_started(&data_directory) {
+        eprintln!("Búsqueda local de Linden no disponible: {error}");
+    }
 
     let profile = match profile_dir() {
         Ok(path) => path,
@@ -195,7 +217,7 @@ mod tests {
     fn test_settings() -> BrowserSettings {
         BrowserSettings {
             search_template: "https://search.example/?q={query}".into(),
-            homepage: "about:home".into(),
+            homepage: "http://127.0.0.1:8787/search".into(),
             ..BrowserSettings::default()
         }
     }
@@ -204,7 +226,7 @@ mod tests {
     fn no_arguments_open_the_configured_homepage() {
         assert_eq!(
             parse_arguments(&[], &test_settings()),
-            Ok(CliAction::Open("about:home".into()))
+            Ok(CliAction::Open("http://127.0.0.1:8787/search".into()))
         );
     }
 
@@ -229,6 +251,14 @@ mod tests {
     }
 
     #[test]
+    fn print_gecko_is_a_supported_command() {
+        assert_eq!(
+            parse_arguments(&["--print-gecko".into()], &test_settings()),
+            Ok(CliAction::PrintGecko)
+        );
+    }
+
+    #[test]
     fn search_accepts_a_multiword_query() {
         assert_eq!(
             parse_arguments(
@@ -245,23 +275,20 @@ mod tests {
     fn explicit_search_treats_domain_like_text_as_a_query() {
         assert_eq!(
             parse_arguments(&["--search".into(), "example.com".into()], &test_settings()),
-            Ok(CliAction::Open("https://search.example/?q=example.com".into()))
+            Ok(CliAction::Open(
+                "https://search.example/?q=example.com".into()
+            ))
         );
     }
 
     #[test]
     fn open_requires_one_nonempty_target() {
         assert!(parse_arguments(&["--open".into()], &test_settings()).is_err());
-        assert!(parse_arguments(
-            &["--open".into(), " ".into()],
-            &test_settings()
-        )
-        .is_err());
+        assert!(parse_arguments(&["--open".into(), " ".into()], &test_settings()).is_err());
     }
 
     #[test]
     fn unknown_options_are_rejected() {
         assert!(parse_arguments(&["--unknown".into()], &test_settings()).is_err());
     }
-
 }

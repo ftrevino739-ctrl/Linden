@@ -1,5 +1,49 @@
-:root{color-scheme:dark;--linden-glass:rgba(26,27,29,.76);--linden-line:rgba(255,255,255,.09);--linden-text:#ededee}
-#navigator-toolbox{background:var(--linden-glass)!important;color:var(--linden-text)!important;border-bottom:1px solid var(--linden-line)!important;border:0!important;box-shadow:none!important}
-#urlbar-background,#searchbar{border-radius:14px!important;border:1px solid var(--linden-line)!important;background:rgba(255,255,255,.055)!important;box-shadow:inset 0 1px rgba(255,255,255,.035)!important}
-.tabbrowser-tab .tab-background{border-radius:11px!important}
-.tabbrowser-tab[selected="true"] .tab-background{background:rgba(255,255,255,.09)!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.055)!important}
+:root {
+  color-scheme: dark;
+  --linden-glass: rgba(22, 23, 25, .88);
+  --linden-panel: rgba(31, 32, 34, .82);
+  --linden-line: rgba(255, 255, 255, .075);
+  --linden-brass: #c6a76c;
+  --linden-brass-soft: rgba(198, 167, 108, .18);
+  --linden-text: #efede7;
+}
+#navigator-toolbox {
+  background: var(--linden-glass) !important;
+  color: var(--linden-text) !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--linden-line) !important;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .16) !important;
+  backdrop-filter: blur(22px) saturate(130%) !important;
+}
+#TabsToolbar, #nav-bar, #PersonalToolbar {
+  background: transparent !important;
+  border: 0 !important;
+}
+#nav-bar { padding: 5px 10px 8px !important; }
+#urlbar-background, #searchbar {
+  border: 1px solid var(--linden-line) !important;
+  border-radius: 13px !important;
+  background: var(--linden-panel) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .035) !important;
+}
+#urlbar[focused="true"] > #urlbar-background {
+  border-color: rgba(198, 167, 108, .58) !important;
+  box-shadow: 0 0 0 2px var(--linden-brass-soft) !important;
+}
+#urlbar-input, #searchbar-input { color: var(--linden-text) !important; }
+.tabbrowser-tab .tab-background {
+  border: 1px solid transparent !important;
+  border-radius: 10px !important;
+}
+.tabbrowser-tab[selected="true"] .tab-background {
+  background: rgba(255, 255, 255, .065) !important;
+  border-color: var(--linden-line) !important;
+  box-shadow: inset 0 -2px var(--linden-brass) !important;
+}
+#back-button:hover, #forward-button:hover, #reload-button:hover,
+#stop-button:hover, #home-button:hover, #downloads-button:hover,
+#unified-extensions-button:hover {
+  background: var(--linden-brass-soft) !important;
+  border-radius: 9px !important;
+}
+#star-button[starred="true"] { fill: var(--linden-brass) !important; }

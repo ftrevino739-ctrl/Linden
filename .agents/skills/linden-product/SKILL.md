@@ -27,19 +27,21 @@ The current visual direction is dark graphite with a restrained brass/gold accen
 
 ## Linden's visual character
 
+The start page has a deliberately minimal contract: the Linden mark and one search field. It must not contain slogans, welcome text, marketing language, news feeds, shortcut cards, recent-activity panels, source notes, badges or decorative callouts. Search results appear only after a search. History, bookmarks, downloads and settings remain in their own browser controls, not on the start page.
+
 Use this direction as a starting point, not a component template.
 
 - **Product:** a practical desktop browser for people who want the web, their tools and their privacy controls in one place.
 - **Character:** quiet, capable and a little editorial. Avoid startup language and decorative futurism.
-- **Material:** graphite, smoked glass only over real content, brushed brass and warm paper-like text tones. The browser frame stays calm.
+- **Material:** solid graphite surfaces, warm paper-like text tones and a small brass accent. Avoid decorative glass, glows, gradients and blurred backgrounds on the start page.
 - **Color moments:** let web content and search results carry most of the color. Use brass for the active tab, the primary search action and the small brand mark, not as a wash over the whole page.
 - **Signature:** the existing gold drop. Use it sparingly and consistently; do not add a second motif.
 
-A screen should make sense before its decoration is noticed. Start with the browser task, then choose the smallest visual treatment that makes that task clearer. Keep the existing section order unless testing shows a real problem.
+A screen should make sense before its decoration is noticed. Start with the browser task, then choose the smallest visual treatment that makes that task clearer. The start page is intentionally just the mark and search field; do not add sections to fill empty space.
 
 ## Interface decisions
 
-- Design around actual browser tasks: tabs, navigation, address/search, bookmarks, downloads, history, permissions, settings and a provider side panel.
+- Design around actual browser tasks: tabs, navigation, address/search, bookmarks, downloads, history, permissions, settings and a provider side panel. Keep browser controls separate from the minimal start-page content.
 - Put controls where browser users expect them. Keep the page visible and give browser chrome enough room to work at normal desktop sizes.
 - Use glass only where a surface sits over visible content and translucency helps separate the layers. Keep the rest of the interface opaque or lightly tinted. Do not blur every panel.
 - Use spacing, alignment and type hierarchy to organize content. Do not wrap every feature in a card.

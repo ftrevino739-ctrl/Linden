@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101113">
+  <meta name="description" content="Linden Browser">
+  <meta name="application-name" content="Linden">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Linden">
+  <title>Linden</title>
+  <link rel="icon" href="./assets/linden-drop.svg" type="image/svg+xml">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/linden-icon-180.png">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <main class="linden" id="app">
+    <header class="brand">
+      <img class="mark" src="./assets/linden-drop.svg" alt="" width="34" height="40">
+      <h1>Linden</h1>
+    </header>
+    <form id="search-form" action="https://www.mojeek.com/search" method="get" role="search" autocomplete="off">
+      <label class="visually-hidden" for="query">Buscar</label>
+      <input id="query" name="q" type="search" placeholder="Buscar en la web" spellcheck="false" autocomplete="off" enterkeyhint="search">
+      <input type="hidden" name="lb" value="es">
+      <input type="hidden" name="rb" value="MX">
+      <button type="submit" aria-label="Buscar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg>
+      </button>
+    </form>
+    <section id="results" aria-live="polite" aria-label="Resultados"></section>
+    <section class="news" aria-labelledby="news-heading">
+      <h2 id="news-heading">Noticias</h2>
+      <div id="news-list" class="news-list" aria-live="polite"></div>
+    </section>
+  </main>
+</body>
+</html>

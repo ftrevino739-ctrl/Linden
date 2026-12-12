@@ -8,17 +8,24 @@
 :root{color-scheme:dark;font:16px/1.5 "Segoe UI",system-ui,sans-serif;background:#101113;color:#e8e8e8}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;background:#101113}
-main{width:min(1040px,calc(100% - 36px));margin:0 auto;padding:42px 0 72px}
-.brand{margin:0 0 24px;color:#d6c18d;font-size:14px;letter-spacing:.08em}
-form{display:flex;gap:8px;padding:7px;border:1px solid #3a3b3f;border-radius:14px;background:#1b1c1f}
+main{width:min(1120px,calc(100% - 48px));margin:0 auto;padding:clamp(24px,5vw,52px) 0 72px}
+.brand-row{display:flex;align-items:center;gap:12px;margin:0 0 28px;color:#eee4d0}
+.brand-mark{width:38px;height:44px;flex:none;filter:drop-shadow(0 6px 18px #b88d4830)}
+.brand-name{font-size:15px;font-weight:650;letter-spacing:.18em}
+.brand-name small{display:block;margin-top:2px;color:#cbb27d;font-size:9px;letter-spacing:.23em}
+.search-hero{width:min(820px,100%);margin:0 auto 34px}
+.search-hero h1{margin:0 0 9px;color:#f0e8da;font:500 clamp(24px,3.2vw,36px)/1.2 Georgia,serif;letter-spacing:-.5px}
+.search-hero p{margin:0 0 20px;color:#9d9a92;font-size:13px}
+form{display:flex;gap:8px;padding:8px;border:1px solid #4b4336;border-radius:16px;background:rgba(27,27,29,.94);box-shadow:0 16px 48px #0006;backdrop-filter:blur(20px)}
 input{min-width:0;flex:1;padding:11px 13px;border:0;outline:0;background:transparent;color:inherit;font:inherit}
-button{padding:9px 14px;border:1px solid #45464a;border-radius:9px;background:#292a2e;color:#ededed;font:inherit;cursor:pointer}
-button:hover{background:#34353a}
+button{padding:9px 18px;border:1px solid #8e7046;border-radius:11px;background:linear-gradient(135deg,#dfc58e,#a98249);color:#17130d;font:600 14px inherit;cursor:pointer}
+button:hover{filter:brightness(1.08)}
 nav{display:flex;gap:22px;overflow-x:auto;margin:21px 0 25px;border-bottom:1px solid #303136}
 nav button{flex:none;padding:0 1px 11px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:#a5a6ac}
 nav button[aria-pressed=true]{border-bottom-color:#b99a58;color:#f0e5c8}
 #status{min-height:24px;margin:12px 0;color:#a5a6ac;font-size:13px}
-#results{max-width:850px}
+#results{max-width:900px;margin:0 auto}
+nav{max-width:900px;margin-left:auto;margin-right:auto}
 .image-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;max-width:1040px}.image-card{min-width:0;color:inherit;text-decoration:none}.image-card img{display:block;width:100%;height:145px;object-fit:cover;border-radius:7px;background:#202125}.image-card span{display:block;margin-top:6px;color:#d7d8dc;font-size:13px;line-height:1.4}.image-card small{display:block;margin-top:3px;color:#92949c;font-size:11px}@media(max-width:700px){.image-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .result{padding:17px 0;border-bottom:1px solid #292a2e}
 .result a{color:#e3d2a8;text-decoration:none;font-size:18px}
@@ -33,12 +40,21 @@ nav button[aria-pressed=true]{border-bottom-color:#b99a58;color:#f0e5c8}
 .map-result small{color:#9b9da4}
 .map-frame{width:100%;height:320px;margin:8px 0 18px;border:1px solid #393a3e;border-radius:10px;background:#1c1d20}
 .empty{padding:25px 0;color:#a5a6ac}
-@media(max-width:560px){main{padding-top:28px}.product{grid-template-columns:84px 1fr}.product img{width:84px;height:84px}nav{gap:17px}}
+@media(min-width:760px){.search-hero{margin-top:clamp(46px,8vh,96px);margin-bottom:clamp(42px,7vh,80px)}nav{gap:28px}.result{padding:20px 0}.image-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}}
+@media(max-width:760px){main{width:calc(100% - 32px)}.search-hero{margin-bottom:25px}.search-hero h1{font-size:25px}}
+@media(max-width:560px){main{padding-top:26px}.product{grid-template-columns:84px 1fr}.product img{width:84px;height:84px}nav{gap:17px}.brand-mark{width:31px;height:37px}form{gap:5px}button{padding:9px 12px}}
 </style>
 </head>
 <body><main>
-<div class="brand">Linden</div>
-<form id="form"><input id="q" name="q" type="search" placeholder="Buscar en la web" autocomplete="off" required><button type="submit">Buscar</button></form>
+<header class="brand-row">
+<svg class="brand-mark" viewBox="0 0 96 112" role="img" aria-label="Linden" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="linden-gold" x1="18" y1="8" x2="78" y2="104" gradientUnits="userSpaceOnUse"><stop stop-color="#E7D2A0"/><stop offset=".48" stop-color="#B88D48"/><stop offset="1" stop-color="#80602F"/></linearGradient><linearGradient id="linden-shine" x1="28" y1="22" x2="49" y2="76" gradientUnits="userSpaceOnUse"><stop stop-color="#FFF8E8" stop-opacity=".8"/><stop offset="1" stop-color="#FFF8E8" stop-opacity="0"/></linearGradient></defs><path d="M48 5C39 21 13 49 13 73a35 35 0 0 0 70 0C83 49 57 21 48 5Z" fill="url(#linden-gold)"/><path d="M46 20C37 36 25 51 25 69c0 11 5 20 13 25-12-3-20-14-20-27 0-18 17-39 28-47Z" fill="url(#linden-shine)"/></svg>
+<div class="brand-name">LINDEN <small>SEARCH · BROWSER</small></div>
+</header>
+<section class="search-hero">
+<h1>Explora la web con Linden.</h1>
+<p>Tu búsqueda, tus resultados y tu navegador en un solo lugar.</p>
+<form id="form"><input id="q" name="q" type="search" placeholder="¿Qué quieres encontrar?" autocomplete="off" required><button type="submit">Buscar</button></form>
+</section>
 <nav aria-label="Tipo de búsqueda">
 <button data-category="general" aria-pressed="true">Web</button>
 <button data-category="images" aria-pressed="false">Imágenes</button>

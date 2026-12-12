@@ -29,7 +29,6 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.value }}
       tag: ${{ steps.version.outputs.tag }}
-      ios_signing: ${{ steps.version.outputs.ios_signing }}
     steps:
       - id: version
         shell: bash
@@ -37,10 +36,6 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           INPUT_VERSION: ${{ inputs.version }}
           REF_NAME: ${{ github.ref_name }}
-          IOS_CERTIFICATE: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 }}
-          IOS_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
-          IOS_PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
-          IOS_TEAM: ${{ secrets.IOS_TEAM_ID }}
         run: |
           set -euo pipefail
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
@@ -56,12 +51,6 @@ jobs:
           }
           echo "value=$version" >> "$GITHUB_OUTPUT"
           echo "tag=mobile-v$version" >> "$GITHUB_OUTPUT"
-          if [[ -n "$IOS_CERTIFICATE" && -n "$IOS_PASSWORD" && -n "$IOS_PROFILE" && -n "$IOS_TEAM" ]]; then
-            echo "ios_signing=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "ios_signing=false" >> "$GITHUB_OUTPUT"
-          fi
-
   android:
     name: Build Android GeckoView APK
     runs-on: ubuntu-latest
@@ -73,7 +62,7 @@ jobs:
           java-version: "17"
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android,armv7-linux-androideabi
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
       - uses: android-actions/setup-android@v3
         with:
           packages: "platform-tools"
@@ -83,9 +72,15 @@ jobs:
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
       - name: Install cargo-ndk
         run: cargo install cargo-ndk --locked
+      - name: Check Rust formatting
+        run: cargo fmt --manifest-path mobile/rust/Cargo.toml -- --check
+      - name: Test Rust navigation and browser storage
+        run: cargo test --manifest-path mobile/rust/Cargo.toml
+      - name: Lint Rust mobile core
+        run: cargo clippy --manifest-path mobile/rust/Cargo.toml --all-targets -- -D warnings
       - name: Build Rust navigation library
         working-directory: mobile/rust
-        run: cargo ndk -t arm64-v8a -t armeabi-v7a -o ../android/app/src/main/jniLibs build --release
+        run: cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o ../android/app/src/main/jniLibs build --release
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.8.2"
@@ -105,136 +100,153 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  ios-simulator:
-    name: Build iOS simulator app
+  android-emulator-smoke:
+    name: Android GeckoView navigation and Search smoke test
+    needs: [android]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: linden-android-apk
+          path: app
+      - name: Boot emulator and test Linden search plus link navigation
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -memory 3072
+          disable-animations: true
+          emulator-boot-timeout: 900
+          script: sh .github/scripts/android-smoke.sh
+      - name: Upload Android search smoke evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linden-android-search-smoke
+          path: linden-mobile-smoke/
+          if-no-files-found: warn
+          retention-days: 7
+
+  ios-unsigned:
+    name: Build unsigned iOS IPA for Sideloadly
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-apple-ios-sim,x86_64-apple-ios
-      - name: Build Rust core for iOS simulators
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios
+      - name: Build Rust core for iPhone
         run: |
+          set -euo pipefail
+          cargo build --manifest-path mobile/rust/Cargo.toml --release --target aarch64-apple-ios
+          library="mobile/rust/target/aarch64-apple-ios/release/liblinden_mobile_core.a"
+          test -s "$library"
+          lipo "$library" -verify_arch arm64
+          mkdir -p mobile/ios/Frameworks
+          cp "$library" mobile/ios/Frameworks/liblinden_mobile_core.a
+      - name: Install XcodeGen and ImageMagick
+        run: brew install xcodegen imagemagick
+      - name: Render Linden iOS icon assets
+        run: bash mobile/ios/generate-brand-assets.sh
+      - name: Generate Xcode project
+        run: xcodegen generate --spec mobile/ios/project.yml
+      - name: Build unsigned iPhone app
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project mobile/ios/Linden.xcodeproj \
+            -scheme Linden \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath "$RUNNER_TEMP/LindenDerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+          app="$RUNNER_TEMP/LindenDerivedData/Build/Products/Release-iphoneos/Linden.app"
+          test -d "$app"
+          test -s "$app/Linden"
+          lipo "$app/Linden" -verify_arch arm64
+          bundle_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
+          [[ "$bundle_id" == "io.linden.browser.mobile" ]]
+          set_plist_value() {
+            local key="$1" value="$2" plist="$3"
+            if /usr/libexec/PlistBuddy -c "Print :$key" "$plist" >/dev/null 2>&1; then
+              /usr/libexec/PlistBuddy -c "Set :$key $value" "$plist"
+            else
+              /usr/libexec/PlistBuddy -c "Add :$key string $value" "$plist"
+            fi
+          }
+          set_plist_value CFBundleShortVersionString 0.1.0 "$app/Info.plist"
+          set_plist_value CFBundleVersion 1 "$app/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist" | grep -Fxq '0.1.0'
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Info.plist" | grep -Fxq '1'
+          mkdir -p "$RUNNER_TEMP/LindenPackage/Payload"
+          ditto "$app" "$RUNNER_TEMP/LindenPackage/Payload/Linden.app"
+          (cd "$RUNNER_TEMP/LindenPackage" && /usr/bin/zip -qry "$GITHUB_WORKSPACE/Linden-iOS-Sideloadly.ipa" Payload)
+          test -s Linden-iOS-Sideloadly.ipa
+          unzip -Z1 Linden-iOS-Sideloadly.ipa | grep -Fxq 'Payload/Linden.app/Info.plist'
+          unzip -p Linden-iOS-Sideloadly.ipa Payload/Linden.app/Info.plist > "$RUNNER_TEMP/Linden-Info.plist"
+          packaged_bundle_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$RUNNER_TEMP/Linden-Info.plist")
+          [[ "$packaged_bundle_id" == "io.linden.browser.mobile" ]]
+          unzip -Z1 Linden-iOS-Sideloadly.ipa | grep -Fxq 'Payload/Linden.app/Assets.car'
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$RUNNER_TEMP/Linden-Info.plist" | grep -Fxq '0.1.0'
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$RUNNER_TEMP/Linden-Info.plist" | grep -Fxq '1'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linden-ios-sideloadly-ipa
+          path: Linden-iOS-Sideloadly.ipa
+          if-no-files-found: error
+          retention-days: 14
+      - name: Build iOS Simulator runtime and app
+        run: |
+          set -euo pipefail
           cargo build --manifest-path mobile/rust/Cargo.toml --release --target aarch64-apple-ios-sim
           cargo build --manifest-path mobile/rust/Cargo.toml --release --target x86_64-apple-ios
-          mkdir -p mobile/ios/Frameworks
           lipo -create \
             mobile/rust/target/aarch64-apple-ios-sim/release/liblinden_mobile_core.a \
             mobile/rust/target/x86_64-apple-ios/release/liblinden_mobile_core.a \
             -output mobile/ios/Frameworks/liblinden_mobile_core.a
-      - name: Install XcodeGen
-        run: brew install xcodegen
-      - name: Generate Xcode project
-        run: xcodegen generate --spec mobile/ios/project.yml
-      - name: Build simulator application
-        run: |
+          lipo mobile/ios/Frameworks/liblinden_mobile_core.a -verify_arch arm64 x86_64
           xcodebuild \
             -project mobile/ios/Linden.xcodeproj \
             -scheme Linden \
             -configuration Debug \
             -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath "$RUNNER_TEMP/LindenDerivedData" \
-            CODE_SIGNING_ALLOWED=NO build
-          app="$RUNNER_TEMP/LindenDerivedData/Build/Products/Debug-iphonesimulator/Linden.app"
-          test -d "$app"
-          ditto -c -k --sequesterRsrc --keepParent "$app" Linden-iOS-Simulator.zip
-      - uses: actions/upload-artifact@v4
-        with:
-          name: linden-ios-simulator
-          path: Linden-iOS-Simulator.zip
-          if-no-files-found: error
-          retention-days: 14
-
-  ios-device:
-    name: Export signed iOS IPA
-    needs: prepare
-    runs-on: macos-latest
-    if: ${{ needs.prepare.outputs.ios_signing == 'true' }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-apple-ios
-      - name: Build Rust core for iPhone
-        run: |
-          cargo build --manifest-path mobile/rust/Cargo.toml --release --target aarch64-apple-ios
-          mkdir -p mobile/ios/Frameworks
-          cp mobile/rust/target/aarch64-apple-ios/release/liblinden_mobile_core.a mobile/ios/Frameworks/
-      - name: Install Apple signing assets
-        env:
-          CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 }}
-          CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
-          PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+            -derivedDataPath "$RUNNER_TEMP/LindenSimulatorDerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+      - name: Launch Linden in an iOS Simulator
         run: |
           set -euo pipefail
-          keychain="$RUNNER_TEMP/linden-signing.keychain-db"
-          certificate="$RUNNER_TEMP/distribution.p12"
-          profile="$RUNNER_TEMP/profile.mobileprovision"
-          echo "$CERTIFICATE_BASE64" | base64 --decode > "$certificate"
-          echo "$PROFILE_BASE64" | base64 --decode > "$profile"
-          security create-keychain -p "$RUNNER_TEMP/keychain-password" "$keychain"
-          security set-keychain-settings -lut 21600 "$keychain"
-          security unlock-keychain -p "$RUNNER_TEMP/keychain-password" "$keychain"
-          security import "$certificate" -P "$CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$RUNNER_TEMP/keychain-password" "$keychain"
-          security list-keychains -d user -s "$keychain"
-          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
-          security cms -D -i "$profile" > "$RUNNER_TEMP/profile.plist"
-          uuid=$(/usr/libexec/PlistBuddy -c 'Print UUID' "$RUNNER_TEMP/profile.plist")
-          cp "$profile" "$HOME/Library/MobileDevice/Provisioning Profiles/$uuid.mobileprovision"
-          echo "LINDEN_PROFILE_UUID=$uuid" >> "$GITHUB_ENV"
-      - name: Install XcodeGen
-        run: brew install xcodegen
-      - name: Generate Xcode project
-        run: xcodegen generate --spec mobile/ios/project.yml
-      - name: Archive signed iOS application
-        env:
-          IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
-        run: |
-          xcodebuild \
-            -project mobile/ios/Linden.xcodeproj \
-            -scheme Linden \
-            -configuration Release \
-            -destination 'generic/platform=iOS' \
-            -archivePath "$RUNNER_TEMP/Linden.xcarchive" \
-            DEVELOPMENT_TEAM="$IOS_TEAM_ID" \
-            CODE_SIGN_STYLE=Manual \
-            CODE_SIGN_IDENTITY="Apple Distribution" \
-            PROVISIONING_PROFILE_SPECIFIER="$LINDEN_PROFILE_UUID" \
-            archive
-      - name: Export App Store IPA
-        env:
-          IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
-        run: |
-          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict>
-            <key>method</key><string>app-store-connect</string>
-            <key>teamID</key><string>$IOS_TEAM_ID</string>
-            <key>signingStyle</key><string>manual</string>
-            <key>provisioningProfiles</key><dict>
-              <key>io.linden.browser.mobile</key><string>$LINDEN_PROFILE_UUID</string>
-            </dict>
-          </dict></plist>
-          PLIST
-          xcodebuild -exportArchive \
-            -archivePath "$RUNNER_TEMP/Linden.xcarchive" \
-            -exportPath "$RUNNER_TEMP/LindenExport" \
-            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
-          cp "$RUNNER_TEMP/LindenExport/Linden.ipa" Linden-iOS.ipa
+          app="$RUNNER_TEMP/LindenSimulatorDerivedData/Build/Products/Debug-iphonesimulator/Linden.app"
+          test -d "$app"
+          device="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ { print $2; exit }')"
+          test -n "$device"
+          xcrun simctl boot "$device" 2>/dev/null || true
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" "$app"
+          xcrun simctl launch "$device" io.linden.browser.mobile
+          sleep 8
+          mkdir -p linden-ios-simulator-smoke
+          xcrun simctl io "$device" screenshot linden-ios-simulator-smoke/linden-home.png
+          test -s linden-ios-simulator-smoke/linden-home.png
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: linden-ios-device
-          path: Linden-iOS.ipa
-          if-no-files-found: error
-          retention-days: 14
-
+          name: linden-ios-simulator-smoke
+          path: linden-ios-simulator-smoke/
+          if-no-files-found: warn
+          retention-days: 7
   publish:
-    name: Publish mobile test builds
-    needs: [prepare, android, ios-simulator, ios-device]
-    if: ${{ always() && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/mobile-v')) && needs.prepare.result == 'success' && needs.android.result == 'success' && needs.ios-simulator.result == 'success' && (needs.ios-device.result == 'success' || needs.ios-device.result == 'skipped') }}
+    name: Publish mobile builds
+    needs: [prepare, android, android-emulator-smoke, ios-unsigned]
+    if: ${{ always() && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/mobile-v')) && needs.prepare.result == 'success' && needs.android.result == 'success' && needs.android-emulator-smoke.result == 'success' && needs.ios-unsigned.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -243,13 +255,7 @@ jobs:
           path: release-assets
       - uses: actions/download-artifact@v4
         with:
-          name: linden-ios-simulator
-          path: release-assets
-      - name: Download signed IPA when available
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: linden-ios-device
+          name: linden-ios-sideloadly-ipa
           path: release-assets
       - name: Publish Linden Mobile
         uses: softprops/action-gh-release@v2
@@ -261,10 +267,9 @@ jobs:
           prerelease: true
           make_latest: false
           generate_release_notes: true
-          fail_on_unmatched_files: false
+          fail_on_unmatched_files: true
           files: |
             release-assets/Linden-Android-debug.apk
-            release-assets/Linden-iOS-Simulator.zip
-            release-assets/Linden-iOS.ipa
+            release-assets/Linden-iOS-Sideloadly.ipa
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -19,7 +19,7 @@ impl Default for BrowserSettings {
     fn default() -> Self {
         Self {
             search_template: "http://127.0.0.1:8787/search?q={query}".into(),
-            homepage: "about:home".into(),
+            homepage: "https://ftrevino739-ctrl.github.io/Linden/".into(),
             restore_session: true,
             show_bookmarks_bar: true,
             show_sidebar: true,
@@ -63,7 +63,11 @@ mod tests {
         let settings = BrowserSettings::default();
 
         assert_eq!(settings.theme, "dark-glass");
-        assert_eq!(settings.search_template, "http://127.0.0.1:8787/search?q={query}");
+        assert_eq!(
+            settings.search_template,
+            "http://127.0.0.1:8787/search?q={query}"
+        );
+        assert_eq!(settings.homepage, "https://ftrevino739-ctrl.github.io/Linden/");
         assert!(settings.restore_session);
         assert!(settings.show_sidebar);
         assert_eq!(settings.tracking_protection, "strict");

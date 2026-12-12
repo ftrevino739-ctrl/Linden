@@ -1,0 +1,100 @@
+name: Linden Web Preview (GitHub Pages)
+
+on:
+  push:
+    branches:
+      - main
+      - feature/rust-os-integration
+    paths:
+      - "web-demo/**"
+      - ".github/workflows/pages-preview.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: linden-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Validate static web preview
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out Linden
+        uses: actions/checkout@v4
+      - name: Validate web assets
+        run: |
+          set -euo pipefail
+          test -s web-demo/index.html
+          test -s web-demo/styles.css
+          test -s web-demo/app.js
+          test -s web-demo/sw.js
+          test -s web-demo/news.json
+          test -s web-demo/manifest.webmanifest
+          test -s web-demo/assets/linden-drop.svg
+          node --check web-demo/app.js
+          node --check web-demo/sw.js
+          grep -Fq 'caches.match(request)' web-demo/sw.js
+          python3 -m json.tool web-demo/manifest.webmanifest > /dev/null
+          python3 -m json.tool web-demo/news.json > /dev/null
+          grep -Fq 'linden-icon-192.png' web-demo/manifest.webmanifest
+          grep -Fq 'linden-icon-512.png' web-demo/manifest.webmanifest
+          grep -Fq 'linden-icon-180.png' web-demo/index.html
+          grep -Fq '?q=' web-demo/README.md
+          grep -Fq 'rel="manifest"' web-demo/index.html
+          grep -Fq 'serviceWorker.register' web-demo/app.js
+          grep -Fq 'id="search-form"' web-demo/index.html
+          grep -Fq 'id="query"' web-demo/index.html
+          grep -Fq 'id="news-list"' web-demo/index.html
+          grep -Fq 'id="news-heading"' web-demo/index.html
+          grep -Fq 'Linden' web-demo/index.html
+          grep -Fq 'fetch("./news.json"' web-demo/app.js
+          grep -Fq 'action="https://www.mojeek.com/search"' web-demo/index.html
+          grep -Fq 'name="lb"' web-demo/index.html
+          grep -Fq 'name="rb"' web-demo/index.html
+          grep -Fq '"stories"' web-demo/news.json
+          ! grep -Eqi 'recent|shortcut|UN NUEVO PUNTO|punto de partida|Búsqueda disponible' web-demo/index.html
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          class Check(HTMLParser):
+              def error(self, message):
+                  raise RuntimeError(message)
+          parser = Check()
+          parser.feed(Path("web-demo/index.html").read_text(encoding="utf-8"))
+          print("Linden web preview HTML parsed successfully.")
+          PY
+      - name: Generate square PNG icons for browser installation
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
+          convert -background '#0d0e10' -density 600 web-demo/assets/linden-drop.svg -resize '60%x70%' -gravity center -extent 512x512 PNG32:web-demo/assets/linden-icon-512.png
+          convert web-demo/assets/linden-icon-512.png -resize 192x192 PNG32:web-demo/assets/linden-icon-192.png
+          convert web-demo/assets/linden-icon-512.png -resize 180x180 PNG32:web-demo/assets/linden-icon-180.png
+          test -s web-demo/assets/linden-icon-180.png
+          test -s web-demo/assets/linden-icon-192.png
+          test -s web-demo/assets/linden-icon-512.png
+          test "$(identify -format '%wx%h' web-demo/assets/linden-icon-180.png)" = "180x180"
+          test "$(identify -format '%wx%h' web-demo/assets/linden-icon-192.png)" = "192x192"
+          test "$(identify -format '%wx%h' web-demo/assets/linden-icon-512.png)" = "512x512"
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: web-demo
+
+  deploy:
+    name: Publish Linden Web Preview
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

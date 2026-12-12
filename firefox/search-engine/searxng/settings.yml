@@ -1,14 +1,21 @@
-# Linden Search: self-hosted metasearch configuration.
-# keep_only is intentional: Google, Bing and every unlisted engine are excluded.
+# Search providers are independent of the Gecko rendering engine used by Linden.
 use_default_settings:
   engines:
     keep_only:
-      - brave
-      - brave.images
-      - brave.news
-      - brave.videos
-      - wikipedia
-      - wikinews
+      - qwant
+      - qwant news
+      - qwant images
+      - qwant videos
+
+engines:
+  - name: qwant
+    disabled: false
+  - name: qwant news
+    disabled: false
+  - name: qwant images
+    disabled: false
+  - name: qwant videos
+    disabled: false
 
 general:
   debug: false

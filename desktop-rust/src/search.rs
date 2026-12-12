@@ -109,9 +109,7 @@ fn frequencies(tokens: &[String]) -> BTreeMap<String, usize> {
 fn contains_phrase(tokens: &[String], phrase: &[String]) -> bool {
     !phrase.is_empty()
         && phrase.len() <= tokens.len()
-        && tokens
-            .windows(phrase.len())
-            .any(|window| window == phrase)
+        && tokens.windows(phrase.len()).any(|window| window == phrase)
 }
 
 fn bm25(
@@ -124,8 +122,7 @@ fn bm25(
     let mut score = 0.0;
     const K1: f64 = 1.2;
     const B: f64 = 0.68;
-    let length_normalization =
-        1.0 - B + B * field_length as f64 / average_length.max(1.0);
+    let length_normalization = 1.0 - B + B * field_length as f64 / average_length.max(1.0);
 
     for (term, frequency) in field_counts {
         let Some(idf) = inverse_document_frequency.get(term) else {
@@ -136,9 +133,7 @@ fn bm25(
         }
 
         let term_frequency = *frequency as f64;
-        score += idf
-            * weight
-            * (term_frequency * (K1 + 1.0))
+        score += idf * weight * (term_frequency * (K1 + 1.0))
             / (term_frequency + K1 * length_normalization);
     }
 
@@ -221,9 +216,7 @@ pub fn rank_local_documents(
         .iter()
         .map(|term| {
             let frequency = *document_frequency.get(term).unwrap_or(&0) as f64;
-            let inverse = (1.0
-                + (total_documents - frequency + 0.5) / (frequency + 0.5))
-                .ln();
+            let inverse = (1.0 + (total_documents - frequency + 0.5) / (frequency + 0.5)).ln();
             (term.clone(), inverse)
         })
         .collect();
