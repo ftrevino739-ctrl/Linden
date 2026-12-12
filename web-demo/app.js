@@ -5,7 +5,7 @@ const results=document.querySelector("#results"),newsList=document.querySelector
 const newsSection=document.querySelector("#news"),tools=document.querySelector("#search-tools");
 const status=document.querySelector("#search-status"),tabs=[...document.querySelectorAll("[data-category]")];
 let category="general",indexPromise;
-const searchRoute=/\\/search\\/?$/.test(location.pathname);
+const searchRoute=location.pathname.endsWith("/search")||location.pathname.endsWith("/search/");
 const assetRoot=searchRoute?"../":"./";
 const normalize=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("es-MX").replace(/[^\p{L}\p{N}]+/gu," ").trim();
 const tokens=value=>[...new Set(normalize(value).split(/\s+/).filter(word=>word.length>1))];
