@@ -16,7 +16,7 @@ Run `target/release/linden` on macOS/Linux or `target/release/linden.exe` on Win
 
 ## Windows installer
 
-The `Linden-Setup-x64.exe` installer places the Rust launcher, Linden Search companion, app icon and matching Gecko runtime in the same per-user application directory. A fresh installation opens the Linden GitHub Pages start screen inside the bundled Gecko browser. It registers Linden as an available HTTP/HTTPS and HTML handler and creates a Start menu shortcut. It does not silently change the default browser.
+The `Linden-Setup-x64.exe` installer places the Rust launcher, Linden Search companion, app icon and matching Gecko runtime in the same per-user application directory. The default homepage and address-bar search use Linden Pages and its first-party static index. A fresh installation opens the Linden GitHub Pages start screen inside the bundled Gecko browser. It registers Linden as an available HTTP/HTTPS and HTML handler and creates a Start menu shortcut. It does not silently change the default browser.
 
 After installation, opening the Linden shortcut or choosing Linden as the default browser starts the bundled Gecko executable at `gecko/linden.exe`. The Rust launcher selects that packaged runtime explicitly; it does not search for, require, or launch an independently installed Firefox. The Gecko process is the rendering/browser runtime inside Linden, not an external Firefox application. The GitHub Pages site itself remains static and uses Gecko because Linden opens it in its own bundled engine; opening that URL in another browser naturally uses that browser’s engine.
 
@@ -29,7 +29,7 @@ GitHub Actions creates:
 - Fedora/RHEL: `.rpm`.
 - Other Linux distributions: portable `.tar.gz`.
 
-The packages include the matching Gecko runtime and Linden's Rust launcher. The Linux packages register Linden as an available handler without silently replacing the user's default browser.
+The packages include the matching Gecko runtime and Linden's Rust launcher. Default free-text searches open Linden Pages with the query; the optional local Rust gateway remains available for the desktop extension and local index experiments. The Linux packages register Linden as an available handler without silently replacing the user's default browser.
 
 ## Build boundary
 
