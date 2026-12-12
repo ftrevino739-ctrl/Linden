@@ -5,6 +5,7 @@ const SHELL_FILES = [
   "./styles.css",
   "./app.js",
   "./news.json",
+  "./search-index.json",
   "./manifest.webmanifest",
   "./assets/linden-drop.svg",
   "./assets/linden-icon-180.png",
