@@ -451,3 +451,41 @@ jobs:
           path: desktop-rust/dist/linden*
           if-no-files-found: error
           retention-days: 14
+
+  publish-windows-prerelease:
+    name: Publish tested Windows installer
+    if: github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download tested Windows installer
+        uses: actions/download-artifact@v4
+        with:
+          name: linden-windows-x64
+          path: release-assets
+      - name: Verify release asset
+        run: |
+          set -euo pipefail
+          test -s release-assets/Linden-Setup-x64.exe
+          test "$(stat -c '%s' release-assets/Linden-Setup-x64.exe)" -gt 100000
+      - name: Publish Linden Desktop prerelease
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: desktop-v0.3.0-rc.1
+          target_commitish: ${{ github.sha }}
+          name: Linden Desktop 0.3.0 RC1 · Windows x64
+          body: |
+            Windows x64 test release for Linden Desktop 0.3.0.
+
+            - Includes Linden's Rust launcher and the bundled, Linden-branded Gecko runtime.
+            - Does not require or launch a separately installed Firefox application.
+            - Installer is currently unsigned. Windows may show SmartScreen warnings.
+            - This is a prerelease for testing; perform clean-machine navigation checks before treating it as stable.
+          prerelease: true
+          draft: false
+          make_latest: false
+          files: release-assets/Linden-Setup-x64.exe
+          fail_on_unmatched_files: true
+          overwrite_files: true
