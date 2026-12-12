@@ -5,9 +5,11 @@ const results=document.querySelector("#results"),newsList=document.querySelector
 const newsSection=document.querySelector("#news"),tools=document.querySelector("#search-tools");
 const status=document.querySelector("#search-status"),tabs=[...document.querySelectorAll("[data-category]")];
 let category="general",indexPromise;
+const searchRoute=/\\/search\\/?$/.test(location.pathname);
+const assetRoot=searchRoute?"../":"./";
 const normalize=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("es-MX").replace(/[^\p{L}\p{N}]+/gu," ").trim();
 const tokens=value=>[...new Set(normalize(value).split(/\s+/).filter(word=>word.length>1))];
-function loadIndex(){if(!indexPromise)indexPromise=fetch("./search-index.json",{headers:{Accept:"application/json"},cache:"no-cache"}).then(r=>{if(!r.ok)throw Error("El índice de Linden no está disponible.");return r.json()}).then(v=>{if(!Array.isArray(v.documents))throw Error("El índice de Linden no es válido.");return v.documents});return indexPromise}
+function loadIndex(){if(!indexPromise)indexPromise=fetch(assetRoot+"search-index.json",{headers:{Accept:"application/json"},cache:"no-cache"}).then(r=>{if(!r.ok)throw Error("El índice de Linden no está disponible.");return r.json()}).then(v=>{if(!Array.isArray(v.documents))throw Error("El índice de Linden no es válido.");return v.documents});return indexPromise}
 function safeUrl(value){try{const u=new URL(String(value||""));return ["https:","http:"].includes(u.protocol)?u.href:""}catch{return ""}}
 function rank(query,documents,imagesOnly){
  const terms=tokens(query);if(!terms.length)return [];
@@ -29,6 +31,13 @@ function resultCard(item){
 }
 async function runSearch(updateUrl=true){
  const query=input.value.trim();if(!query)return;document.body.classList.add("searching");
+ if(!searchRoute){
+  const destination=new URL(assetRoot+"search",location.href);
+  destination.searchParams.set("q",query);
+  if(category!=="general")destination.searchParams.set("category",category);
+  location.assign(destination.toString());
+  return;
+ }
  if(updateUrl)history.pushState({query,category},"","?q="+encodeURIComponent(query)+(category==="general"?"":"&category="+category));
  tools.hidden=false;newsSection.hidden=true;results.replaceChildren();status.textContent="Buscando en el índice de Linden…";
  tabs.forEach(t=>t.setAttribute("aria-pressed",String(t.dataset.category===category)));
@@ -50,7 +59,7 @@ function makeNewsCard(story){
  if(story.description){const description=document.createElement("p");description.textContent=story.description;copy.append(description)}
  link.append(copy);article.append(link);return article
 }
-async function loadNews(){try{const response=await fetch("./news.json",{headers:{Accept:"application/json"},cache:"no-cache"});if(!response.ok)throw Error();const payload=await response.json();if(!Array.isArray(payload.stories))throw Error();
+async function loadNews(){try{const response=await fetch(assetRoot+"news.json",{headers:{Accept:"application/json"},cache:"no-cache"});if(!response.ok)throw Error();const payload=await response.json();if(!Array.isArray(payload.stories))throw Error();
  const fragment=document.createDocumentFragment(),seen=new Set();for(const story of payload.stories){const url=safeHttpUrl(story.link);if(!story.title||!url||seen.has(url))continue;seen.add(url);const card=makeNewsCard(story);if(card)fragment.append(card);if(seen.size===8)break}
  if(!fragment.childElementCount)throw Error();newsList.replaceChildren(fragment)
  }catch{const message=document.createElement("p");message.className="news-empty";message.textContent="Las noticias no están disponibles en este momento.";newsList.replaceChildren(message)}}
@@ -60,5 +69,5 @@ window.addEventListener("popstate",()=>{const p=new URLSearchParams(location.sea
 const params=new URLSearchParams(location.search);input.value=params.get("q")||"";category=params.get("category")==="images"?"images":"general";
 tabs.forEach(t=>t.setAttribute("aria-pressed",String(t.dataset.category===category)));
 void loadNews();if(input.value)runSearch(false);
-if("serviceWorker"in navigator&&window.isSecureContext)navigator.serviceWorker.register("./sw.js",{scope:"./"}).catch(()=>{});
+if("serviceWorker"in navigator&&window.isSecureContext)navigator.serviceWorker.register(assetRoot+"sw.js",{scope:assetRoot}).catch(()=>{});
 })();
