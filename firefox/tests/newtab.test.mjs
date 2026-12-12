@@ -46,6 +46,9 @@ test("GitHub Pages is a Linden search home with news below the search", () => {
   assert.match(styles, /\.news-list/);
   assert.match(workflow, /crawler\.mjs/);
   assert.match(workflow, /web-demo\/search-index\.json/);
+  const serviceWorker = fs.readFileSync(path.join(root, "web-demo", "sw.js"), "utf8");
+  assert.match(serviceWorker, /requestUrl\.pathname\.endsWith\("\/search-index\.json"\)/);
+  assert.match(serviceWorker, /CACHE_NAME = "linden-pages-shell-v5"/);
   assert.doesNotMatch(pages + script, /mojeek|qwant|searxng|search\.brave\.com|google\.com\/search|bing\.com\/search/i);
   assert.doesNotMatch(pages, /Firefox|Brave/);
 });
