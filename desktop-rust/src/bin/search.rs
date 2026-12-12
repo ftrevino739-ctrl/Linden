@@ -33,7 +33,6 @@ struct Gateway {
     host: String,
     port: u16,
     extension_origin: String,
-    searxng_url: String,
     meli_site_id: String,
     meli_access_token: String,
     index_path: PathBuf,
@@ -68,8 +67,6 @@ impl Gateway {
             host,
             port,
             extension_origin: env::var("LINDEN_EXTENSION_ORIGIN").unwrap_or_default(),
-            searxng_url: env::var("SEARXNG_URL")
-                .unwrap_or_else(|_| "http://127.0.0.1:8080/".into()),
             meli_site_id: env::var("MELI_SITE_ID").unwrap_or_else(|_| "MLM".into()),
             meli_access_token: env::var("MELI_ACCESS_TOKEN").unwrap_or_default(),
             index_path: env::var_os("LINDEN_INDEX_PATH")
@@ -99,7 +96,7 @@ impl Gateway {
             .map_err(|error| error.to_string())
     }
 
-    async fn search_local(&self, query: &str, images_only: bool) -> Vec<Value> {
+    async fn search_local(&self, query: &str, images_only: bool, limit: usize) -> Vec<Value> {
         let contents = match tokio::fs::read(&self.index_path).await {
             Ok(contents) => contents,
             Err(_) => return Vec::new(),
@@ -114,77 +111,30 @@ impl Gateway {
                 Err(_) => return Vec::new(),
             };
 
-        rank_local_documents(query, &documents, images_only, 8)
+        rank_local_documents(query, &documents, images_only, limit)
             .into_iter()
             .filter_map(|result| serde_json::to_value(result).ok())
             .collect()
     }
 
     async fn search_web(&self, query: &str, category: &str, page: usize) -> Result<Value, String> {
-        let local = if category == "general" || category == "images" {
-            self.search_local(query, category == "images").await
+        let images_only = category == "images";
+        let offset = page.saturating_sub(1).saturating_mul(30);
+        let mut results = self.search_local(query, images_only, offset + 30).await;
+        let total = results.len();
+        if offset >= total {
+            results.clear();
         } else {
-            Vec::new()
-        };
-
-        let target = format!("{}/search", self.searxng_url.trim_end_matches('/'));
-        let remote = self
-            .get_json(self.client.get(target).query(&[
-                ("q", query),
-                ("format", "json"),
-                ("categories", category),
-                ("language", "es-MX"),
-                ("pageno", &page.to_string()),
-                ("safesearch", "1"),
-            ]))
-            .await;
-
-        let (payload, remote_error) = match remote {
-            Ok(payload) => (Some(payload), None),
-            Err(error) => (None, Some(error)),
-        };
-
-        if payload.is_none() && local.is_empty() {
-            return Err(remote_error.unwrap_or_else(|| "No hay resultados disponibles.".into()));
+            results = results.into_iter().skip(offset).collect();
         }
-        let remote_payload = payload.as_ref();
-        let remote_results = remote_payload
-            .and_then(|value| value["results"].as_array())
-            .into_iter()
-            .flatten()
-            .filter_map(normalize_search_result)
-            .collect::<Vec<_>>();
-
-        let results = if category == "general" || category == "images" {
-            merge_results(&local, &remote_results, category == "images")
-        } else {
-            remote_results.clone()
-        };
-
-        let remote_total = remote_payload
-            .map(|value| {
-                value["number_of_results"]
-                    .as_u64()
-                    .unwrap_or(remote_results.len() as u64) as usize
-            })
-            .unwrap_or(0);
-        let mut response = json!({
+        Ok(json!({
             "query": query,
             "category": category,
-            "total": remote_total + local.len(),
-            "source": if local.is_empty() {
-                "Qwant vía SearXNG"
-            } else {
-                "Linden Index + Qwant vía SearXNG"
-            },
+            "total": total,
+            "source": "Linden Index",
+            "index": self.index_stats().await,
             "results": results
-        });
-        if let Some(error) = remote_error {
-            response["notice"] = json!(format!(
-                "Los proveedores configurados no respondieron; se muestran coincidencias del índice local de Linden. ({error})"
-            ));
-        }
-        Ok(response)
+        }))
     }
 
     async fn index_stats(&self) -> Value {
@@ -534,7 +484,7 @@ async fn search(
         Err(error) => return json_response(StatusCode::BAD_REQUEST, json!({"error":error})),
     };
     let category = params.category.as_deref().unwrap_or("general");
-    if !["general", "images", "news", "videos"].contains(&category) {
+    if !["general", "images"].contains(&category) {
         return json_response(
             StatusCode::BAD_REQUEST,
             json!({"error":"Categoría de búsqueda no válida."}),
