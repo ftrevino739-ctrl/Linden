@@ -22,9 +22,11 @@
       <img class="mark" src="./assets/linden-drop.svg" alt="" width="34" height="40">
       <h1>Linden</h1>
     </header>
-    <form id="search-form" role="search" autocomplete="off">
+    <form id="search-form" action="https://www.mojeek.com/search" method="get" role="search" autocomplete="off">
       <label class="visually-hidden" for="query">Buscar</label>
       <input id="query" name="q" type="search" placeholder="Buscar en la web" spellcheck="false" autocomplete="off" enterkeyhint="search">
+      <input type="hidden" name="lb" value="es">
+      <input type="hidden" name="rb" value="MX">
       <button type="submit" aria-label="Buscar">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg>
       </button>
