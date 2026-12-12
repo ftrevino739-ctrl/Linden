@@ -67,6 +67,7 @@ jobs:
           node --check web-demo/app.js
           node --check web-demo/sw.js
           grep -Fq 'caches.match(request)' web-demo/sw.js
+          grep -Fq 'requestUrl.pathname.endsWith("/search-index.json")' web-demo/sw.js
           python3 -m json.tool web-demo/manifest.webmanifest > /dev/null
           python3 -m json.tool web-demo/news.json > /dev/null
           grep -Fq 'linden-icon-192.png' web-demo/manifest.webmanifest
