@@ -127,7 +127,7 @@ fn main() -> ExitCode {
         settings.search_template = BrowserSettings::default().search_template;
     }
     // Migrate the old first-run homepage without overriding a custom homepage.
-    if settings.homepage == "about:home" {
+    if settings.homepage == "about:home" || settings.homepage == "http://127.0.0.1:8787/search" {
         settings.homepage = BrowserSettings::default().homepage;
     }
 
