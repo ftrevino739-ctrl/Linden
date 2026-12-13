@@ -1,13 +1,13 @@
 # LindenBot crawl seeds. HTTPS only; robots.txt and public-IP checks are enforced.
 # Spanish-language seed to make Spanish queries such as «hola» discoverable.
-https://es.wikipedia.org/wiki/Hola
 https://developer.mozilla.org/es/docs/Web/JavaScript
 https://developer.mozilla.org/es/docs/Web
+https://dle.rae.es/hola
+https://www.fundeu.es/recomendacion/hola-saludo/
 https://developer.mozilla.org/en-US/docs/Web/HTML
 https://developer.mozilla.org/en-US/docs/Web/CSS
 https://www.mozilla.org/en-US/firefox/
 https://support.mozilla.org/en-US/products/firefox
-https://www.wikipedia.org/
 https://www.rust-lang.org/
 https://doc.rust-lang.org/book/
 https://docs.github.com/en
