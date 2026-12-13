@@ -32,7 +32,8 @@ function resultCard(item){
 async function runSearch(updateUrl=true){
  const query=input.value.trim();if(!query)return;document.body.classList.add("searching");
  if(!searchRoute){
-  const destination=new URL(assetRoot+"search",location.href);
+  const destination=new URL(assetRoot+"search/",location.href);
+  destination.pathname=destination.pathname.replace(/\\/?$/, "/");
   destination.searchParams.set("q",query);
   if(category!=="general")destination.searchParams.set("category",category);
   location.assign(destination.toString());
