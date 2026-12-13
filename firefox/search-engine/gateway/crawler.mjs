@@ -18,9 +18,9 @@ const MAX_TEXT = 9000;
 const MAX_IMAGES = 8;
 const DELAY_MS = 1200;
 const EXCLUDED_HOSTS = new Set(
-  String(process.env.LINDEN_EXCLUDED_HOSTS || '')
+  String(process.env.LINDEN_EXCLUDED_HOSTS || 'wikipedia.org')
     .split(',')
-    .map(host => host.trim().toLowerCase().replace(/^\\.|\\.$/g, ''))
+    .map(host => host.trim().toLowerCase().replace(/^\./g, '').replace(/\.$/g, ''))
     .filter(Boolean)
 );
 function isExcludedUrl(value) {
@@ -290,7 +290,11 @@ async function loadQueueState(index) {
       console.warn('No se pudo leer la cola persistente; se reconstruirá desde el índice:', String(error));
     }
   }
-  if (Array.isArray(saved.queue)) saved.queue = saved.queue.filter(item => !isExcludedUrl(item?.url));\n  if (Array.isArray(saved.seen)) saved.seen = saved.seen.filter(url => !isExcludedUrl(url));\n  if (Array.isArray(saved.sitemapQueue)) saved.sitemapQueue = saved.sitemapQueue.filter(item => !isExcludedUrl(item?.url));\n  if (saved.sitemaps && typeof saved.sitemaps === 'object') saved.sitemaps = Object.fromEntries(Object.entries(saved.sitemaps).filter(([url]) => !isExcludedUrl(url)));\n  const state = createCrawlState(saved);
+  if (Array.isArray(saved.queue)) saved.queue = saved.queue.filter(item => !isExcludedUrl(item?.url));
+  if (Array.isArray(saved.seen)) saved.seen = saved.seen.filter(url => !isExcludedUrl(url));
+  if (Array.isArray(saved.sitemapQueue)) saved.sitemapQueue = saved.sitemapQueue.filter(item => !isExcludedUrl(item?.url));
+  if (saved.sitemaps && typeof saved.sitemaps === 'object') saved.sitemaps = Object.fromEntries(Object.entries(saved.sitemaps).filter(([url]) => !isExcludedUrl(url)));
+  const state = createCrawlState(saved);
   for (const doc of index.documents || []) {
     if (doc.url) markCrawlVisited(state, doc.url);
   }
