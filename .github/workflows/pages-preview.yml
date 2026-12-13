@@ -53,6 +53,33 @@ jobs:
           fi
           cp "$LINDEN_INDEX_PATH" web-demo/search-index.json
           python3 -m json.tool web-demo/search-index.json > /dev/null
+          node --input-type=module - <<'NODE'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const index = JSON.parse(fs.readFileSync('web-demo/search-index.json', 'utf8'));
+          const app = fs.readFileSync('web-demo/app.js', 'utf8');
+          assert.ok(Array.isArray(index.documents), 'Linden index must contain a documents array');
+          assert.ok(index.documents.length > 0, 'Search smoke test failed: crawler produced an empty Linden index');
+          for (const document of index.documents) {
+            assert.ok(/^https:\/\//.test(document.url), 'Indexed URLs must use HTTPS');
+            assert.ok(document.title && document.content, 'Indexed documents need a title and searchable content');
+          }
+          const start = app.indexOf('const normalize=');
+          const end = app.indexOf('function resultCard(', start);
+          assert.ok(start >= 0 && end > start, 'Could not extract Linden search ranking function');
+          const { rank } = new Function(app.slice(start, end) + '\\nreturn { rank };')();
+          const sample = index.documents.find(document => String(document.title || '').trim().split(/\\s+/).length);
+          const query = String(sample.title).trim().split(/\\s+/).find(word => word.length > 2);
+          assert.ok(query, 'Could not derive a smoke-test query from the index');
+          const matches = rank(query, index.documents, false);
+          assert.ok(matches.some(result => result.document.url === sample.url), 'Linden search did not return the expected indexed page');
+          const imageDocument = index.documents.find(document => Array.isArray(document.images) && document.images.length);
+          if (imageDocument) {
+            const imageQuery = String(imageDocument.title).trim().split(/\\s+/).find(word => word.length > 2);
+            assert.ok(rank(imageQuery, index.documents, true).some(result => result.document.url === imageDocument.url), 'Linden Images vertical failed its smoke test');
+          }
+          console.log(JSON.stringify({ indexedPages: index.documents.length, sampleQuery: query, sampleResult: sample.url, imageDocuments: index.documents.filter(document => document.images?.length).length }));
+          NODE
       - name: Validate web assets
         run: |
           set -euo pipefail
