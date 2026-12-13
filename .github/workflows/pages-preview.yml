@@ -135,7 +135,8 @@ jobs:
           grep -Fq 'Linden' web-demo/index.html
           grep -Fq 'fetch(assetRoot+"news.json"' web-demo/app.js
           grep -Fq '"stories"' web-demo/news.json
-          ! grep -Eqi 'wikipedia' firefox/search-engine/gateway/seeds.txt firefox/search-engine/gateway/redirect-hosts.txt\n          grep -Fq '"documents"' web-demo/search-index.json
+          ! grep -Eqi 'wikipedia' firefox/search-engine/gateway/seeds.txt firefox/search-engine/gateway/redirect-hosts.txt
+          grep -Fq '"documents"' web-demo/search-index.json
           ! grep -Eqi 'recent|shortcut|UN NUEVO PUNTO|punto de partida|Búsqueda disponible' web-demo/index.html
           python3 - <<'PY'
           from html.parser import HTMLParser
