@@ -207,6 +207,19 @@ jobs:
           # Exercise the packaged Rust search executable from the installed app directory.
           $env:HOST = '127.0.0.1'
           $env:PORT = '18789'
+          $holaIndex = Join-Path $env:RUNNER_TEMP 'LindenHolaSearchIndex.json'
+          @{
+            version = 1
+            updatedAt = '2026-12-13T00:00:00Z'
+            documents = @(@{
+              title = 'Hola, mundo'
+              url = 'https://example.test/hola'
+              description = 'Página de prueba del índice propio de Linden'
+              content = 'Hola desde el índice local de Linden.'
+              images = @()
+            })
+          } | ConvertTo-Json -Depth 8 | Set-Content -Path $holaIndex -Encoding utf8
+          $env:LINDEN_INDEX_PATH = $holaIndex
           $searchProcess = Start-Process -FilePath $searchService -WindowStyle Hidden -PassThru
           try {
             $health = $null
@@ -221,10 +234,20 @@ jobs:
             if ($null -eq $health -or $health.name -ne 'Linden Search Gateway' -or $health.runtime -ne 'rust') {
               throw "Packaged Linden Search did not return its expected health response"
             }
+            $hola = Invoke-RestMethod -Uri 'http://127.0.0.1:18789/api/search?q=hola' -TimeoutSec 5
+            if ($hola.query -ne 'hola' -or $hola.source -ne 'Linden Index' -or $hola.total -ne 1 -or $hola.results[0].title -ne 'Hola, mundo' -or $hola.results[0].url -ne 'https://example.test/hola') {
+              throw "Packaged Linden Search failed the first-party hola query smoke test: $($hola | ConvertTo-Json -Depth 8 -Compress)"
+            }
+            if ($hola.results[0].engine -ne 'Linden Index') {
+              throw "The hola query returned a result not produced by the Linden index"
+            }
+            Write-Host "Linden .exe search smoke test passed: hola -> $($hola.results[0].url)"
           } finally {
             Stop-Process -Id $searchProcess.Id -Force -ErrorAction SilentlyContinue
             Remove-Item Env:HOST -ErrorAction SilentlyContinue
             Remove-Item Env:PORT -ErrorAction SilentlyContinue
+            Remove-Item Env:LINDEN_INDEX_PATH -ErrorAction SilentlyContinue
+            Remove-Item $holaIndex -Force -ErrorAction SilentlyContinue
           }
           $remove = Start-Process -FilePath $uninstaller -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -Wait -PassThru
           if ($remove.ExitCode -ne 0) { throw "Uninstaller failed with exit code $($remove.ExitCode)" }
