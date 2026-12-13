@@ -43,7 +43,7 @@ jobs:
           LINDEN_INDEX_PATH: ${{ github.workspace }}/.linden-data/index.json
           LINDEN_QUEUE_PATH: ${{ github.workspace }}/.linden-data/crawl-queue.json
           LINDEN_SEEDS_PATH: ${{ github.workspace }}/firefox/search-engine/gateway/seeds.txt
-          LINDEN_CRAWL_MAX_PAGES: 18
+          LINDEN_CRAWL_MAX_PAGES: 18\n          LINDEN_EXCLUDED_HOSTS: wikipedia.org
         run: |
           set -euo pipefail
           mkdir -p .linden-data web-demo
@@ -60,7 +60,7 @@ jobs:
           const app = fs.readFileSync('web-demo/app.js', 'utf8');
           assert.ok(Array.isArray(index.documents), 'Linden index must contain a documents array');
           assert.ok(index.documents.length > 0, 'Search smoke test failed: crawler produced an empty Linden index');
-          for (const document of index.documents) {
+          assert.ok(!index.documents.some(document => /(^|\\.)wikipedia\\.org$/i.test(new URL(document.url).hostname)), 'Wikipedia must never appear in Linden search results');\n          for (const document of index.documents) {
             assert.ok(/^https:\/\//.test(document.url), 'Indexed URLs must use HTTPS');
             assert.ok(document.title && document.content, 'Indexed documents need a title and searchable content');
           }
@@ -130,7 +130,7 @@ jobs:
           grep -Fq 'Linden' web-demo/index.html
           grep -Fq 'fetch(assetRoot+"news.json"' web-demo/app.js
           grep -Fq '"stories"' web-demo/news.json
-          grep -Fq '"documents"' web-demo/search-index.json
+          ! grep -Eqi 'wikipedia' firefox/search-engine/gateway/seeds.txt firefox/search-engine/gateway/redirect-hosts.txt\n          grep -Fq '"documents"' web-demo/search-index.json
           ! grep -Eqi 'recent|shortcut|UN NUEVO PUNTO|punto de partida|Búsqueda disponible' web-demo/index.html
           python3 - <<'PY'
           from html.parser import HTMLParser
