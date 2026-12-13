@@ -73,12 +73,23 @@ jobs:
           assert.ok(query, 'Could not derive a smoke-test query from the index');
           const matches = rank(query, index.documents, false);
           assert.ok(matches.some(result => result.document.url === sample.url), 'Linden search did not return the expected indexed page');
+          const holaFixture = [{
+            title: 'Hola, mundo',
+            url: 'https://example.test/hola',
+            description: 'Página de prueba del índice propio de Linden',
+            content: 'Hola desde el índice local de Linden.',
+            images: []
+          }];
+          const holaMatches = rank('hola', holaFixture, false);
+          assert.equal(holaMatches.length, 1, 'Linden Pages ranking failed the deterministic hola query');
+          assert.equal(holaMatches[0].document.url, 'https://example.test/hola');
+          const liveHolaMatches = rank('hola', index.documents, false);
           const imageDocument = index.documents.find(document => Array.isArray(document.images) && document.images.length);
           if (imageDocument) {
             const imageQuery = String(imageDocument.title).trim().split(/\s+/).find(word => word.length > 2);
             assert.ok(rank(imageQuery, index.documents, true).some(result => result.document.url === imageDocument.url), 'Linden Images vertical failed its smoke test');
           }
-          console.log(JSON.stringify({ indexedPages: index.documents.length, sampleQuery: query, sampleResult: sample.url, imageDocuments: index.documents.filter(document => document.images?.length).length }));
+          console.log(JSON.stringify({ indexedPages: index.documents.length, sampleQuery: query, sampleResult: sample.url, holaResults: liveHolaMatches.length, imageDocuments: index.documents.filter(document => document.images?.length).length }));
           NODE
       - name: Validate web assets
         run: |
