@@ -17,6 +17,20 @@ const MAX_BYTES = 1_500_000;
 const MAX_TEXT = 9000;
 const MAX_IMAGES = 8;
 const DELAY_MS = 1200;
+const EXCLUDED_HOSTS = new Set(
+  String(process.env.LINDEN_EXCLUDED_HOSTS || '')
+    .split(',')
+    .map(host => host.trim().toLowerCase().replace(/^\\.|\\.$/g, ''))
+    .filter(Boolean)
+);
+function isExcludedUrl(value) {
+  try {
+    const hostname = new URL(value).hostname.toLowerCase().replace(/\\.$/, '');
+    return [...EXCLUDED_HOSTS].some(host => hostname === host || hostname.endsWith('.' + host));
+  } catch {
+    return true;
+  }
+}
 const SKIP_EXT = /\.(?:pdf|zip|rar|7z|mp4|webm|mp3|jpg|jpeg|png|gif|svg|webp|woff2?|ttf|ico|exe)(?:$|\?)/i;
 const SKIP_PATH = /\/(?:login|signin|logout|register|cart|checkout|search|share|wp-admin)(?:\/|$)/i;
 const robotsCache = new Map();
@@ -106,14 +120,14 @@ async function fetchLimited(input, {
   redirectRules = new Map(),
   onRedirect = null
 } = {}) {
-  let current = new URL(input);
+  let current = new URL(input);\n  if (isExcludedUrl(current.href)) throw new Error('El dominio está excluido del índice de Linden.');
   for (let redirects = 0; redirects <= 4; redirects++) {
     const pinnedAddress = await resolvePublicAddress(current);
     const response = await requestPinned(current, pinnedAddress, { maxBytes, timeout });
     if ([301, 302, 303, 307, 308].includes(response.status)) {
       const location = response.headers.location;
       if (!location) throw new Error('Redirección sin destino.');
-      const target = resolveSafeRedirect(current, location, redirectRules);
+      const target = resolveSafeRedirect(current, location, redirectRules);\n      if (isExcludedUrl(target.href)) throw new Error('La redirección apunta a un dominio excluido del índice de Linden.');
       if (onRedirect) await onRedirect(target);
       current = target;
       continue;
@@ -233,7 +247,7 @@ function extractPage(html, pageUrl) {
     if (!raw || raw.startsWith('#') || /^(?:mailto:|javascript:|tel:|data:)/i.test(raw)) continue;
     try {
       const target = new URL(raw, pageUrl);
-      if (target.protocol !== 'https:' || target.hostname !== new URL(pageUrl).hostname) continue;
+      if (target.protocol !== 'https:' || target.hostname !== new URL(pageUrl).hostname || isExcludedUrl(target.href)) continue;
       target.hash = '';
       if (SKIP_EXT.test(target.pathname) || SKIP_PATH.test(target.pathname)) continue;
       links.push(target.href);
@@ -276,7 +290,7 @@ async function loadQueueState(index) {
       console.warn('No se pudo leer la cola persistente; se reconstruirá desde el índice:', String(error));
     }
   }
-  const state = createCrawlState(saved);
+  if (Array.isArray(saved.queue)) saved.queue = saved.queue.filter(item => !isExcludedUrl(item?.url));\n  if (Array.isArray(saved.seen)) saved.seen = saved.seen.filter(url => !isExcludedUrl(url));\n  if (Array.isArray(saved.sitemapQueue)) saved.sitemapQueue = saved.sitemapQueue.filter(item => !isExcludedUrl(item?.url));\n  if (saved.sitemaps && typeof saved.sitemaps === 'object') saved.sitemaps = Object.fromEntries(Object.entries(saved.sitemaps).filter(([url]) => !isExcludedUrl(url)));\n  const state = createCrawlState(saved);
   for (const doc of index.documents || []) {
     if (doc.url) markCrawlVisited(state, doc.url);
   }
@@ -319,7 +333,7 @@ export async function discoverSitemaps(
 
   for (const candidate of new Set(candidates)) {
     const sitemapUrl = normalizeCrawlUrl(candidate);
-    if (!sitemapUrl) continue;
+    if (!sitemapUrl || isExcludedUrl(sitemapUrl)) continue;
     enqueueSitemapUrl(queueState, {
       url: sitemapUrl,
       rootOrigin: origin,
@@ -349,7 +363,7 @@ export async function discoverSitemaps(
 
     const allowedSitemapOrigins = new Set(task.allowedOrigins);
     const candidateOrigin = new URL(sitemapUrl).origin;
-    if (!allowedSitemapOrigins.has(candidateOrigin)) continue;
+    if (!allowedSitemapOrigins.has(candidateOrigin) || isExcludedUrl(sitemapUrl)) continue;
 
     filesAttempted++;
     const parsed = new URL(sitemapUrl);
@@ -468,7 +482,7 @@ async function readSeeds() {
 async function crawl() {
   const seeds = await readSeeds();
   const redirectRules = await readRedirectRules();
-  const index = await loadIndex();
+  const index = await loadIndex();\n  index.documents = index.documents.filter(document => !isExcludedUrl(document.url));
   const queueState = await loadQueueState(index);
   const scopes = new Map();
   const seedOrigins = new Set();
