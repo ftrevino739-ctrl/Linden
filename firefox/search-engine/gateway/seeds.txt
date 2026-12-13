@@ -1,5 +1,6 @@
 # LindenBot crawl seeds. HTTPS only; robots.txt and public-IP checks are enforced.
 # Spanish-language seed to make Spanish queries such as «hola» discoverable.
+https://es.wikipedia.org/wiki/Hola
 https://developer.mozilla.org/es/docs/Web/JavaScript
 https://developer.mozilla.org/es/docs/Web
 https://developer.mozilla.org/en-US/docs/Web/HTML
