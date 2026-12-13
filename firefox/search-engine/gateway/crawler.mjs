@@ -120,14 +120,16 @@ async function fetchLimited(input, {
   redirectRules = new Map(),
   onRedirect = null
 } = {}) {
-  let current = new URL(input);\n  if (isExcludedUrl(current.href)) throw new Error('El dominio está excluido del índice de Linden.');
+  let current = new URL(input);
+  if (isExcludedUrl(current.href)) throw new Error('El dominio está excluido del índice de Linden.');
   for (let redirects = 0; redirects <= 4; redirects++) {
     const pinnedAddress = await resolvePublicAddress(current);
     const response = await requestPinned(current, pinnedAddress, { maxBytes, timeout });
     if ([301, 302, 303, 307, 308].includes(response.status)) {
       const location = response.headers.location;
       if (!location) throw new Error('Redirección sin destino.');
-      const target = resolveSafeRedirect(current, location, redirectRules);\n      if (isExcludedUrl(target.href)) throw new Error('La redirección apunta a un dominio excluido del índice de Linden.');
+      const target = resolveSafeRedirect(current, location, redirectRules);
+      if (isExcludedUrl(target.href)) throw new Error('La redirección apunta a un dominio excluido del índice de Linden.');
       if (onRedirect) await onRedirect(target);
       current = target;
       continue;
