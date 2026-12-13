@@ -1,4 +1,4 @@
-name: Linden Web Preview (GitHub Pages)
+name: Linden Web Preview (GitHub Pages) # Excludes Wikipedia from all indexed results
 
 on:
   push:
