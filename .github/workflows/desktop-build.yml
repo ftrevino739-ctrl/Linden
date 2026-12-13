@@ -153,13 +153,14 @@ jobs:
           # Exercise the installed Rust launcher with a URL. Confirm the child is
           # the bundled Linden Gecko executable and uses the app-owned profile.
           $launchUrl = 'https://example.org/linden-windows-launch-smoke'
-          $launcher = Start-Process -FilePath $binary -ArgumentList @($launchUrl) -Wait -PassThru
-          if ($launcher.ExitCode -ne 0) { throw "Linden Rust launcher failed with exit code $($launcher.ExitCode)" }
+          # The launcher hands off to a long-running browser process. Do not
+          # wait for the browser window to close; verify the child process instead.
+          $launcher = Start-Process -FilePath $binary -ArgumentList @($launchUrl) -PassThru
           $profile = Join-Path $env:APPDATA 'Linden/GeckoProfile'
           $profilePreferences = Join-Path $profile 'user.js'
           if (!(Test-Path $profilePreferences)) { throw "Rust launcher did not prepare Linden's Gecko profile" }
           $launchedGecko = $null
-          for ($attempt = 0; $attempt -lt 50; $attempt++) {
+          for ($attempt = 0; $attempt -lt 100; $attempt++) {
             $launchedGecko = Get-CimInstance Win32_Process -Filter "Name='linden.exe'" |
               Where-Object {
                 $_.ExecutablePath -and
@@ -170,6 +171,7 @@ jobs:
             Start-Sleep -Milliseconds 100
           }
           if ($null -eq $launchedGecko) {
+            Stop-Process -Id $launcher.Id -Force -ErrorAction SilentlyContinue
             throw "Rust launcher did not start the bundled Gecko process with the requested URL."
           }
           try {
@@ -178,6 +180,7 @@ jobs:
             }
           } finally {
             Stop-Process -Id $launchedGecko.ProcessId -Force -ErrorAction SilentlyContinue
+            Stop-Process -Id $launcher.Id -Force -ErrorAction SilentlyContinue
           }
           $registered = Get-ItemPropertyValue -Path 'HKCU:\Software\RegisteredApplications' -Name 'Linden'
           if ($registered -ne 'Software\Linden\Linden\Capabilities') {
