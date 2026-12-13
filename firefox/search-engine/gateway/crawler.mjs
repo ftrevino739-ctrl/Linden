@@ -490,6 +490,13 @@ async function crawl() {
     }
   }
 
+  // Give configured seed pages priority over the saved discovery queue. This keeps
+  // newly added language-specific sources from waiting behind stale crawl links.
+  queueState.queue = [
+    ...queueState.queue.filter(item => item.source === 'seed'),
+    ...queueState.queue.filter(item => item.source !== 'seed')
+  ];
+
   // Discover new URLs from robots.txt Sitemap directives and conventional
   // sitemap locations even when the seed page itself is already indexed.
   for (const origin of seedOrigins) {
