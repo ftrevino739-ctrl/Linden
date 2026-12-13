@@ -423,6 +423,23 @@ mod tests {
     }
 
     #[test]
+    fn hola_query_returns_only_matching_linden_index_documents() {
+        let documents = [document(
+            "Hola, mundo",
+            "https://example.test/hola",
+            "Página de prueba del índice propio de Linden",
+            "Hola desde el índice local de Linden.",
+        )];
+
+        let results = rank_local_documents("hola", &documents, false, 30);
+
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].title, "Hola, mundo");
+        assert_eq!(results[0].url, "https://example.test/hola");
+        assert_eq!(results[0].engine, "Linden Index");
+    }
+
+    #[test]
     fn spanish_accents_match_unaccented_queries() {
         let documents = [document(
             "Búsqueda privada",
