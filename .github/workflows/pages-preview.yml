@@ -84,6 +84,7 @@ jobs:
           assert.equal(holaMatches.length, 1, 'Linden Pages ranking failed the deterministic hola query');
           assert.equal(holaMatches[0].document.url, 'https://example.test/hola');
           const liveHolaMatches = rank('hola', index.documents, false);
+          assert.ok(liveHolaMatches.length > 0, 'Real Linden index must return at least one crawled result for hola');
           const imageDocument = index.documents.find(document => Array.isArray(document.images) && document.images.length);
           if (imageDocument) {
             const imageQuery = String(imageDocument.title).trim().split(/\s+/).find(word => word.length > 2);
