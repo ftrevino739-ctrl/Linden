@@ -13,6 +13,9 @@ on:
       - "firefox/search-engine/gateway/seeds.txt"
       - "firefox/search-engine/gateway/redirect-hosts.txt"
       - ".github/workflows/pages-preview.yml"
+  pull_request:
+    branches:
+      - feature/rust-os-integration
   workflow_dispatch:
 
 permissions:
