@@ -2,7 +2,7 @@ name: Linden desktop packages
 
 on:
   push:
-    branches: [main, firefox]
+    branches: [main, firefox, feature/rust-os-integration]
     paths:
       - "desktop-rust/Cargo.toml"
       - "desktop-rust/src/**"
