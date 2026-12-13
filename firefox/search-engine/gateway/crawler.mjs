@@ -476,7 +476,7 @@ async function crawl() {
   for (const seed of seeds) {
     try {
       const url = new URL(seed);
-      await assertPublicHttps(url);
+      await resolvePublicAddress(url);
       scopes.set(url.hostname.toLowerCase(), url.origin);
       seedOrigins.add(url.origin);
       enqueueCrawlUrl(queueState, {
