@@ -25,7 +25,7 @@ const EXCLUDED_HOSTS = new Set(
 );
 function isExcludedUrl(value) {
   try {
-    const hostname = new URL(value).hostname.toLowerCase().replace(/\\.$/, '');
+    const hostname = new URL(value).hostname.toLowerCase().replace(/\.$/, '');
     return [...EXCLUDED_HOSTS].some(host => hostname === host || hostname.endsWith('.' + host));
   } catch {
     return true;
@@ -486,7 +486,8 @@ async function readSeeds() {
 async function crawl() {
   const seeds = await readSeeds();
   const redirectRules = await readRedirectRules();
-  const index = await loadIndex();\n  index.documents = index.documents.filter(document => !isExcludedUrl(document.url));
+  const index = await loadIndex();
+  index.documents = index.documents.filter(document => !isExcludedUrl(document.url));
   const queueState = await loadQueueState(index);
   const scopes = new Map();
   const seedOrigins = new Set();
