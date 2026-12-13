@@ -1,16 +1,15 @@
 # LindenBot crawl seeds. HTTPS only; robots.txt and public-IP checks are enforced.
-# Spanish-language seeds to make Spanish queries such as «holla» discoverable.
+# Own content sources. No Wikipedia, no external search engines, no Fundéu.
 https://developer.mozilla.org/es/docs/Web/JavaScript
 https://developer.mozilla.org/es/docs/Web
-https://developer.mozilla.org/es/docs/Learn
-https://www.fundeu.es/consulta/hola-nombre-1618/
-https://www.fundeu.es/
+https://developer.mozilla.org/es/docs/Learn_web_development
+https://developer.mozilla.org/es/docs/Web/HTML
 https://developer.mozilla.org/en-US/docs/Web/HTML
 https://developer.mozilla.org/en-US/docs/Web/CSS
-https://support.mozilla.org/es/
-https://www.rust-lang.org/es/
+https://www.rust-lang.org/
 https://doc.rust-lang.org/book/
 https://docs.github.com/es
 https://www.w3.org/
-https://www.python.org/
+https://www.python.org/doc/
 https://www.kernel.org/
+https://developer.mozilla.org/es/
