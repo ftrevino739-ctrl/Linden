@@ -37,7 +37,7 @@ for (const document of raw.documents || []) {
     url: document.url,
     title: clip(document.title, 180),
     description: clip(document.description, 400),
-    content: clip(document.content, 2200),
+    content: clip(document.content, 5000),
     images: (Array.isArray(document.images) ? document.images : [])
       .filter(image => image?.imageUrl && String(image.imageUrl).startsWith('https://'))
       .slice(0, 4)
