@@ -2,6 +2,7 @@
 # Own content sources. No Wikipedia, no external search engines, no Fundéu.
 # Tech / docs (existing)
 https://developer.mozilla.org/es/docs/Web/JavaScript
+https://developer.mozilla.org/es/docs/Web/JavaScript/Guide/Introduction
 https://developer.mozilla.org/es/docs/Web
 https://developer.mozilla.org/es/docs/Learn_web_development
 https://developer.mozilla.org/es/docs/Web/HTML
@@ -28,10 +29,5 @@ https://archive.org/
 https://www.gutenberg.org/
 https://commons.wikimedia.org/wiki/Main_Page
 # Spanish / Mexico-oriented
-https://www.bbc.com/mundo/topics/c2dwq9z8n8xt
 https://elpais.com/mexico/
 https://www.proceso.com.mx/
-# Images & media-friendly
-https://unsplash.com/
-https://www.pexels.com/
-https://archive.org/details/movies

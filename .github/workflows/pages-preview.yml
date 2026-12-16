@@ -17,9 +17,11 @@ on:
     branches:
       - feature/rust-os-integration
   workflow_dispatch:
+  schedule:
+    - cron: '17 7 * * *'
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -30,24 +32,31 @@ concurrency:
 jobs:
   build:
     name: Validate static web preview
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[linden-index]')
     runs-on: ubuntu-latest
     steps:
       - name: Check out Linden
         uses: actions/checkout@v4
-      - name: Restore Linden search index cache
-        uses: actions/cache@v4
         with:
-          path: .linden-data
-          key: linden-index-${{ github.ref_name }}-${{ github.run_id }}
-          restore-keys: |
-            linden-index-${{ github.ref_name }}-
+          ref: feature/rust-os-integration
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Restore the index stored in the repository
+        run: |
+          set -euo pipefail
+          mkdir -p .linden-data firefox/search-engine/gateway/state
+          if [ -s web-demo/search-index.json ]; then
+            cp web-demo/search-index.json .linden-data/index.json
+          fi
+          if [ -s firefox/search-engine/gateway/state/crawl-queue.json ]; then
+            cp firefox/search-engine/gateway/state/crawl-queue.json .linden-data/crawl-queue.json
+          fi
       - name: Crawl pages into Linden's own index
         env:
           LINDEN_INDEX_PATH: ${{ github.workspace }}/.linden-data/index.json
           LINDEN_QUEUE_PATH: ${{ github.workspace }}/.linden-data/crawl-queue.json
           LINDEN_SEEDS_PATH: ${{ github.workspace }}/firefox/search-engine/gateway/seeds.txt
-          LINDEN_CRAWL_MAX_PAGES: 18
-          LINDEN_EXCLUDED_HOSTS: wikipedia.org
+          LINDEN_CRAWL_MAX_PAGES: 12
+          LINDEN_EXCLUDED_HOSTS: wikipedia.org,fundeu.es
         run: |
           set -euo pipefail
           mkdir -p .linden-data web-demo
@@ -55,7 +64,10 @@ jobs:
           if [ ! -s "$LINDEN_INDEX_PATH" ]; then
             printf '{"version":1,"updatedAt":null,"documents":[]}' > "$LINDEN_INDEX_PATH"
           fi
+          node firefox/search-engine/gateway/compact-index.mjs
           cp "$LINDEN_INDEX_PATH" web-demo/search-index.json
+          mkdir -p firefox/search-engine/gateway/state
+          cp "$LINDEN_QUEUE_PATH" firefox/search-engine/gateway/state/crawl-queue.json
           python3 -m json.tool web-demo/search-index.json > /dev/null
           node --input-type=module - <<'NODE'
           import fs from 'node:fs';
@@ -166,6 +178,20 @@ jobs:
           test "$(identify -format '%wx%h' web-demo/assets/linden-icon-180.png)" = "180x180"
           test "$(identify -format '%wx%h' web-demo/assets/linden-icon-192.png)" = "192x192"
           test "$(identify -format '%wx%h' web-demo/assets/linden-icon-512.png)" = "512x512"
+
+      - name: Save the index back into the repository
+        if: github.event_name != 'pull_request'
+        run: |
+          set -euo pipefail
+          git config user.name "linden-bot"
+          git config user.email "41898282+linden-bot@users.noreply.github.com"
+          git add web-demo/search-index.json firefox/search-engine/gateway/state/crawl-queue.json
+          if git diff --cached --quiet; then
+            echo "Index unchanged."
+            exit 0
+          fi
+          git commit -m "Update Linden search index [linden-index]"
+          git push origin HEAD:feature/rust-os-integration
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4
         with:
