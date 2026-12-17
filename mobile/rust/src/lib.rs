@@ -281,28 +281,28 @@ pub fn resolve_input(input: &str) -> String {
         return format!("{SEARCH_ORIGIN}/search?q=");
     }
 
-    if let Ok(url) = Url::parse(value) {
-        if matches!(url.scheme(), "http" | "https") && url.host_str().is_some() {
-            return url.to_string();
-        }
+    if let Ok(url) = Url::parse(value)
+        && matches!(url.scheme(), "http" | "https")
+        && url.host_str().is_some()
+    {
+        return url.to_string();
     }
 
     let candidate = format!("https://{value}");
-    if let Ok(url) = Url::parse(&candidate) {
-        if !value.chars().any(char::is_whitespace)
-            && url.host_str().is_some()
-            && (is_loopback(url.host_str()) || value.contains('.') || value.contains(':'))
+    if let Ok(url) = Url::parse(&candidate)
+        && !value.chars().any(char::is_whitespace)
+        && url.host_str().is_some()
+        && (is_loopback(url.host_str()) || value.contains('.') || value.contains(':'))
+    {
+        let target = if is_loopback(url.host_str()) {
+            format!("http://{value}")
+        } else {
+            url.to_string()
+        };
+        if let Ok(target_url) = Url::parse(&target)
+            && target_url.host_str().is_some()
         {
-            let target = if is_loopback(url.host_str()) {
-                format!("http://{value}")
-            } else {
-                url.to_string()
-            };
-            if let Ok(target_url) = Url::parse(&target)
-                && target_url.host_str().is_some()
-            {
-                return target_url.to_string();
-            }
+            return target_url.to_string();
         }
     }
 

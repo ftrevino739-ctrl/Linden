@@ -57,10 +57,9 @@ class GeckoBuildTests(unittest.TestCase):
         required = (
             "ac_add_options --enable-project=browser",
             "ac_add_options --enable-artifact-builds",
-            "ac_add_options --with-app-name=linden",
+            "ac_add_options --with-app-name=firefox",
             "ac_add_options --with-app-basename=Linden",
             "export MOZ_APP_VENDOR=Linden",
-            "export MOZ_APP_PROFILE=linden",
             "ac_add_options --with-branding=browser/branding/linden",
             "mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-linden",
             "mk_add_options MOZ_PARALLEL_BUILD=2",
