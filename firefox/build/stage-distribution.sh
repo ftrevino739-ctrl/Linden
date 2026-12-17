@@ -70,6 +70,8 @@ profile_chrome_directory="$resource_directory/browser/defaults/profile/chrome"
 mkdir -p "$extension_directory" "$profile_chrome_directory"
 install -m 0644 "$repository_root/firefox/distribution/distribution.ini" \
   "$distribution_directory/distribution.ini"
+install -m 0644 "$repository_root/firefox/distribution/policies.json" \
+  "$distribution_directory/policies.json"
 install -m 0644 "$signed_xpi" "$extension_directory/$addon_id.xpi"
 install -m 0644 "$repository_root/firefox/theme/userChrome.css" \
   "$profile_chrome_directory/userChrome.css"

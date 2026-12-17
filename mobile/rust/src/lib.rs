@@ -289,16 +289,29 @@ pub fn resolve_input(input: &str) -> String {
 
     let candidate = format!("https://{value}");
     if let Ok(url) = Url::parse(&candidate) {
-        if value.contains('.')
-            && !value.chars().any(char::is_whitespace)
+        if !value.chars().any(char::is_whitespace)
             && url.host_str().is_some()
+            && (is_loopback(url.host_str()) || value.contains('.') || value.contains(':'))
         {
-            return url.to_string();
+            let target = if is_loopback(url.host_str()) {
+                format!("http://{value}")
+            } else {
+                url.to_string()
+            };
+            if let Ok(target_url) = Url::parse(&target)
+                && target_url.host_str().is_some()
+            {
+                return target_url.to_string();
+            }
         }
     }
 
     let encoded = url::form_urlencoded::byte_serialize(value.as_bytes()).collect::<String>();
     format!("{SEARCH_ORIGIN}/search?q={encoded}")
+}
+
+fn is_loopback(host: Option<&str>) -> bool {
+    matches!(host, Some("localhost" | "127.0.0.1" | "::1" | "[::1]"))
 }
 
 fn escape_html(value: &str) -> String {
@@ -321,7 +334,7 @@ pub fn render_search_html(query: &str, _provider_json: &str) -> String {
         let encoded_query =
             url::form_urlencoded::byte_serialize(query.as_bytes()).collect::<String>();
         format!(
-            r#"<article class="result"><a href="https://www.mojeek.com/search?q={}" target="_blank" rel="noopener noreferrer">Buscar en la web: {}</a><p>Resultados web generales proporcionados por Mojeek.</p></article>"#,
+            r#"<article class="result"><a href="https://ftrevino739-ctrl.github.io/Linden/web-demo/search?q={}">Resultado de Linden: {}</a><p>La búsqueda usa solo el índice propio de Linden.</p></article>"#,
             escape_html(&encoded_query),
             escaped_query
         )
@@ -595,6 +608,11 @@ mod tests {
     }
 
     #[test]
+    fn localhost_with_a_port_opens_locally() {
+        assert_eq!(resolve_input("localhost:3000"), "http://localhost:3000/");
+    }
+
+    #[test]
     fn ordinary_text_uses_lindens_search_route() {
         assert_eq!(
             resolve_input("linden browser"),
@@ -636,7 +654,8 @@ mod tests {
     #[test]
     fn mobile_search_uses_general_web_results_and_escapes_query_text() {
         let html = render_search_html("<script>alert(1)</script>", "");
-        assert!(html.contains("https://www.mojeek.com/search?q="));
+        assert!(html.contains("https://ftrevino739-ctrl.github.io/Linden/web-demo/search?q="));
+        assert!(!html.to_ascii_lowercase().contains("mojeek"));
         assert!(html.contains("&lt;script&gt;"));
         assert!(!html.contains("<script>alert(1)</script>"));
     }

@@ -52,14 +52,31 @@ pub fn resolve_input(input: &str, template: &str) -> AddressAction {
 
     let candidate = format!("https://{value}");
     if let Ok(url) = Url::parse(&candidate)
-        && value.contains('.')
         && !value.chars().any(char::is_whitespace)
         && url.host_str().is_some()
+        && is_navigable_host(&url, value)
     {
-        return AddressAction::Navigate(url.to_string());
+        let target = if is_loopback(url.host_str()) {
+            format!("http://{value}")
+        } else {
+            url.to_string()
+        };
+        if let Ok(target_url) = Url::parse(&target)
+            && target_url.host_str().is_some()
+        {
+            return AddressAction::Navigate(target_url.to_string());
+        }
     }
 
     AddressAction::Search(search_url(value, template))
+}
+
+fn is_navigable_host(url: &Url, raw: &str) -> bool {
+    is_loopback(url.host_str()) || raw.contains('.') || raw.contains(':')
+}
+
+fn is_loopback(host: Option<&str>) -> bool {
+    matches!(host, Some("localhost" | "127.0.0.1" | "::1" | "[::1]"))
 }
 
 #[cfg(test)]
@@ -109,6 +126,14 @@ mod tests {
         assert_eq!(
             resolve_input(input, "https://search.invalid/?q={query}"),
             AddressAction::Navigate(expected)
+        );
+    }
+
+    #[test]
+    fn local_port_opens_as_a_local_url() {
+        assert_eq!(
+            resolve_input("localhost:3000", "https://search.invalid/?q={query}"),
+            AddressAction::Navigate("http://localhost:3000/".into())
         );
     }
 
