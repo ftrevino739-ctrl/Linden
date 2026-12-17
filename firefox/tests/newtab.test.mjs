@@ -53,7 +53,7 @@ test("GitHub Pages is a Linden search home with news below the search", () => {
   assert.match(workflow, /web-demo\/search-index\.json/);
   const serviceWorker = fs.readFileSync(path.join(root, "web-demo", "sw.js"), "utf8");
   assert.match(serviceWorker, /requestUrl\.pathname\.endsWith\("\/search-index\.json"\)/);
-  assert.match(serviceWorker, /CACHE_NAME = "linden-pages-shell-v6"/);
+  assert.match(serviceWorker, /CACHE_NAME = "linden-pages-shell-v7"/);
   const settings = fs.readFileSync(path.join(root, "desktop-rust", "src", "settings.rs"), "utf8");
   assert.ok(settings.includes("Linden/search?q={query}"));
   assert.doesNotMatch(pages + script, /mojeek|qwant|searxng|search\.brave\.com|google\.com\/search|bing\.com\/search/i);
@@ -946,10 +946,27 @@ test("Linden Pages uses its own /search route for every web query", () => {
   const settings = fs.readFileSync(path.join(root, "desktop-rust", "src", "settings.rs"), "utf8");
   const android = fs.readFileSync(path.join(root, "mobile", "android", "app", "src", "main", "java", "io", "linden", "browser", "MainActivity.kt"), "utf8");
   const ios = fs.readFileSync(path.join(root, "mobile", "ios", "Linden", "BrowserScreen.swift"), "utf8");
-  assert.match(app, /new URL\(assetRoot\+"search"/);
+  assert.match(app, /new URL\(assetRoot\+"search\/"/);
   assert.match(app, /destination\.searchParams\.set\("q",query\)/);
   assert.ok(settings.includes("Linden/search?q={query}"));
   assert.match(android, /Linden\/search/);
   assert.match(ios, /Linden\/search/);
+});
+test("Pages address bar opens hosts and searches ordinary words", () => {
+  const app = fs.readFileSync(path.join(root, "web-demo", "app.js"), "utf8");
+  const start = app.indexOf("function safeUrl(");
+  const end = app.indexOf("function rank(", start);
+  assert.ok(start >= 0 && end > start);
+  const { directWebUrl } = new Function(app.slice(start, end) + "\nreturn { directWebUrl };")();
+  assert.equal(directWebUrl("youtube.com"), "https://youtube.com/");
+  assert.equal(directWebUrl("https://github.com"), "https://github.com/");
+  assert.equal(directWebUrl("www.wikipedia.org"), "https://www.wikipedia.org/");
+  assert.equal(directWebUrl("https://example.com"), "https://example.com/");
+  assert.equal(directWebUrl("localhost:3000"), "http://localhost:3000/");
+  assert.equal(directWebUrl("127.0.0.1:8080"), "http://127.0.0.1:8080/");
+  assert.equal(directWebUrl("youtube"), "");
+  assert.equal(directWebUrl("perro"), "");
+  assert.equal(directWebUrl("mejores navegadores para Linux"), "");
+  assert.equal(directWebUrl("cómo instalar VS Code"), "");
 });
 // Tests above pin the browser to Linden-named Gecko binaries.

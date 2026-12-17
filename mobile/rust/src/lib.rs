@@ -450,15 +450,15 @@ pub unsafe extern "C" fn linden_string_free(value: *mut c_char) {
 #[cfg(target_os = "android")]
 mod android {
     use super::{
-        add_bookmark, clear_history, list_bookmarks, list_history, record_history,
-        remove_bookmark, render_search_html, resolve_input,
+        add_bookmark, clear_history, list_bookmarks, list_history, record_history, remove_bookmark,
+        render_search_html, resolve_input,
     };
-    use std::path::{Path, PathBuf};
     use jni::{
         JNIEnv,
         objects::{JClass, JString},
         sys::jstring,
     };
+    use std::path::{Path, PathBuf};
 
     fn read_argument(env: &mut JNIEnv, value: &JString) -> Result<String, String> {
         env.get_string(value)
@@ -524,8 +524,7 @@ mod android {
         _class: JClass,
         path: JString,
     ) -> jstring {
-        let result = read_argument(&mut env, &path)
-            .and_then(|path| list_history(Path::new(&path)));
+        let result = read_argument(&mut env, &path).and_then(|path| list_history(Path::new(&path)));
         match result {
             Ok(value) => into_jstring(&mut env, value),
             Err(_) => std::ptr::null_mut(),
@@ -538,8 +537,8 @@ mod android {
         _class: JClass,
         path: JString,
     ) -> jstring {
-        let result = read_argument(&mut env, &path)
-            .and_then(|path| clear_history(Path::new(&path)));
+        let result =
+            read_argument(&mut env, &path).and_then(|path| clear_history(Path::new(&path)));
         into_jstring(&mut env, status_string(result))
     }
 
@@ -566,8 +565,8 @@ mod android {
         _class: JClass,
         path: JString,
     ) -> jstring {
-        let result = read_argument(&mut env, &path)
-            .and_then(|path| list_bookmarks(Path::new(&path)));
+        let result =
+            read_argument(&mut env, &path).and_then(|path| list_bookmarks(Path::new(&path)));
         match result {
             Ok(value) => into_jstring(&mut env, value),
             Err(_) => std::ptr::null_mut(),
@@ -605,6 +604,20 @@ mod tests {
     #[test]
     fn a_domain_gets_https() {
         assert_eq!(resolve_input("example.org"), "https://example.org/");
+    }
+
+    #[test]
+    fn words_search_and_hosts_navigate() {
+        assert_eq!(
+            resolve_input("youtube"),
+            "https://example.org/search?q=youtube"
+        );
+        assert_eq!(resolve_input("youtube.com"), "https://youtube.com/");
+        assert_eq!(resolve_input("127.0.0.1:8080"), "http://127.0.0.1:8080/");
+        assert_eq!(
+            resolve_input("mejores navegadores"),
+            "https://example.org/search?q=mejores+navegadores"
+        );
     }
 
     #[test]

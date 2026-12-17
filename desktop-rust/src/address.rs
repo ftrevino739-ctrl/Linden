@@ -130,6 +130,41 @@ mod tests {
     }
 
     #[test]
+    fn single_words_stay_searches_and_domains_navigate() {
+        let template = "https://search.invalid/?q={query}";
+        assert_eq!(
+            resolve_input("youtube", template),
+            AddressAction::Search("https://search.invalid/?q=youtube".into())
+        );
+        assert_eq!(
+            resolve_input("perro", template),
+            AddressAction::Search("https://search.invalid/?q=perro".into())
+        );
+        assert_eq!(
+            resolve_input("youtube.com", template),
+            AddressAction::Navigate("https://youtube.com/".into())
+        );
+        assert_eq!(
+            resolve_input("www.wikipedia.org", template),
+            AddressAction::Navigate("https://www.wikipedia.org/".into())
+        );
+        assert_eq!(
+            resolve_input("https://github.com", template),
+            AddressAction::Navigate("https://github.com/".into())
+        );
+        assert_eq!(
+            resolve_input("127.0.0.1:8080", template),
+            AddressAction::Navigate("http://127.0.0.1:8080/".into())
+        );
+        assert_eq!(
+            resolve_input("mejores navegadores para Linux", template),
+            AddressAction::Search(
+                "https://search.invalid/?q=mejores%20navegadores%20para%20Linux".into()
+            )
+        );
+    }
+
+    #[test]
     fn local_port_opens_as_a_local_url() {
         assert_eq!(
             resolve_input("localhost:3000", "https://search.invalid/?q={query}"),
