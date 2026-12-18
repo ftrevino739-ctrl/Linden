@@ -1,9 +1,7 @@
-use serde::{de::DeserializeOwned, Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{
     error::Error,
-    fmt,
-    fs,
-    io,
+    fmt, fs, io,
     path::{Path, PathBuf},
 };
 
@@ -69,14 +67,47 @@ pub fn load<T: DeserializeOwned>(path: &Path) -> Result<Option<T>, StorageError>
 /// same filesystem allows the tempfile crate to use an atomic replacement.
 pub fn save<T: Serialize>(path: &Path, value: &T) -> Result<(), StorageError> {
     let bytes = serde_json::to_vec_pretty(value).map_err(StorageError::InvalidData)?;
-    let parent = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    let parent = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
     fs::create_dir_all(parent)?;
     let mut temporary = tempfile::NamedTempFile::new_in(parent)?;
     use io::Write;
     temporary.write_all(&bytes)?;
     temporary.as_file().sync_all()?;
-    temporary.persist(path).map_err(|error| StorageError::Io(error.error))?;
+    temporary
+        .persist(path)
+        .map_err(|error| StorageError::Io(error.error))?;
     Ok(())
+}
+
+/// Creates a directory for browser data and restricts it to the current
+/// user on Unix platforms. Gecko profiles contain cookies, history and other
+/// browsing data, so they must not be readable by other local accounts.
+pub fn ensure_private_dir(path: &Path) -> io::Result<()> {
+    fs::create_dir_all(path)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(path, fs::Permissions::from_mode(0o700))?;
+    }
+    Ok(())
+}
+
+fn linux_data_dir(xdg_data_home: Option<PathBuf>, home: Option<PathBuf>) -> io::Result<PathBuf> {
+    if let Some(base) = xdg_data_home.filter(|path| path.is_absolute()) {
+        return Ok(base.join("linden"));
+    }
+
+    if let Some(home) = home.filter(|path| path.is_absolute()) {
+        return Ok(home.join(".local/share/linden"));
+    }
+
+    Err(io::Error::new(
+        io::ErrorKind::NotFound,
+        "an absolute XDG_DATA_HOME or HOME directory is required",
+    ))
 }
 
 pub fn data_dir() -> io::Result<PathBuf> {
@@ -91,13 +122,13 @@ pub fn data_dir() -> io::Result<PathBuf> {
             .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "HOME missing"))?
             .join("Library/Application Support/Linden")
     } else {
-        std::env::var_os("XDG_DATA_HOME")
-            .map(PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share")))
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "data directory missing"))?
-            .join("linden")
+        linux_data_dir(
+            std::env::var_os("XDG_DATA_HOME").map(PathBuf::from),
+            std::env::var_os("HOME").map(PathBuf::from),
+        )?
     };
-    fs::create_dir_all(&path)?;
+
+    ensure_private_dir(&path)?;
     Ok(path)
 }
 
@@ -105,6 +136,45 @@ pub fn data_dir() -> io::Result<PathBuf> {
 mod tests {
     use super::*;
     use tempfile::tempdir;
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_data_directory_ignores_relative_xdg_override() {
+        assert_eq!(
+            linux_data_dir(
+                Some(PathBuf::from("relative/data")),
+                Some(PathBuf::from("/home/fernando")),
+            )
+            .unwrap(),
+            PathBuf::from("/home/fernando/.local/share/linden"),
+        );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_data_directory_prefers_absolute_xdg_override() {
+        assert_eq!(
+            linux_data_dir(
+                Some(PathBuf::from("/mnt/private-data")),
+                Some(PathBuf::from("/home/fernando")),
+            )
+            .unwrap(),
+            PathBuf::from("/mnt/private-data/linden"),
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn private_directories_are_not_accessible_to_other_users() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let directory = tempdir().unwrap();
+        let private_path = directory.path().join("linden-profile");
+        ensure_private_dir(&private_path).unwrap();
+
+        let mode = fs::metadata(private_path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o700);
+    }
 
     #[test]
     fn records_serialize() {
@@ -138,8 +208,16 @@ mod tests {
     fn save_creates_parent_and_replaces_existing_file() {
         let directory = tempdir().unwrap();
         let path = directory.path().join("nested").join("settings.json");
-        let first = Visit { url: "https://first.example".into(), title: "First".into(), visited_at: 1 };
-        let second = Visit { url: "https://second.example".into(), title: "Second".into(), visited_at: 2 };
+        let first = Visit {
+            url: "https://first.example".into(),
+            title: "First".into(),
+            visited_at: 1,
+        };
+        let second = Visit {
+            url: "https://second.example".into(),
+            title: "Second".into(),
+            visited_at: 2,
+        };
 
         save(&path, &first).unwrap();
         save(&path, &second).unwrap();

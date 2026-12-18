@@ -109,9 +109,7 @@ fn frequencies(tokens: &[String]) -> BTreeMap<String, usize> {
 fn contains_phrase(tokens: &[String], phrase: &[String]) -> bool {
     !phrase.is_empty()
         && phrase.len() <= tokens.len()
-        && tokens
-            .windows(phrase.len())
-            .any(|window| window == phrase)
+        && tokens.windows(phrase.len()).any(|window| window == phrase)
 }
 
 fn bm25(
@@ -124,8 +122,7 @@ fn bm25(
     let mut score = 0.0;
     const K1: f64 = 1.2;
     const B: f64 = 0.68;
-    let length_normalization =
-        1.0 - B + B * field_length as f64 / average_length.max(1.0);
+    let length_normalization = 1.0 - B + B * field_length as f64 / average_length.max(1.0);
 
     for (term, frequency) in field_counts {
         let Some(idf) = inverse_document_frequency.get(term) else {
@@ -136,13 +133,40 @@ fn bm25(
         }
 
         let term_frequency = *frequency as f64;
-        score += idf
-            * weight
-            * (term_frequency * (K1 + 1.0))
+        score += idf * weight * (term_frequency * (K1 + 1.0))
             / (term_frequency + K1 * length_normalization);
     }
 
     score
+}
+
+fn generic_page_penalty(url: &str, title: &str) -> f64 {
+    let mut penalty = 0.0;
+    if let Ok(parsed) = Url::parse(url) {
+        let depth = parsed
+            .path()
+            .split('/')
+            .filter(|part| !part.is_empty())
+            .count();
+        if depth == 0 {
+            penalty += 9.0;
+        }
+    }
+    let normalized = normalize_text(title);
+    if matches!(
+        normalized.as_str(),
+        "actualidad"
+            | "news"
+            | "home"
+            | "inicio"
+            | "portada"
+            | "bbc news"
+            | "bbc culture"
+            | "international"
+    ) {
+        penalty += 8.0;
+    }
+    penalty
 }
 
 fn normalized_url(value: &str) -> String {
@@ -221,9 +245,7 @@ pub fn rank_local_documents(
         .iter()
         .map(|term| {
             let frequency = *document_frequency.get(term).unwrap_or(&0) as f64;
-            let inverse = (1.0
-                + (total_documents - frequency + 0.5) / (frequency + 0.5))
-                .ln();
+            let inverse = (1.0 + (total_documents - frequency + 0.5) / (frequency + 0.5)).ln();
             (term.clone(), inverse)
         })
         .collect();
@@ -297,6 +319,7 @@ pub fn rank_local_documents(
         if entry.title_tokens.join(" ") == normalized_query {
             score += 6.0;
         }
+        score -= generic_page_penalty(&entry.document.url, &entry.document.title);
 
         let document = entry.document;
         if !images_only {
@@ -427,6 +450,23 @@ mod tests {
             content: content.into(),
             images: Vec::new(),
         }
+    }
+
+    #[test]
+    fn hola_query_returns_only_matching_linden_index_documents() {
+        let documents = [document(
+            "Hola, mundo",
+            "https://example.test/hola",
+            "Página de prueba del índice propio de Linden",
+            "Hola desde el índice local de Linden.",
+        )];
+
+        let results = rank_local_documents("hola", &documents, false, 30);
+
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].title, "Hola, mundo");
+        assert_eq!(results[0].url, "https://example.test/hola");
+        assert_eq!(results[0].engine, "Linden Index");
     }
 
     #[test]

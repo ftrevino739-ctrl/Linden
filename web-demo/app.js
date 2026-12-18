@@ -1,0 +1,105 @@
+(() => {
+"use strict";
+const form=document.querySelector("#search-form"),input=document.querySelector("#query");
+const results=document.querySelector("#results"),newsList=document.querySelector("#news-list");
+const newsSection=document.querySelector("#news"),tools=document.querySelector("#search-tools");
+const status=document.querySelector("#search-status"),tabs=[...document.querySelectorAll("[data-category]")];
+let category="general",indexPromise;
+const searchRoute=location.pathname.endsWith("/search")||location.pathname.endsWith("/search/");
+const assetRoot=searchRoute?"../":"./";
+const normalize=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("es-MX").replace(/[^\p{L}\p{N}]+/gu," ").trim();
+const tokens=value=>[...new Set(normalize(value).split(/\s+/).filter(word=>word.length>2&&!["para","con","por","del","las","los","una","que","the","and","for","with","from"].includes(word)))];
+function loadIndex(){if(!indexPromise)indexPromise=fetch(assetRoot+"search-index.json",{headers:{Accept:"application/json"},cache:"no-cache"}).then(r=>{if(!r.ok)throw Error("El índice de Linden no está disponible.");return r.json()}).then(v=>{if(!Array.isArray(v.documents))throw Error("El índice de Linden no es válido.");return v.documents});return indexPromise}
+function safeUrl(value){try{const u=new URL(String(value||""));return ["https:","http:"].includes(u.protocol)&&u.hostname&&!u.username&&!u.password?u.href:""}catch{return ""}}
+function directWebUrl(value){const raw=String(value||"").trim();if(!raw||/\s/.test(raw))return "";if(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw))return safeUrl(raw);if(/^(?:localhost|127\.0\.0\.1)(?::\d+)?(?:[/?#].*)?$/i.test(raw))return safeUrl("http://"+raw);return /^(?:(?:[a-z0-9-]+\.)+[a-z]{2,}|(?:\d{1,3}\.){3}\d{1,3})(?::\d+)?(?:[/?#].*)?$/i.test(raw)?safeUrl("https://"+raw):""}
+function rank(query,documents,imagesOnly){
+ const terms=tokens(query);if(!terms.length)return [];
+ const docs=documents.map(document=>{const title=tokens(document.title),description=tokens(document.description),content=tokens(document.content),images=Array.isArray(document.images)?document.images:[];return {document,title,description,content,images,all:new Set([...title,...description,...content])}});
+ const df=new Map(terms.map(term=>[term,docs.filter(d=>d.all.has(term)).length])),total=Math.max(1,docs.length),full=[],partial=[];
+ const generic=document=>{const title=normalize(document.title);if(["actualidad","news","home","inicio","portada","bbc news","bbc culture","international"].includes(title))return true;try{const parts=new URL(document.url).pathname.split("/").filter(Boolean);if(!parts.length)return true;if(parts.length===1&&/^(news|mundo|es|en|international|culture|actualidad|home)$/i.test(parts[0]))return true}catch{}return false};
+ for(const d of docs){if(imagesOnly&&!d.images.length)continue;const matched=terms.filter(t=>d.all.has(t));if(!matched.length)continue;
+  const inTitle=terms.some(t=>d.title.includes(t));const contentHits=terms.reduce((n,t)=>n+d.content.filter(x=>x===t).length,0);
+  if(generic(d.document)&&!inTitle)continue;
+  let score=0;for(const term of matched){const idf=Math.log(1+(total-(df.get(term)||0)+.5)/((df.get(term)||0)+.5));const count=list=>list.filter(x=>x===term).length;score+=idf*(7*count(d.title)+3.2*count(d.description)+.75*count(d.content))}
+  score+=matched.length/terms.length*2.5;const phrase=terms.join(" ");if(d.title.join(" ").includes(phrase))score+=11;if(d.description.join(" ").includes(phrase))score+=4.5;if(d.content.join(" ").includes(phrase))score+=1.6;if(imagesOnly)score+=Math.min(d.images.length,4)*.25;
+  try{const parts=new URL(d.document.url).pathname.split("/").filter(Boolean);if(parts.length<3&&!/\d{4}/.test(d.document.url))score-=2.2;if(/\/(about|people|legal|mentions-legales|contact|tag|author|category)(\/|$)/i.test(d.document.url))score-=6;if(/\/\d{4}\/\d{1,2}\//.test(d.document.url))score+=2.2}catch{}
+  if(!inTitle&&contentHits<2)continue;
+  const phraseInField=d.title.join(" ").includes(phrase)||d.description.join(" ").includes(phrase)||d.content.join(" ").includes(phrase);
+  const focused=terms.length<2||terms.every(t=>d.title.includes(t))||terms.every(t=>d.description.includes(t))||(phraseInField&&inTitle);
+  const complete=matched.length===terms.length&&focused;if(!complete){if(generic(d.document)||score<2.4||!inTitle)continue;partial.push({document:d.document,score,terms,partial:true});continue}
+  if(generic(d.document))score-=6;if(score<.9)continue;full.push({document:d.document,score,terms,partial:false})}
+ const byScore=(a,b)=>b.score-a.score||String(a.document.title).localeCompare(String(b.document.title));
+ return [...full.sort(byScore),...partial.sort(byScore)].slice(0,30)
+}
+function resultCard(item){
+ const href=safeUrl(item.document.url);if(!href)return null;const article=document.createElement("article");
+ article.className=category==="images"?"result result-image":"result";
+ if(category==="images"&&item.document.images?.length){const src=safeUrl(item.document.images[0].imageUrl);if(src){const image=document.createElement("img");image.src=src;image.alt=item.document.images[0].alt||"";image.loading="lazy";image.referrerPolicy="no-referrer";article.append(image)}}
+ const domain=document.createElement("div");domain.className="result-url";const parsed=new URL(href);domain.textContent=parsed.hostname.replace(/^www\./,"")+parsed.pathname.replace(/\/$/,"");
+ const link=document.createElement("a");link.href=href;link.textContent=item.document.title||href;
+ article.append(domain,link);
+ const published=item.document.publishedAt||"";
+ const crawled=item.document.crawledAt||"";
+ if(published){const date=document.createElement("time");date.className="result-date";date.dateTime=published;date.textContent=formatDate(published);article.append(date)}
+ else if(crawled){const date=document.createElement("time");date.className="result-date";date.dateTime=crawled;date.textContent="Rastreado el "+formatDate(crawled);article.append(date)}
+ const snippetText=matchingSnippet(item.document,item.terms||tokens(input.value));
+ if(snippetText){const snippet=document.createElement("p");snippet.textContent=snippetText;article.append(snippet)}return article
+}
+function formatDate(value){const parsedDate=new Date(value);return Number.isNaN(parsedDate.getTime())?String(value):new Intl.DateTimeFormat("es-MX",{day:"numeric",month:"short",year:"numeric"}).format(parsedDate)}
+function matchingSnippet(document,terms){
+ const source=String(document.content||document.description||"").replace(/\s+/g," ").trim();
+ if(!source)return "";
+ const folded=normalize(source);
+ let at=-1;
+ for(const term of terms||[]){const found=folded.indexOf(term);if(found>=0&&(at<0||found<at))at=found}
+ if(at<0)return source.slice(0,240);
+ const start=Math.max(0,at-80);
+ return (start?"…":"")+source.slice(start,start+260).trim()+(start+260<source.length?"…":"");
+}
+async function runSearch(updateUrl=true){
+ const query=input.value.trim();if(!query)return;
+ const directUrl=directWebUrl(query);if(directUrl){location.assign(directUrl);return}
+ document.body.classList.add("searching");
+ if(!searchRoute){
+  const destination=new URL(assetRoot+"search/",location.href);
+  if(!destination.pathname.endsWith("/"))destination.pathname+="/";
+  destination.searchParams.set("q",query);
+  if(category!=="general")destination.searchParams.set("category",category);
+  location.assign(destination.toString());
+  return;
+ }
+ if(updateUrl)history.pushState({query,category},"","?q="+encodeURIComponent(query)+(category==="general"?"":"&category="+category));
+ tools.hidden=false;newsSection.hidden=true;results.replaceChildren();status.textContent="Buscando en el índice de Linden…";
+ tabs.forEach(t=>t.setAttribute("aria-pressed",String(t.dataset.category===category)));
+ try{const documents=await loadIndex(),matches=rank(query,documents,category==="images"),fragment=document.createDocumentFragment();
+ const full=matches.filter(item=>!item.partial),partial=matches.filter(item=>item.partial);
+ for(const item of full){const card=resultCard(item);if(card)fragment.append(card)}
+ if(partial.length){const heading=document.createElement("h2");heading.className="partial-heading";heading.textContent=full.length?"Coincidencias parciales":"Solo hay coincidencias parciales";fragment.append(heading);for(const item of partial){const card=resultCard(item);if(card){card.classList.add("result-partial");fragment.append(card)}}}
+ if(matches.length){results.replaceChildren(fragment);status.textContent=full.length+" resultados · "+partial.length+" parciales · Índice propio de Linden · "+documents.length.toLocaleString("es-MX")+" páginas"}
+ else{const box=document.createElement("div");box.className="empty-state";const title=document.createElement("h2");title.textContent="Todavía no hay coincidencias";const copy=document.createElement("p");copy.textContent="Linden solo muestra páginas que su propio rastreador incorporó al índice. No consulta buscadores externos.";box.append(title,copy);results.replaceChildren(box);status.textContent="0 resultados · Índice propio de Linden · "+documents.length.toLocaleString("es-MX")+" páginas"}
+ }catch(error){status.textContent=error.message||"No se pudo consultar el índice de Linden";const message=document.createElement("p");message.className="search-error";message.textContent="El índice propio no está disponible todavía. Intenta de nuevo cuando termine la actualización.";results.replaceChildren(message)}
+}
+function safeHttpUrl(value){return safeUrl(value)}
+function makeNewsCard(story){
+ const destination=safeHttpUrl(story.link);if(!destination)return null;const article=document.createElement("article");article.className="news-card";
+ const link=document.createElement("a");link.href=destination;
+ const imageUrl=safeHttpUrl(story.image);if(imageUrl){const image=document.createElement("img");image.className="news-image";image.src=imageUrl;image.alt="";image.loading="lazy";image.referrerPolicy="no-referrer";link.append(image)}
+ const copy=document.createElement("div");copy.className="news-copy";const meta=document.createElement("div");meta.className="news-meta";
+ const label=document.createElement("span");label.textContent=story.label||story.category||"Actualidad";const date=document.createElement("span");date.className="news-date";
+ const parsed=new Date(story.date);date.textContent=Number.isNaN(parsed.getTime())?"":new Intl.DateTimeFormat("es-MX",{day:"numeric",month:"short"}).format(parsed);meta.append(label,date);
+ const title=document.createElement("h3");title.textContent=story.title||"";copy.append(meta,title);
+ if(story.description){const description=document.createElement("p");description.textContent=story.description;copy.append(description)}
+ link.append(copy);article.append(link);return article
+}
+async function loadNews(){try{const response=await fetch(assetRoot+"news.json",{headers:{Accept:"application/json"},cache:"no-cache"});if(!response.ok)throw Error();const payload=await response.json();if(!Array.isArray(payload.stories))throw Error();
+ const fragment=document.createDocumentFragment(),seen=new Set();for(const story of payload.stories){const url=safeHttpUrl(story.link);if(!story.title||!url||seen.has(url))continue;seen.add(url);const card=makeNewsCard(story);if(card)fragment.append(card);if(seen.size===8)break}
+ if(!fragment.childElementCount)throw Error();newsList.replaceChildren(fragment)
+ }catch{const message=document.createElement("p");message.className="news-empty";message.textContent="Las noticias no están disponibles en este momento.";newsList.replaceChildren(message)}}
+form.addEventListener("submit",e=>{e.preventDefault();runSearch()});
+tabs.forEach(tab=>tab.addEventListener("click",()=>{category=tab.dataset.category;runSearch()}));
+window.addEventListener("popstate",()=>{const p=new URLSearchParams(location.search);input.value=p.get("q")||"";category=p.get("category")==="images"?"images":"general";if(input.value)runSearch(false);else{tools.hidden=true;results.replaceChildren();newsSection.hidden=false;document.body.classList.remove("searching")}});
+const params=new URLSearchParams(location.search);input.value=params.get("q")||"";category=params.get("category")==="images"?"images":"general";
+tabs.forEach(t=>t.setAttribute("aria-pressed",String(t.dataset.category===category)));
+void loadNews();if(input.value)runSearch(false);
+if("serviceWorker"in navigator&&window.isSecureContext)navigator.serviceWorker.register(assetRoot+"sw.js",{scope:assetRoot}).catch(()=>{});
+})();

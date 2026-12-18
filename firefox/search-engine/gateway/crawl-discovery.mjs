@@ -20,6 +20,9 @@ export function normalizeCrawlUrl(value) {
     if (url.protocol !== 'https:' || url.username || url.password ||
         !url.hostname || (url.port && url.port !== '443')) return '';
     url.hash = '';
+    for (const key of [...url.searchParams.keys()]) {
+      if (/^(?:utm_|fbclid$|gclid$|mc_cid$|mc_eid$)/i.test(key)) url.searchParams.delete(key);
+    }
     return url.href;
   } catch {
     return '';

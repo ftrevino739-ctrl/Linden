@@ -1,3 +1,4 @@
+use std::path::Path;
 use url::Url;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,21 +34,49 @@ pub fn resolve_input(input: &str, template: &str) -> AddressAction {
         return AddressAction::Navigate(value.into());
     }
 
-    if let Ok(url) = Url::parse(value) {
-        if matches!(url.scheme(), "http" | "https") && url.host_str().is_some() {
-            return AddressAction::Navigate(url.to_string());
-        }
+    // File associations on Windows pass a native path; Linux and macOS may
+    // pass a file:// URL. Accept only paths that already exist on disk.
+    let local_file = Path::new(value);
+    if local_file.is_file()
+        && let Ok(url) = Url::from_file_path(local_file)
+    {
+        return AddressAction::Navigate(url.to_string());
+    }
+
+    if let Ok(url) = Url::parse(value)
+        && matches!(url.scheme(), "http" | "https")
+        && url.host_str().is_some()
+    {
+        return AddressAction::Navigate(url.to_string());
     }
 
     let candidate = format!("https://{value}");
-    if let Ok(url) = Url::parse(&candidate) {
-        if value.contains('.') && !value.chars().any(char::is_whitespace) && url.host_str().is_some()
+    if let Ok(url) = Url::parse(&candidate)
+        && !value.chars().any(char::is_whitespace)
+        && url.host_str().is_some()
+        && is_navigable_host(&url, value)
+    {
+        let target = if is_loopback(url.host_str()) {
+            format!("http://{value}")
+        } else {
+            url.to_string()
+        };
+        if let Ok(target_url) = Url::parse(&target)
+            && target_url.host_str().is_some()
         {
-            return AddressAction::Navigate(url.to_string());
+            return AddressAction::Navigate(target_url.to_string());
         }
     }
 
     AddressAction::Search(search_url(value, template))
+}
+
+fn is_navigable_host(url: &Url, raw: &str) -> bool {
+    is_loopback(url.host_str()) || raw.contains('.') || raw.contains(':')
+}
+
+fn is_loopback(host: Option<&str>) -> bool {
+    matches!(host, Some("localhost" | "127.0.0.1" | "::1" | "[::1]"))
 }
 
 #[cfg(test)]
@@ -83,6 +112,63 @@ mod tests {
         assert_eq!(
             search_url("cats & dogs", "https://search.invalid/?q={query}"),
             "https://search.invalid/?q=cats%20%26%20dogs"
+        );
+    }
+
+    #[test]
+    fn existing_html_file_paths_open_as_file_urls() {
+        let directory = tempfile::tempdir().unwrap();
+        let page = directory.path().join("local page.html");
+        std::fs::write(&page, "<h1>Linden</h1>").unwrap();
+        let input = page.to_str().unwrap();
+
+        let expected = Url::from_file_path(&page).unwrap().to_string();
+        assert_eq!(
+            resolve_input(input, "https://search.invalid/?q={query}"),
+            AddressAction::Navigate(expected)
+        );
+    }
+
+    #[test]
+    fn single_words_stay_searches_and_domains_navigate() {
+        let template = "https://search.invalid/?q={query}";
+        assert_eq!(
+            resolve_input("youtube", template),
+            AddressAction::Search("https://search.invalid/?q=youtube".into())
+        );
+        assert_eq!(
+            resolve_input("perro", template),
+            AddressAction::Search("https://search.invalid/?q=perro".into())
+        );
+        assert_eq!(
+            resolve_input("youtube.com", template),
+            AddressAction::Navigate("https://youtube.com/".into())
+        );
+        assert_eq!(
+            resolve_input("www.wikipedia.org", template),
+            AddressAction::Navigate("https://www.wikipedia.org/".into())
+        );
+        assert_eq!(
+            resolve_input("https://github.com", template),
+            AddressAction::Navigate("https://github.com/".into())
+        );
+        assert_eq!(
+            resolve_input("127.0.0.1:8080", template),
+            AddressAction::Navigate("http://127.0.0.1:8080/".into())
+        );
+        assert_eq!(
+            resolve_input("mejores navegadores para Linux", template),
+            AddressAction::Search(
+                "https://search.invalid/?q=mejores%20navegadores%20para%20Linux".into()
+            )
+        );
+    }
+
+    #[test]
+    fn local_port_opens_as_a_local_url() {
+        assert_eq!(
+            resolve_input("localhost:3000", "https://search.invalid/?q={query}"),
+            AddressAction::Navigate("http://localhost:3000/".into())
         );
     }
 

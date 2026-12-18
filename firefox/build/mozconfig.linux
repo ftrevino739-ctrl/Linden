@@ -1,10 +1,10 @@
 # Linden Firefox build configuration for Linux.
 ac_add_options --enable-project=browser
+export MOZ_APP_VENDOR=Linden
 ac_add_options --enable-release
 ac_add_options --enable-artifact-builds
-ac_add_options --with-app-name=linden
+mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-linden
+mk_add_options MOZ_PARALLEL_BUILD=2
+ac_add_options --with-app-name=firefox
 ac_add_options --with-app-basename=Linden
-export MOZ_APP_ID={4d2c9e62-8f41-4ad3-a2b7-1d8c6a7f90b3}
-export MOZ_APP_VENDOR=Linden
-export MOZ_APP_PROFILE=linden
 ac_add_options --with-branding=browser/branding/linden

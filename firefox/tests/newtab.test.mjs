@@ -13,16 +13,78 @@ const html = read("index.html");
 const css = read("style.css");
 const js = read("app.js");
 const manifest = JSON.parse(read("manifest.json"));
+const searchPage = fs.readFileSync(path.join(root, "firefox", "search-engine", "gateway", "search.html"), "utf8");
 
-test("Firefox WebExtension manifest is valid and overrides new tabs", () => {
+test("standalone iOS home renders only Linden branding and search", () => {
+  const mobileRust = fs.readFileSync(path.join(root, "mobile", "rust", "src", "lib.rs"), "utf8");
+  const mobileSwift = fs.readFileSync(path.join(root, "mobile", "ios", "Linden", "BrowserScreen.swift"), "utf8");
+  assert.match(mobileRust, /placeholder="Buscar"/);
+  assert.match(mobileRust, /id="search-form"/);
+  const mobileRustProduction = mobileRust.split("#[cfg(test)]", 1)[0];
+  assert.doesNotMatch(mobileRustProduction, /Noticias más recientes|Visitados recientemente|news-attribution|recent-sites/i);
+  assert.match(mobileSwift, /private func loadHome\(\)/);
+  assert.doesNotMatch(mobileSwift, /LindenNewsStory|feeds\.bbci\.co\.uk|fetchNewsStories|RSSParser/i);
+  assert.doesNotMatch(mobileRustProduction + mobileSwift, /browser\.(history|storage|favicons)/i);
+});
+
+test("GitHub Pages is a minimal Linden search home backed by its own index", () => {
+  const pages = fs.readFileSync(path.join(root, "web-demo", "index.html"), "utf8");
+  const searchPage = fs.readFileSync(path.join(root, "web-demo", "search", "index.html"), "utf8");
+  const script = fs.readFileSync(path.join(root, "web-demo", "app.js"), "utf8");
+  const styles = fs.readFileSync(path.join(root, "web-demo", "styles.css"), "utf8");
+  const workflow = fs.readFileSync(path.join(root, ".github", "workflows", "pages-preview.yml"), "utf8");
+  assert.match(pages, /<h1>Linden<\/h1>/);
+  assert.match(pages, /id="query"/);
+  assert.match(pages, /data-category="general"/);
+  assert.match(pages, /data-category="images"/);
+  assert.ok(searchPage.includes('src="../app.js"'));
+  assert.ok(searchPage.includes('href="../styles.css"'));
+  assert.match(script, /fetch\(assetRoot\+"search-index\.json"/);
+  assert.match(script, /rank\(query,documents/);
+  assert.match(pages, /news-heading/);
+  assert.match(searchPage, /news-list/);
+  assert.match(script, /news\.json/);
+  assert.match(script, /loadNews/);
+  assert.match(styles, /\.news-list/);
+  assert.match(workflow, /web-demo\/news\.json/);
+  assert.match(styles, /\.result-tabs/);
+  assert.match(workflow, /crawler\.mjs/);
+  assert.match(workflow, /web-demo\/search-index\.json/);
+  const serviceWorker = fs.readFileSync(path.join(root, "web-demo", "sw.js"), "utf8");
+  assert.match(serviceWorker, /CACHE_NAME = "linden-pages-shell-v11"/);
+  const settings = fs.readFileSync(path.join(root, "desktop-rust", "src", "settings.rs"), "utf8");
+  assert.ok(settings.includes("Linden/search/?q={query}"));
+  assert.doesNotMatch(pages + script, /mojeek|qwant|searxng|search\.brave\.com|google\.com\/search|bing\.com\/search/i);
+  assert.doesNotMatch(pages, /Firefox|Brave/);
+});
+
+test("Linden's native search gateway queries only the first-party index", () => {
+  const gateway = fs.readFileSync(path.join(root, "desktop-rust", "src", "bin", "search.rs"), "utf8");
+  const searchPage = fs.readFileSync(path.join(root, "firefox", "search-engine", "gateway", "search.html"), "utf8");
+  const compose = fs.readFileSync(path.join(root, "firefox", "search-engine", "docker-compose.yml"), "utf8");
+  assert.match(gateway, /"source": "Linden Index"/);
+  assert.match(gateway, /rank_local_documents/);
+  assert.doesNotMatch(gateway, /searxng_url|SEARXNG_URL|Qwant vía SearXNG|Mojeek/);
+  assert.match(searchPage, /\/api\/search\?category=/);
+  assert.doesNotMatch(searchPage, /mojeek|qwant|searxng|search\.brave\.com|google\.com\/search|bing\.com\/search/i);
+  assert.doesNotMatch(compose, /searxng/i);
+});
+
+test("mobile browser search routes to Linden Pages, not a third-party engine", () => {
+  const android = fs.readFileSync(path.join(root, "mobile", "android", "app", "src", "main", "java", "io", "linden", "browser", "MainActivity.kt"), "utf8");
+  const ios = fs.readFileSync(path.join(root, "mobile", "ios", "Linden", "BrowserScreen.swift"), "utf8");
+  assert.match(android, /ftrevino739-ctrl\.github\.io\/Linden/);
+  assert.match(ios, /ftrevino739-ctrl\.github\.io\/Linden/);
+  assert.doesNotMatch(android + ios, /mojeek\.com|qwant|searxng/i);
+});
+
+test("Linden Start manifest overrides new tabs without AI or local-service permissions", () => {
   assert.equal(manifest.manifest_version, 2);
-  assert.equal(manifest.version, "0.3.0");
+  assert.equal(manifest.version, "0.4.0");
   assert.equal(manifest.chrome_url_overrides.newtab, "index.html");
   assert.equal(manifest.chrome_settings_overrides.homepage, "index.html");
-  assert.ok(manifest.permissions.includes("https://feeds.bbci.co.uk/*"));
-  assert.ok(manifest.permissions.includes("http://127.0.0.1:8787/*"));
-  assert.ok(manifest.permissions.includes("history"));
-  assert.ok(manifest.permissions.includes("storage"));
+  assert.deepEqual(manifest.permissions, []);
+  assert.equal(manifest.sidebar_action, undefined);
   assert.equal(manifest.browser_specific_settings.gecko.id, "linden-start@linden.browser");
 });
 
@@ -41,36 +103,40 @@ test("all local assets referenced by the start page exist", () => {
   }
 });
 
-test("new tab exposes all requested Linden Search categories", () => {
-  for (const label of ["Todos", "Imágenes", "Noticias", "Vídeos", "Compras", "Mapas"]) {
-    assert.ok(html.includes(label), "Missing search category: " + label);
-  }
+test("new tab exposes only the Linden logo and search field", () => {
+  assert.match(html, /class="mark"/);
+  assert.match(html, /id="search-form"/);
   assert.match(html, /id="query"/);
-  assert.match(html, /id="results-grid"/);
-  assert.match(html, /Noticias más recientes/);
+  assert.match(html, /id="results"/);
+  assert.doesNotMatch(html, /recent|news|history|bookmarklet|results-tab|filter/i);
 });
 
-test("new-tab script parses and routes searches through the local Linden gateway", () => {
+test("new-tab search sends text to Linden Pages, not a local service", () => {
   assert.doesNotThrow(() => new vm.Script(js, { filename: "app.js" }));
-  assert.match(js, /127\.0\.0\.1:8787/);
-  assert.match(js, /\/api\/shopping/);
-  assert.match(js, /\/api\/maps/);
-  assert.match(js, /category=images/);
-  assert.match(js, /category=news/);
-  assert.match(js, /category=videos/);
-  assert.doesNotMatch(js, /google\.com|duckduckgo\.com|bing\.com/i);
-  assert.match(js, /noopener noreferrer/);
+  assert.match(js, /searchBase/);
+  assert.match(js, /ftrevino739-ctrl\.github\.io\/Linden\/search\//);
+  assert.match(js, /searchParams\.set\("q"/);
+  assert.match(js, /location\.assign/);
+  assert.doesNotMatch(js, /127\.0\.0\.1|browser\.tabs|chatgpt|claude|gemini|perplexity/i);
+  const start = js.indexOf("function searchUrl(");
+  const end = js.indexOf("form.addEventListener", start);
+  const buildSearchUrl = new Function(
+    'const searchBase = "https://ftrevino739-ctrl.github.io/Linden/search/";\n' +
+    js.slice(start, end) +
+    "\nreturn searchUrl;"
+  )();
+  const result = new URL(buildSearchUrl("cómo instalar VS Code"));
+  assert.equal(result.pathname, "/Linden/search/");
+  assert.equal(result.searchParams.get("q"), "cómo instalar VS Code");
 });
 
-test("visual results include web, image, shopping, video and map layouts", () => {
-  assert.match(css, /\.results-tabs/);
-  assert.match(css, /\.image-results/);
-  assert.match(css, /\.shopping-results/);
-  assert.match(css, /\.map-results/);
-  assert.match(css, /\.video-thumb/);
-  assert.match(css, /@media\s*\(max-width:\s*760px\)/);
-  assert.match(css, /prefers-reduced-motion/);
-  assert.doesNotMatch(css, /#(?:00ff|ff00ff|00ffff)/i);
+test("search-only new tab uses restrained responsive styling", () => {
+  assert.match(css, /color-scheme:\s*dark/);
+  assert.match(css, /#101113/);
+  assert.match(css, /#191a1c/);
+  assert.match(css, /@media/);
+  assert.doesNotMatch(css, /radial-gradient|linear-gradient|backdrop-filter/);
+  assert.doesNotMatch(css, /news|recent|quick-actions|results-tabs|bookmarklet/i);
 });
 
 test("Firefox layer does not bundle a Chromium or Electron runtime", () => {
@@ -85,25 +151,182 @@ test("Firefox layer does not bundle a Chromium or Electron runtime", () => {
 });
 
 
-test("Linden Search keeps Google and Bing out of its upstream engine allow-list", () => {
-  const config = fs.readFileSync(path.join(root, "firefox", "search-engine", "searxng", "settings.yml"), "utf8");
-  assert.match(config, /keep_only:/);
-  for (const engine of ["brave", "brave.images", "brave.news", "brave.videos", "wikipedia", "wikinews"]) {
-    assert.match(config, new RegExp("- " + engine.replace(".", "\\.")));
-  }
-  assert.doesNotMatch(config, /^\s*- (?:google|bing)(?:\s|$)/m);
-  assert.match(config, /formats:\s*\n\s*- html\s*\n\s*- json/);
+test("desktop Gecko runtime accepts only source-built Linden executable names", () => {
+  const runtime = fs.readFileSync(path.join(root, "desktop-rust", "src", "gecko.rs"), "utf8");
+  assert.match(runtime, /&\["linden\.exe"\]/);
+  assert.match(runtime, /&\["linden"\]/);
+  assert.match(runtime, /is_linden_gecko_executable/);
+  assert.match(runtime, /LINDEN_GECKO_BIN debe apuntar al ejecutable Gecko de Linden/);
+  assert.match(runtime, /explicit_runtime_override_rejects_firefox_named_binaries/);
+  assert.doesNotMatch(runtime, /firefox\.exe|firefox-bin|Firefox\.app|\/firefox/);
 });
 
+test("Windows installer smoke test exercises the Rust launcher with bundled Linden Gecko", () => {
+  const workflow = fs.readFileSync(path.join(root, ".github", "workflows", "desktop-build.yml"), "utf8");
+  assert.match(workflow, /linden-windows-launch-smoke/);
+  assert.match(workflow, /Get-CimInstance Win32_Process/);
+  assert.match(workflow, /Rust launcher did not start the bundled Gecko process/);
+  assert.match(workflow, /Rust launcher did not prepare Linden's Gecko profile/);
+});
+
+test("desktop packages build Gecko from the pinned Mozilla source, not an installed Firefox", () => {
+  const workflow = fs.readFileSync(path.join(root, ".github", "workflows", "desktop-build.yml"), "utf8");
+  const sourceBuild = fs.readFileSync(path.join(root, "firefox", "build", "build-gecko.sh"), "utf8");
+  const extractor = fs.readFileSync(path.join(root, "firefox", "build", "extract-gecko-runtime.py"), "utf8");
+  assert.match(workflow, /build-gecko\.sh --package/);
+  assert.match(workflow, /build-gecko\.ps1/);
+  assert.match(workflow, /extract-gecko-runtime\.py/);
+  assert.match(sourceBuild, /\.\/mach package/);
+  assert.doesNotMatch(workflow, /download\.mozilla\.org.*product=firefox|choco install[^\n]*firefox/i);
+  assert.match(extractor, /rename_artifact_executable/);
+  assert.match(extractor, /CFBundleIdentifier/);
+});
+
+test("Gecko runtime extractor normalizes Windows, Linux and macOS launchers", () => {
+  const buildDirectory = path.join(root, "firefox", "build");
+  const extractor = path.join(buildDirectory, "extract-gecko-runtime.py");
+  const python = process.platform === "win32" ? "py" : "python3";
+  const pythonPrefix = process.platform === "win32" ? ["-3"] : [];
+
+  function prepareSource(label) {
+    const temporary = fs.mkdtempSync(path.join(os.tmpdir(), "linden-gecko-extractor-"));
+    const source = path.join(temporary, label);
+    const distribution = path.join(source, "obj-linden", "dist");
+    const staged = path.join(distribution, "bin");
+    fs.mkdirSync(staged, { recursive: true });
+    fs.writeFileSync(path.join(staged, "application.ini"), "[App]\nName=Firefox\nVendor=Mozilla\n", "utf8");
+    return { temporary, source, distribution, staged, output: path.join(temporary, "runtime") };
+  }
+
+  function run(source, platform, output) {
+    const result = spawnSync(
+      python,
+      [...pythonPrefix, extractor, "--source", source, "--platform", platform, "--output", output],
+      { encoding: "utf8", timeout: 30000 }
+    );
+    assert.equal(result.error, undefined, result.error?.message);
+    assert.equal(result.status, 0, result.stderr || result.stdout || platform + " extraction failed");
+  }
+
+  const windows = prepareSource("windows");
+  try {
+    fs.writeFileSync(path.join(windows.staged, "firefox.exe"), "windows launcher", "utf8");
+    run(windows.source, "windows", windows.output);
+    assert.ok(fs.existsSync(path.join(windows.output, "linden.exe")));
+    assert.equal(fs.existsSync(path.join(windows.output, "firefox.exe")), false);
+    const application = fs.readFileSync(path.join(windows.output, "application.ini"), "utf8");
+    assert.match(application, /Name=Linden/);
+    assert.match(application, /Vendor=Linden/);
+  } finally {
+    fs.rmSync(windows.temporary, { recursive: true, force: true });
+  }
+
+  if (process.platform !== "win32") {
+    const linux = prepareSource("linux");
+    try {
+      fs.writeFileSync(path.join(linux.staged, "firefox-bin"), "#!/bin/sh\nexit 0\n", "utf8");
+      fs.chmodSync(path.join(linux.staged, "firefox-bin"), 0o755);
+      fs.symlinkSync("firefox-bin", path.join(linux.staged, "firefox"));
+      run(linux.source, "linux", linux.output);
+      assert.ok(fs.existsSync(path.join(linux.output, "linden-bin")));
+      assert.equal(fs.readlinkSync(path.join(linux.output, "linden")), "linden-bin");
+      assert.equal(fs.existsSync(path.join(linux.output, "firefox-bin")), false);
+    } finally {
+      fs.rmSync(linux.temporary, { recursive: true, force: true });
+    }
+  }
+
+  const macos = prepareSource("macos");
+  try {
+    const contents = path.join(macos.distribution, "Linden.app", "Contents");
+    const macosDirectory = path.join(contents, "MacOS");
+    const resources = path.join(contents, "Resources");
+    fs.mkdirSync(macosDirectory, { recursive: true });
+    fs.mkdirSync(resources, { recursive: true });
+    fs.writeFileSync(path.join(macosDirectory, "firefox"), "#!/bin/sh\nexit 0\n", "utf8");
+    fs.chmodSync(path.join(macosDirectory, "firefox"), 0o755);
+    fs.writeFileSync(path.join(resources, "firefox.icns"), "icon", "utf8");
+    fs.writeFileSync(
+      path.join(contents, "Info.plist"),
+      '<?xml version="1.0" encoding="UTF-8"?>\n' +
+      '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n' +
+      '<plist version="1.0"><dict>' +
+      '<key>CFBundleExecutable</key><string>firefox</string>' +
+      '<key>CFBundleIdentifier</key><string>org.mozilla.firefox</string>' +
+      '<key>CFBundleName</key><string>Firefox</string>' +
+      '</dict></plist>',
+      "utf8"
+    );
+    run(macos.source, "macos", macos.output);
+    assert.ok(fs.existsSync(path.join(macos.output, "MacOS", "linden")));
+    assert.equal(fs.existsSync(path.join(macos.output, "MacOS", "firefox")), false);
+    assert.ok(fs.existsSync(path.join(macos.output, "Resources", "linden.icns")));
+    const info = fs.readFileSync(path.join(macos.output, "Info.plist"));
+    assert.ok(info.includes(Buffer.from("io.linden.browser")));
+    assert.ok(info.includes(Buffer.from("CFBundleExecutable")));
+    assert.ok(info.includes(Buffer.from("linden")));
+    assert.ok(info.includes(Buffer.from("CFBundleIconFile")));
+  } finally {
+    fs.rmSync(macos.temporary, { recursive: true, force: true });
+  }
+});
+
+test("Android GeckoView connects history and bookmarks to the shared Rust store", () => {
+  const androidBase = path.join(root, "mobile", "android", "app", "src", "main", "java", "io", "linden", "browser");
+  const activity = fs.readFileSync(path.join(androidBase, "MainActivity.kt"), "utf8");
+  const bridge = fs.readFileSync(path.join(androidBase, "NativeBridge.kt"), "utf8");
+  const storage = fs.readFileSync(path.join(androidBase, "BrowserStorage.kt"), "utf8");
+  const rust = fs.readFileSync(path.join(root, "mobile", "rust", "src", "lib.rs"), "utf8");
+
+  for (const action of ["historyRecordNative", "historyListNative", "historyClearNative", "bookmarkAddNative", "bookmarkListNative", "bookmarkRemoveNative"]) {
+    assert.match(bridge, new RegExp("external fun " + action + "\\("));
+    assert.match(rust, new RegExp("Java_io_linden_browser_NativeBridge_" + action));
+  }
+  for (const action of ["saveCurrentBookmark", "showBookmarks", "showHistory", "clearHistory", "recordVisit"]) {
+    assert.match(activity, new RegExp("fun " + action + "\\("));
+  }
+  assert.match(storage, /File\(context\.filesDir, "Linden"\)/);
+  assert.match(storage, /NativeBridge\.historyRecordNative/);
+  assert.match(storage, /NativeBridge\.bookmarkAddNative/);
+  assert.match(activity, /controlButton\("Marc\."/);
+  assert.match(activity, /controlButton\("Hist\."/);
+});
+
+test("Mobile search opens Linden's own /search route in the platform browser engine", () => {
+  const android = fs.readFileSync(path.join(root, "mobile", "android", "app", "src", "main", "java", "io", "linden", "browser", "MainActivity.kt"), "utf8");
+  const bridge = fs.readFileSync(path.join(root, "mobile", "android", "app", "src", "main", "java", "io", "linden", "browser", "NativeBridge.kt"), "utf8");
+  const ios = fs.readFileSync(path.join(root, "mobile", "ios", "Linden", "BrowserScreen.swift"), "utf8");
+  const rust = fs.readFileSync(path.join(root, "mobile", "rust", "src", "lib.rs"), "utf8");
+  const mobileReadme = fs.readFileSync(path.join(root, "mobile", "README.md"), "utf8");
+  assert.match(android, /ftrevino739-ctrl\.github\.io\/Linden\/search/);
+  assert.match(android, /session\.loadUri\(searchUrl\)/);
+  assert.match(android, /SEARCH_PROVIDER=Linden/);
+  assert.match(bridge, /external fun renderHomeNative\(\)/);
+  assert.match(rust, /Java_io_linden_browser_NativeBridge_renderHomeNative/);
+  assert.match(ios, /ftrevino739-ctrl\.github\.io\/Linden\/search/);
+  assert.match(ios, /webView\.load\(URLRequest\(url: url/);
+  assert.doesNotMatch(android + ios, /mojeek\.com|qwant|searxng/i);
+  assert.doesNotMatch(android + ios + rust, /wikipedia\.org|es\.wikipedia/);
+  assert.match(mobileReadme, /Linden Pages at `\/search\?q=`/);
+});
+test("Linden Search uses only its first-party index", () => {
+  const compose = fs.readFileSync(path.join(root, "firefox", "search-engine", "docker-compose.yml"), "utf8");
+  const gateway = fs.readFileSync(path.join(root, "desktop-rust", "src", "bin", "search.rs"), "utf8");
+  const configPath = path.join(root, "firefox", "search-engine", "searxng", "settings.yml");
+  assert.equal(fs.existsSync(configPath), false);
+  assert.doesNotMatch(compose, /searxng/i);
+  assert.doesNotMatch(gateway, /SEARXNG_URL|searxng_url|Mojeek|Qwant/i);
+  assert.match(gateway, /"source": "Linden Index"/);
+  assert.match(gateway, /rank_local_documents/);
+});
 test("Linden Search gateway is bound to loopback on the host", () => {
   const compose = fs.readFileSync(path.join(root, "firefox", "search-engine", "docker-compose.yml"), "utf8");
   assert.match(compose, /127\.0\.0\.1:8787:8787/);
   assert.match(compose, /HOST: 0\.0\.0\.0/);
-  assert.match(compose, /SEARXNG_URL: http:\/\/searxng:8080\//);
+  assert.match(compose, /LINDEN_INDEX_PATH/);
+  assert.doesNotMatch(compose, /SEARXNG_URL|searxng/i);
   assert.match(compose, /MELI_SITE_ID: MLM/);
 });
-
-
 test("Rust search gateway only accepts the configured extension and local origins", () => {
   const gateway = fs.readFileSync(path.join(root, "desktop-rust", "src", "bin", "search.rs"), "utf8");
   assert.match(gateway, /LINDEN_EXTENSION_ORIGIN/);
@@ -127,78 +350,59 @@ test("Linden first-party crawler is present and respects crawl boundaries", () =
   assert.match(crawler, /visited < MAX_PAGES/);
 });
 
-test("Rust gateway blends local index matches with upstream search", () => {
+test("Rust gateway ranks results exclusively from the Linden index", () => {
   const gateway = fs.readFileSync(path.join(root, "desktop-rust", "src", "bin", "search.rs"), "utf8");
   assert.match(gateway, /rank_local_documents/);
   assert.match(gateway, /search_local/);
-  assert.ok(gateway.includes("merge_results(&local, &remote_results"));
+  assert.match(gateway, /"source": "Linden Index"/);
+  assert.doesNotMatch(gateway, /merge_results\(&local, &remote_results/);
   assert.ok(gateway.includes("/api/index/stats"));
   for (const route of ["/api/search", "/api/shopping", "/api/maps", "/health"]) {
     assert.ok(gateway.includes(route), "Missing Rust route " + route);
   }
 });
-
-
-test("bookmarklet manager stores user scripts without executing them in the extension", () => {
-  assert.match(html, /id="bookmarklets-dialog"/);
-  assert.match(html, /id="bookmarklet-form"/);
-  assert.match(js, /browser\.storage\.local/);
-  assert.match(js, /href = "javascript:" \+ item\.code/);
-  assert.match(js, /Arrastra el enlace a la barra de marcadores/);
-  assert.match(js, /items\.slice\(-40\)/);
-  assert.match(css, /\.bookmarklet-item/);
+test("new tab keeps history, bookmarklets and news off the start screen", () => {
+  assert.doesNotMatch(html, /history-dialog|bookmarklets-dialog|recent-grid|news-grid|quick-actions/i);
+  assert.doesNotMatch(js, /browser\.history|browser\.favicons|bookmarklet/i);
 });
 
 test("Linden Start uses a matte dark palette and a quiet brass accent", () => {
   assert.match(css, /color-scheme:\s*dark/);
   assert.doesNotMatch(css, /backdrop-filter\s*:/);
-  assert.doesNotMatch(css, /radial-gradient|linear-gradient/);
-  assert.match(css, /--gold:\s*#b69a61/);
+  assert.doesNotMatch(css, /radial-gradient|linear-gradient|backdrop-filter/);
+  assert.match(css, /#d3bd91/);
   assert.match(css, /#101113/);
   assert.match(css, /#191a1c/);
 });
 
 
-test("recent visits render with Firefox-provided favicons", () => {
-  assert.match(html, /id="recent-grid"/);
-  assert.match(js, /browser\.history\.search/);
-  assert.match(js, /browser\.favicons\?\.getFaviconURL/);
-  assert.match(js, /recent-site/);
+test("Linden Start has no AI-provider panel or provider references", () => {
+  assert.doesNotMatch(html + js + JSON.stringify(manifest), /chatgpt|claude\.ai|gemini\.google|perplexity|copilot|sidebar_action/i);
 });
 
-test("Firefox sidebar exposes provider selection and safe page-context sharing", () => {
-  const sidebarHtml = fs.readFileSync(path.join(base, "sidebar.html"), "utf8");
-  const sidebarJs = fs.readFileSync(path.join(base, "sidebar.js"), "utf8");
-  assert.ok(manifest.permissions.includes("tabs"));
-  assert.ok(manifest.permissions.includes("clipboardWrite"));
-  assert.equal(manifest.sidebar_action.default_panel, "sidebar.html");
-  for (const provider of ["chatgpt.com", "claude.ai", "gemini.google.com", "perplexity.ai"]) assert.ok(sidebarHtml.includes(provider));
-  assert.doesNotThrow(() => new vm.Script(sidebarJs, { filename: "sidebar.js" }));
-  assert.match(sidebarJs, /browser\.tabs\.create/);
-  assert.match(sidebarJs, /navigator\.clipboard\.writeText/);
+test("tabs, history and bookmarks are native Gecko browser controls", () => {
+  assert.deepEqual(manifest.permissions, []);
+  assert.equal(manifest.sidebar_action, undefined);
+  assert.doesNotMatch(js, /browser\.tabs|browser\.history|browser\.bookmarks|provider/i);
 });
 
 test("Linden Start keeps surfaces flat and avoids decorative glow effects", () => {
   assert.doesNotMatch(css, /backdrop-filter\s*:/);
   assert.doesNotMatch(css, /radial-gradient|linear-gradient|#[0-9a-f]*(?:ff00ff|00ffff|39ff14)/i);
   assert.match(css, /#101113/);
-  assert.match(css, /border-bottom:\s*1px solid #303238/);
+  assert.match(css, /border:\s*1px solid #3b3c3e/);
 });
 
 
-test("standalone search page exposes all six verticals and their gateway routes", () => {
+test("standalone search page exposes Linden Web and Images verticals only", () => {
   const page = fs.readFileSync(path.join(root, "firefox", "search-engine", "gateway", "search.html"), "utf8");
-  for (const category of ["general", "images", "videos", "news", "shopping", "maps"]) {
-    assert.ok(page.includes('data-category="' + category + '"'), "Missing category " + category);
-  }
-  assert.match(page, /\/api\/shopping/);
-  assert.match(page, /\/api\/maps/);
-  assert.match(page, /createElement/);
+  assert.ok(page.includes('data-category="general"'));
+  assert.ok(page.includes('data-category="images"'));
+  assert.match(page, /\/api\/search\?category=/);
   assert.match(page, /image-grid/);
-  assert.ok(page.includes('item.img_src||item.thumbnail'));
+  assert.doesNotMatch(page, /data-category="(?:videos|news|shopping|maps)"/);
   assert.doesNotMatch(page, /innerHTML\s*=\s*['"`]/);
 });
-
 test("Linden product guidance records the current interface and runtime boundaries", () => {
   const skillPath = path.join(root, ".agents", "skills", "linden-product", "SKILL.md");
   const skill = fs.readFileSync(skillPath, "utf8");
@@ -218,125 +422,55 @@ test("Linden product guidance records the current interface and runtime boundari
   assert.match(skill, /Linden-owned desktop logic in Rust/);
   assert.match(skill, /Gecko remains the web rendering engine/);
   assert.match(readme, /\.agents\/skills\/linden-product\/SKILL\.md/);
-  assert.match(readme, /Project implementation notes:\s*\[\.agents\/skills\/linden-product\/SKILL\.md\]\(\.agents\/skills\/linden-product\/SKILL\.md\)/);
+  assert.match(readme, /Linden product guidance:\s*\[\.agents\/skills\/linden-product\/SKILL\.md\]\(\.agents\/skills\/linden-product\/SKILL\.md\)/);
   for (const file of guideFiles) {
     assert.ok(fs.existsSync(path.join(root, ".agents", "skills", "linden-product", "references", file)));
   }
 });
 
-test("Linden Start omits the unfinished assistant entry and labels browser history accurately", () => {
-  const page = fs.readFileSync(path.join(base, "index.html"), "utf8");
-  const script = fs.readFileSync(path.join(base, "app.js"), "utf8");
-  const manifest = JSON.parse(fs.readFileSync(path.join(base, "manifest.json"), "utf8"));
-
-  assert.doesNotMatch(page, /Linden AI|ai-button|ai-dialog/);
-  assert.doesNotMatch(script, /aiDialog|#ai-button|#ai-dialog/);
-  assert.match(page, /<h2>Historial<\/h2>/);
-  assert.equal(manifest.sidebar_action.default_title, "Panel de proveedores");
+test("Linden start page contains no promotional labels or extra panels", () => {
+  assert.match(html, /id="search-form"/);
+  assert.doesNotMatch(html, /UN NUEVO PUNTO DE PARTIDA|Explora con Linden|Búsqueda disponible|recent|news|historial|bookmarklets/i);
+  assert.doesNotMatch(js, /browser\\.history|browser\\.storage|loadFeed|renderNews/);
 });
 
-test("external result links are disabled when their URL is not HTTP or HTTPS", () => {
-  const helperStart = js.indexOf("function safeUrl(");
-  const helperEnd = js.indexOf("function safeMapEmbed", helperStart);
-  assert.ok(helperStart >= 0);
-  assert.ok(helperEnd > helperStart);
-
-  const helpers = js.slice(helperStart, helperEnd);
-  const linkAttributes = new Function(
-    "escapeHTML",
-    helpers + "\nreturn externalLinkAttributes;"
-  )(value => value);
-
-  assert.equal(
-    linkAttributes("https://example.org/path"),
-    'href="https://example.org/path" target="_blank" rel="noopener noreferrer"'
-  );
-  assert.equal(
-    linkAttributes("javascript:alert(1)"),
-    'aria-disabled="true" tabindex="-1"'
-  );
-  assert.equal(
-    linkAttributes("https://user:password@example.org/"),
-    'aria-disabled="true" tabindex="-1"'
-  );
+test("new-tab search URL encoding preserves spaces, accents and punctuation", () => {
+  const start = js.indexOf("function searchUrl(");
+  const end = js.indexOf("form.addEventListener", start);
+  assert.ok(start >= 0 && end > start);
+  const buildSearchUrl = new Function(
+    'const searchBase = "https://ftrevino739-ctrl.github.io/Linden/search/";\n' +
+    js.slice(start, end) +
+    "\nreturn searchUrl;"
+  )();
+  const result = new URL(buildSearchUrl("hola mundo & Linden"));
+  assert.equal(result.origin, "https://ftrevino739-ctrl.github.io");
+  assert.equal(result.pathname, "/Linden/search/");
+  assert.equal(result.searchParams.get("q"), "hola mundo & Linden");
 });
 
 test("Linden Start uses its dark graphite palette with restrained brass accents", () => {
-  assert.match(css, /--gold:\s*#b69a61/);
+  assert.match(css, /#d3bd91/);
   assert.match(css, /#101113/);
-  assert.match(css, /#b69a61/);
+  assert.match(css, /#d3bd91/);
   assert.doesNotMatch(css, /#8b5cf6|#00ffff|#ff00ff/i);
 });
 
-test("sidebar copies page context only after an explicit user action", () => {
-  const sidebar = fs.readFileSync(path.join(base, "sidebar.js"), "utf8");
-  const sidebarHtml = fs.readFileSync(path.join(base, "sidebar.html"), "utf8");
-  assert.match(sidebar, /navigator\.clipboard\.writeText/);
-  assert.match(sidebar, /browser\.tabs\.create/);
-  assert.match(sidebar, /addEventListener\("click"/);
-  assert.match(sidebarHtml, /El proveedor se abre en una pestaña normal/);
-  assert.match(sidebarHtml, /id="status" class="status" role="status" aria-live="polite"/);
-});
-
-test("sidebar opens a provider even when clipboard access is rejected", async () => {
-  const sidebar = fs.readFileSync(path.join(base, "sidebar.js"), "utf8");
-  const elements = new Map();
-  for (const selector of ["#provider", "#provider-name", "#page-title", "#page-url", "#status", "#open", "#copy", "#close"]) {
-    elements.set(selector, {
-      value: selector === "#provider" ? "https://chatgpt.com/" : "",
-      selectedOptions: [{ textContent: "ChatGPT" }],
-      textContent: "",
-      handlers: new Map(),
-      addEventListener(name, handler) {
-        this.handlers.set(name, handler);
-      }
-    });
+test("Linden Start does not ship AI-provider sidebar files", () => {
+  for (const file of ["sidebar.html", "sidebar.js", "sidebar.css"]) {
+    assert.equal(fs.existsSync(path.join(base, file)), false);
   }
-
-  const openedTabs = [];
-  let clipboardWrites = 0;
-  const context = {
-    document: {
-      querySelector(selector) {
-        return elements.get(selector);
-      }
-    },
-    browser: {
-      tabs: {
-        async query() {
-          return [{ id: 12, title: "Página actual", url: "https://example.org/article" }];
-        },
-        async create(tab) {
-          openedTabs.push(tab);
-        },
-        onActivated: { addListener() {} },
-        onUpdated: { addListener() {} }
-      },
-      sidebarAction: { close() {} }
-    },
-    navigator: {
-      clipboard: {
-        async writeText() {
-          clipboardWrites++;
-          throw new Error("Clipboard blocked");
-        }
-      }
-    },
-    console: { error() {} }
-  };
-
-  vm.runInNewContext(sidebar, context);
-  assert.equal(clipboardWrites, 0);
-  await elements.get("#open").handlers.get("click")();
-
-  assert.equal(clipboardWrites, 1);
-  assert.equal(openedTabs.length, 1);
-  assert.equal(openedTabs[0].url, "https://chatgpt.com/");
-  assert.match(elements.get("#status").textContent, /se abrió en una pestaña nueva, sin el contexto/);
+  assert.equal(manifest.sidebar_action, undefined);
+  assert.deepEqual(manifest.permissions, []);
 });
 
 test("Gecko build configs select Linden Firefox Desktop and enable artifact builds", () => {
   const buildDirectory = path.join(root, "firefox", "build");
+  const brandingScript = fs.readFileSync(path.join(buildDirectory, "prepare-branding.py"), "utf8");
+
+  assert.match(brandingScript, /patch_browser_app_identity\(source_directory\)/);
+  assert.match(brandingScript, /imply_option\("MOZ_APP_VENDOR", "Linden"\)/);
+  assert.match(brandingScript, /imply_option\("MOZ_APP_ID", "\{4d2c9e62-8f41-4ad3-a2b7-1d8c6a7f90b3\}"\)/);
 
   for (const platform of ["win", "linux", "macos"]) {
     const config = fs.readFileSync(
@@ -347,11 +481,11 @@ test("Gecko build configs select Linden Firefox Desktop and enable artifact buil
     assert.match(config, /^ac_add_options --enable-release$/m);
     assert.match(config, /^ac_add_options --enable-artifact-builds$/m);
     assert.match(config, /^ac_add_options --with-branding=browser\/branding\/linden$/m);
-    assert.match(config, /^ac_add_options --with-app-name=linden$/m);
+    assert.match(config, /^ac_add_options --with-app-name=firefox$/m);
     assert.match(config, /^ac_add_options --with-app-basename=Linden$/m);
-    assert.match(config, /^export MOZ_APP_ID=\{4d2c9e62-8f41-4ad3-a2b7-1d8c6a7f90b3\}$/m);
+    assert.doesNotMatch(config, /^export MOZ_APP_ID=/m);
     assert.match(config, /^export MOZ_APP_VENDOR=Linden$/m);
-    assert.match(config, /^export MOZ_APP_PROFILE=linden$/m);
+    assert.doesNotMatch(config, /^export MOZ_APP_PROFILE=/m);
     assert.doesNotMatch(config, /--enable-application=browser/);
     assert.equal(
       config.split(/\r?\n/).filter(line => /^ac_add_options\b/.test(line)).length,
@@ -362,12 +496,32 @@ test("Gecko build configs select Linden Firefox Desktop and enable artifact buil
 
 test("Gecko source preparation scripts use Mozilla bootstrap and preserve existing checkouts", () => {
   const buildDirectory = path.join(root, "firefox", "build");
+  const windowsBuildScript = fs.readFileSync(
+    path.join(buildDirectory, "build-gecko.ps1"),
+    "utf8"
+  );
+  const unixBuildScript = fs.readFileSync(
+    path.join(buildDirectory, "build-gecko.sh"),
+    "utf8"
+  );
+  const extractorScript = fs.readFileSync(
+    path.join(buildDirectory, "extract-gecko-runtime.py"),
+    "utf8"
+  );
   const windowsScript = fs.readFileSync(
     path.join(buildDirectory, "prepare-source.ps1"),
     "utf8"
   );
+  const windowsSyncScript = fs.readFileSync(
+    path.join(buildDirectory, "sync-source.ps1"),
+    "utf8"
+  );
   const unixScript = fs.readFileSync(
     path.join(buildDirectory, "prepare-source.sh"),
+    "utf8"
+  );
+  const unixSyncScript = fs.readFileSync(
+    path.join(buildDirectory, "sync-source.sh"),
     "utf8"
   );
   const buildReadme = fs.readFileSync(
@@ -375,12 +529,31 @@ test("Gecko source preparation scripts use Mozilla bootstrap and preserve existi
     "utf8"
   );
 
+  assert.match(windowsBuildScript, /MOZ_SOURCE_GIT_REPO/);
+  assert.match(windowsBuildScript, /MOZ_SOURCE_GIT_CHANGESET/);
+  assert.match(unixBuildScript, /MOZ_SOURCE_GIT_REPO/);
+  assert.match(unixBuildScript, /MOZ_SOURCE_GIT_CHANGESET/);
+  assert.ok(
+    unixBuildScript.indexOf("export MOZ_SOURCE_GIT_REPO") < unixBuildScript.indexOf("./mach build"),
+    "Linux/macOS must export the artifact source before mach build."
+  );
+  assert.ok(
+    windowsBuildScript.indexOf("$env:MOZ_SOURCE_GIT_REPO") < windowsBuildScript.indexOf('"mach" "build"'),
+    "Windows must export the artifact source before mach build."
+  );
+  assert.match(extractorScript, /rename_artifact_executable/);
+  assert.match(extractorScript, /CFBundleIdentifier/);
+  assert.match(extractorScript, /linden-bin/);
   assert.match(windowsScript, /mozilla-firefox\/firefox\/refs\/heads\/main\/python\/mozboot\/bin\/bootstrap\.py/);
   assert.match(windowsScript, /python3/);
   assert.match(windowsScript, /--no-interactive --no-system-changes --application-choice browser_artifact_mode/);
   assert.match(windowsScript, /Test-Path \(Join-Path \$SourceDirectory "mach"\)/);
   assert.match(windowsScript, /Copy-Item -LiteralPath \$mozconfigSource/);
   assert.match(windowsScript, /prepare-branding\.py/);
+  assert.match(windowsSyncScript, /generated app identity patch/i);
+  assert.match(windowsSyncScript, /4d2c9e62-8f41-4ad3-a2b7-1d8c6a7f90b3/);
+  assert.match(unixSyncScript, /generated Linden branding/i);
+  assert.match(unixSyncScript, /4d2c9e62-8f41-4ad3-a2b7-1d8c6a7f90b3/);
   assert.doesNotMatch(windowsScript, /hg clone|git clone/i);
 
   assert.match(unixScript, /BASH_SOURCE\[0\]/);
@@ -392,6 +565,21 @@ test("Gecko source preparation scripts use Mozilla bootstrap and preserve existi
   assert.match(buildReadme, /python3 bootstrap\.py --no-interactive --application-choice browser_artifact_mode/);
   assert.match(buildReadme, /python3\.13 bootstrap\.py --no-interactive --application-choice browser_artifact_mode/);
 
+});
+
+test("the bundled desktop browser opens Linden Pages and not Firefox's stock new-tab content", () => {
+  const settings = fs.readFileSync(path.join(root, "desktop-rust", "src", "settings.rs"), "utf8");
+  const main = fs.readFileSync(path.join(root, "desktop-rust", "src", "main.rs"), "utf8");
+  const distribution = fs.readFileSync(path.join(root, "firefox", "distribution", "distribution.ini"), "utf8");
+  const gecko = fs.readFileSync(path.join(root, "desktop-rust", "src", "gecko.rs"), "utf8");
+
+  assert.match(settings, /homepage: "https:\/\/ftrevino739-ctrl\.github\.io\/Linden\/"\.into\(\)/);
+  assert.match(main, /settings\.homepage == "about:newtab"/);
+  assert.match(distribution, /browser\.startup\.homepage=https:\/\/ftrevino739-ctrl\.github\.io\/Linden\//);
+  assert.match(distribution, /browser\.newtabpage\.enabled=true/);
+  assert.match(gecko, /user_pref\("browser\.newtabpage\.enabled", true\)/);
+  assert.match(gecko, /browser\.toolbars\.bookmarks\.visibility", "always"/);
+  assert.match(gecko, /browser\.tabs\.inTitlebar", 0/);
 });
 
 test("Gecko packaging builds an unsigned XPI and requires Mozilla signature metadata for staging", () => {
@@ -422,6 +610,7 @@ test("Gecko packaging builds an unsigned XPI and requires Mozilla signature meta
     assert.match(stageScript, /distribution/);
     assert.match(stageScript, /userChrome\.css/);
     assert.match(stageScript, /dedicated Linden profile/);
+    assert.match(stageScript, /linden\.cfg/);
     assert.doesNotMatch(stageScript, /xpinstall\.signatures\.required\s*=\s*false/);
   }
 
@@ -499,6 +688,11 @@ test("Gecko branding preparation copies Mozilla assets and applies Linden identi
     fs.mkdirSync(path.join(upstreamBranding, "locales", "en-US"), { recursive: true });
     fs.writeFileSync(path.join(sourceDirectory, "mach"), "", "utf8");
     fs.writeFileSync(
+      path.join(sourceDirectory, "browser", "moz.configure"),
+      'imply_option("MOZ_APP_VENDOR", "Mozilla")\nimply_option("MOZ_APP_ID", "{ec8030f7-c20a-464f-9b0e-13a3a9e97384}")\n',
+      "utf8"
+    );
+    fs.writeFileSync(
       path.join(upstreamBranding, "moz.build"),
       "DIRS += [\"content\", \"locales\"]\n",
       "utf8"
@@ -556,13 +750,16 @@ test("Gecko branding preparation copies Mozilla assets and applies Linden identi
       execution.stderr || execution.stdout || "Linden branding preparation failed."
     );
     assert.ok(fs.existsSync(path.join(targetBranding, "moz.build")));
+    const browserConfigure = fs.readFileSync(path.join(sourceDirectory, "browser", "moz.configure"), "utf8");
+    assert.ok(browserConfigure.includes('imply_option("MOZ_APP_VENDOR", "Linden")'));
+    assert.ok(browserConfigure.includes('imply_option("MOZ_APP_ID", "{4d2c9e62-8f41-4ad3-a2b7-1d8c6a7f90b3}")'));
     assert.match(
       fs.readFileSync(path.join(targetBranding, "configure.sh"), "utf8"),
       /MOZ_APP_DISPLAYNAME=Linden/
     );
     assert.match(
       fs.readFileSync(path.join(targetBranding, "configure.sh"), "utf8"),
-      /MOZ_MACBUNDLE_ID=com\.linden\.browser/
+      /MOZ_MACBUNDLE_ID=io\.linden\.browser/
     );
     assert.doesNotMatch(
       fs.readFileSync(path.join(targetBranding, "locales", "en-US", "brand.properties"), "utf8"),
@@ -664,151 +861,88 @@ test("Gecko package instructions stage dist bin before creating platform install
   assert.match(buildReadme, /export LINDEN_REPO=/);
   assert.match(buildReadme, /\$LINDEN_REPO = "C:/);
 });
-test("RSS news cards escape feed content and ignore invalid publication dates", () => {
-  const helperStart = js.indexOf("function safeDate(");
-  const helperEnd = js.indexOf("\nasync function loadFeed", helperStart);
-  assert.ok(helperStart >= 0);
-  assert.ok(helperEnd > helperStart);
-
-  const renderSource = js.slice(helperStart, helperEnd) + "\nrenderNews();";
-  const grid = { innerHTML: "" };
-  const context = {
-    Date,
-    Intl,
-    escapeHTML: value => String(value).replace(/[&<>"']/g, character => ({
-      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-    })[character]),
-    stories: [{
-      category: "world",
-      label: '<img src=x onerror="alert(1)">',
-      title: '<script>alert("title")</script>',
-      description: '<svg onload="alert(2)">headline</svg>',
-      date: "not-a-valid-date",
-      image: "",
-      link: "https://news.example/story"
-    }],
-    selected: "all",
-    grid,
-    safeUrl: value => String(value).startsWith("https://") ? value : "",
-    externalLinkAttributes: value => {
-      const url = String(value).startsWith("https://") ? value : "";
-      return url
-        ? 'href="' + url + '" target="_blank" rel="noopener noreferrer"'
-        : 'aria-disabled="true" tabindex="-1"';
-    }
-  };
-
-  vm.runInNewContext(renderSource, context);
-
-  assert.match(grid.innerHTML, /&lt;img src=x onerror=/);
-  assert.match(grid.innerHTML, /&lt;script&gt;/);
-  assert.match(grid.innerHTML, /&lt;svg onload=/);
-  assert.doesNotMatch(grid.innerHTML, /<script|<img src=x onerror|Invalid Date/);
-  assert.match(grid.innerHTML, /<time><\/time>/);
+test("new-tab code routes every text search through the first-party Pages index", () => {
+  assert.match(js, /searchBase/);
+  assert.match(js, /location\.assign/);
+  assert.doesNotMatch(js, /127\.0\.0\.1|innerHTML|search\.brave\.com|duckduckgo|mojeek|chatgpt|claude|gemini/i);
 });
 
-test("Linden Search rejects unsafe external URLs, image sources and map embeds", () => {
-  const searchPage = fs.readFileSync(
-    path.join(root, "firefox", "search-engine", "gateway", "search.html"),
-    "utf8"
-  );
-  const script = searchPage.match(/<script>([\s\S]*?)<\/script>/)?.[1];
-  assert.ok(script, "Search page must contain its client script");
-
-  const helperStart = script.indexOf("function safeExternalUrl(");
-  const helperEnd = script.indexOf("function node(", helperStart);
-  assert.ok(helperStart >= 0);
-  assert.ok(helperEnd > helperStart);
-
-  const helperSource = script.slice(helperStart, helperEnd);
-  const helpers = new Function(
-    helperSource + "\nreturn { safeExternalUrl, safeImageUrl, safeMapEmbed };"
-  )();
-
-  assert.equal(helpers.safeExternalUrl("javascript:alert(1)"), "");
-  assert.equal(helpers.safeExternalUrl("data:text/html,<script>alert(1)</script>"), "");
-  assert.equal(helpers.safeExternalUrl("file:///etc/passwd"), "");
-  assert.equal(helpers.safeExternalUrl("https://user:pass@example.com/"), "");
-  assert.equal(helpers.safeExternalUrl("https://example.org/article"), "https://example.org/article");
-
-  assert.equal(
-    helpers.safeImageUrl("data:image/svg+xml,<svg onload=alert(1)>"),
-    ""
-  );
-  assert.equal(
-    helpers.safeImageUrl("https://images.example.org/result.png"),
-    "https://images.example.org/result.png"
-  );
-
-  assert.equal(
-    helpers.safeMapEmbed("https://maps.example.org/export/embed.html?bbox=1"),
-    ""
-  );
-  assert.equal(
-    helpers.safeMapEmbed("https://www.openstreetmap.org.evil.example/export/embed.html?bbox=1"),
-    ""
-  );
-  assert.equal(
-    helpers.safeMapEmbed("https://www.openstreetmap.org/export/embed.html?bbox=1"),
-    "https://www.openstreetmap.org/export/embed.html?bbox=1"
-  );
-});
-
-test("Linden Start restricts map frames to OpenStreetMap embed URLs", () => {
-  const helperStart = js.indexOf("function safeMapEmbed(");
-  const helperEnd = js.indexOf("\nfunction hostOf", helperStart);
-  assert.ok(helperStart >= 0);
-  assert.ok(helperEnd > helperStart);
-
-  const helperSource = js.slice(helperStart, helperEnd);
-  const safeMapEmbed = new Function(
-    helperSource + "\nreturn safeMapEmbed;"
-  )();
-
-  assert.equal(
-    safeMapEmbed("https://www.openstreetmap.org/export/embed.html?bbox=1"),
-    "https://www.openstreetmap.org/export/embed.html?bbox=1"
-  );
-  assert.equal(
-    safeMapEmbed("https://www.openstreetmap.org.evil.example/export/embed.html?bbox=1"),
-    ""
-  );
-  assert.equal(
-    safeMapEmbed("https://maps.example.org/export/embed.html?bbox=1"),
-    ""
-  );
-  assert.equal(
-    safeMapEmbed("http://www.openstreetmap.org/export/embed.html?bbox=1"),
-    ""
-  );
-  assert.equal(
-    safeMapEmbed("https://www.openstreetmap.org/"),
-    ""
-  );
-  assert.equal(
-    safeMapEmbed("javascript:alert(1)"),
-    ""
-  );
-  assert.ok(js.includes("const firstMap = items.find(item => safeMapEmbed(item.embed));"));
-  assert.ok(js.includes("escapeHTML(safeMapEmbed(firstMap.embed))"));
-});
-
-test("Linden Start rejects unsafe and credential-bearing external links", () => {
-  const helperStart = js.indexOf("function safeUrl(");
-  const helperEnd = js.indexOf("function safeMapEmbed", helperStart);
-  assert.ok(helperStart >= 0);
-  assert.ok(helperEnd > helperStart);
-
-  const safeUrlSource = js.slice(helperStart, helperEnd);
-  const safeUrl = new Function(
-    "escapeHTML",
-    safeUrlSource + "\nreturn safeUrl;"
-  )(value => value);
-
+test("Linden Search result links reject unsafe URLs and credentials", () => {
+  const page = fs.readFileSync(path.join(root, "firefox", "search-engine", "gateway", "search.html"), "utf8");
+  const script = page.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  assert.ok(script);
+  const start = script.indexOf("function safeUrl(");
+  const end = script.indexOf("async function search(", start);
+  assert.ok(start >= 0 && end > start);
+  const safeUrl = new Function(script.slice(start, end) + "\nreturn safeUrl;")();
   assert.equal(safeUrl("javascript:alert(1)"), "");
   assert.equal(safeUrl("data:text/html,content"), "");
   assert.equal(safeUrl("file:///etc/passwd"), "");
   assert.equal(safeUrl("https://user:secret@example.org/"), "");
-  assert.equal(safeUrl("https://example.org/"), "https://example.org/");
-  assert.equal(safeUrl("http://example.org/"), "http://example.org/");
+  assert.equal(safeUrl("https://example.org/article"), "https://example.org/article");
+  assert.match(page, /noopener noreferrer/);
+});
+test("Linden Pages safely renders the first-party static index", () => {
+  const app = fs.readFileSync(path.join(root, "web-demo", "app.js"), "utf8");
+  assert.match(app, /fetch\(assetRoot\+"search-index\.json"/);
+  assert.match(app, /function safeUrl/);
+  assert.match(app, /!u\.username&&!u\.password/);
+  assert.doesNotMatch(app, /mojeek\.com|qwant|searxng|search\.brave\.com|google\.com\/search|bing\.com\/search/i);
+});
+test("Linden Pages uses its own /search route for every web query", () => {
+  const app = fs.readFileSync(path.join(root, "web-demo", "app.js"), "utf8");
+  const settings = fs.readFileSync(path.join(root, "desktop-rust", "src", "settings.rs"), "utf8");
+  const android = fs.readFileSync(path.join(root, "mobile", "android", "app", "src", "main", "java", "io", "linden", "browser", "MainActivity.kt"), "utf8");
+  const ios = fs.readFileSync(path.join(root, "mobile", "ios", "Linden", "BrowserScreen.swift"), "utf8");
+  assert.match(app, /new URL\(assetRoot\+"search\/"/);
+  assert.match(app, /destination\.searchParams\.set\("q",query\)/);
+  assert.ok(settings.includes("Linden/search/?q={query}"));
+  assert.match(android, /Linden\/search/);
+  assert.match(ios, /Linden\/search/);
+});
+test("Pages address bar opens hosts and searches ordinary words", () => {
+  const app = fs.readFileSync(path.join(root, "web-demo", "app.js"), "utf8");
+  const start = app.indexOf("function safeUrl(");
+  const end = app.indexOf("function rank(", start);
+  assert.ok(start >= 0 && end > start);
+  const { directWebUrl } = new Function(app.slice(start, end) + "\nreturn { directWebUrl };")();
+  assert.equal(directWebUrl("youtube.com"), "https://youtube.com/");
+  assert.equal(directWebUrl("https://github.com"), "https://github.com/");
+  assert.equal(directWebUrl("www.wikipedia.org"), "https://www.wikipedia.org/");
+  assert.equal(directWebUrl("https://example.com"), "https://example.com/");
+  assert.equal(directWebUrl("localhost:3000"), "http://localhost:3000/");
+  assert.equal(directWebUrl("127.0.0.1:8080"), "http://127.0.0.1:8080/");
+  assert.equal(directWebUrl("youtube"), "");
+  assert.equal(directWebUrl("perro"), "");
+  assert.equal(directWebUrl("mejores navegadores para Linux"), "");
+  assert.equal(directWebUrl("cómo instalar VS Code"), "");
+});
+// Tests above pin the browser to Linden-named Gecko binaries.
+test("multi-word Linden queries keep partial pages out of the main results", () => {
+  const app = fs.readFileSync(path.join(root, "web-demo", "app.js"), "utf8");
+  const start = app.indexOf("const normalize=");
+  const end = app.indexOf("function resultCard(", start);
+  const { rank } = new Function(app.slice(start, end) + "\nreturn { rank };")();
+  const documents = [
+    { title: "Inteligencia artificial", url: "https://example.test/ciencia/2024/10/inteligencia-artificial", description: "Un artículo", content: "La inteligencia artificial cambia la investigación científica.", images: [] },
+    { title: "Portada de noticias", url: "https://example.test/", description: "Menú", content: "En el menú aparece la palabra inteligencia.", images: [] },
+    { title: "Partido de fútbol", url: "https://example.test/deportes/2024/10/partido", description: "Deportes", content: "La historia del partido fue intensa y artificial no aparece.", images: [] }
+  ];
+  const ranked = rank("inteligencia artificial", documents, false);
+  const primary = ranked.filter(item => !item.partial);
+  assert.equal(primary.length, 1);
+  assert.equal(primary[0].document.url, "https://example.test/ciencia/2024/10/inteligencia-artificial");
+  const single = rank("historia", documents, false);
+  assert.ok(!single.some(item => item.document.url.includes("/partido")));
+  const index = JSON.parse(fs.readFileSync(path.join(root, "web-demo", "search-index.json"), "utf8"));
+  for (const query of ["inteligencia artificial", "historia", "YouTube", "Linux", "hola", "Minecraft"]) {
+    const matches = rank(query, index.documents, false);
+    const main = matches.filter(item => !item.partial);
+    console.log(query, main.slice(0, 3).map(item => item.document.title));
+    const terms = query.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("es-MX").split(/\s+/).filter(term => term.length > 2);
+    for (const item of main) {
+      const blob = `${item.document.title} ${item.document.content}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("es-MX");
+      assert.ok(terms.every(term => blob.includes(term)), query + " promoted a partial page: " + item.document.url);
+    }
+  }
 });

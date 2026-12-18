@@ -12,11 +12,33 @@ const SEEDS_PATH = process.env.LINDEN_SEEDS_PATH || '/app/seeds.txt';
 const REDIRECTS_PATH = process.env.LINDEN_REDIRECTS_PATH || '/app/redirect-hosts.txt';
 const QUEUE_PATH = process.env.LINDEN_QUEUE_PATH || '/data/crawl-queue.json';
 const USER_AGENT = 'LindenBot/0.1';
-const MAX_PAGES = Math.max(1, Math.min(100, Number(process.env.LINDEN_CRAWL_MAX_PAGES || 25)));
+const MAX_PAGES = Math.max(1, Math.min(80, Number(process.env.LINDEN_CRAWL_MAX_PAGES || 40)));
+const MAX_PER_HOST = Math.max(1, Math.min(20, Number(process.env.LINDEN_CRAWL_MAX_PER_HOST || 8)));
+const BUDGET_MS = Math.max(30_000, Math.min(20 * 60_000, Number(process.env.LINDEN_CRAWL_BUDGET_MS || 8 * 60_000)));
 const MAX_BYTES = 1_500_000;
-const MAX_TEXT = 9000;
+const MAX_TEXT = 14000;
 const MAX_IMAGES = 8;
 const DELAY_MS = 1200;
+const EXCLUDED_HOSTS = new Set(
+  String(process.env.LINDEN_EXCLUDED_HOSTS || 'wikipedia.org')
+    .split(',')
+    .map(host => host.trim().toLowerCase().replace(/^\./g, '').replace(/\.$/g, ''))
+    .filter(Boolean)
+);
+function isBlockedDiscoveryHost(hostname) {
+  const host = String(hostname || '').toLowerCase().replace(/\.$/, '');
+  const blocked = ['google.', 'bing.com', 'duckduckgo.com', 'search.brave.com', 'mojeek.com', 'qwant.com', 'searx', 'wikipedia.org', 'facebook.com', 'instagram.com', 'tiktok.com', 'twitter.com', 'x.com', 'doubleclick.net', 'googlesyndication.com'];
+  return blocked.some(name => name.endsWith('.') ? host.includes(name) : host === name || host.endsWith('.' + name));
+}
+
+function isExcludedUrl(value) {
+  try {
+    const hostname = new URL(value).hostname.toLowerCase().replace(/\.$/, '');
+    return [...EXCLUDED_HOSTS].some(host => hostname === host || hostname.endsWith('.' + host));
+  } catch {
+    return true;
+  }
+}
 const SKIP_EXT = /\.(?:pdf|zip|rar|7z|mp4|webm|mp3|jpg|jpeg|png|gif|svg|webp|woff2?|ttf|ico|exe)(?:$|\?)/i;
 const SKIP_PATH = /\/(?:login|signin|logout|register|cart|checkout|search|share|wp-admin)(?:\/|$)/i;
 const robotsCache = new Map();
@@ -107,6 +129,7 @@ async function fetchLimited(input, {
   onRedirect = null
 } = {}) {
   let current = new URL(input);
+  if (isExcludedUrl(current.href)) throw new Error('El dominio está excluido del índice de Linden.');
   for (let redirects = 0; redirects <= 4; redirects++) {
     const pinnedAddress = await resolvePublicAddress(current);
     const response = await requestPinned(current, pinnedAddress, { maxBytes, timeout });
@@ -114,6 +137,7 @@ async function fetchLimited(input, {
       const location = response.headers.location;
       if (!location) throw new Error('Redirección sin destino.');
       const target = resolveSafeRedirect(current, location, redirectRules);
+      if (isExcludedUrl(target.href)) throw new Error('La redirección apunta a un dominio excluido del índice de Linden.');
       if (onRedirect) await onRedirect(target);
       current = target;
       continue;
@@ -196,6 +220,21 @@ async function waitForHost(host, delay) {
   lastRequestByHost.set(host, Date.now());
 }
 
+function isoDate(value) {
+  const text = cleanText(value).slice(0, 40);
+  if (!text) return '';
+  const parsed = Date.parse(text);
+  return Number.isFinite(parsed) ? new Date(parsed).toISOString() : '';
+}
+
+function firstDate(values) {
+  for (const value of values) {
+    const iso = isoDate(value);
+    if (iso) return iso;
+  }
+  return '';
+}
+
 function extractPage(html, pageUrl) {
   const title = cleanText(html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1]) || pageUrl;
   const metas = [...html.matchAll(/<meta\b[^>]*>/gi)].map(m => m[0]);
@@ -210,6 +249,24 @@ function extractPage(html, pageUrl) {
   const canonicalTag = html.match(/<link\b[^>]*rel\s*=\s*["']?canonical["']?[^>]*>/i)?.[0] || '';
   const canonicalHref = attr(canonicalTag, 'href');
   const canonical = canonicalHref ? new URL(canonicalHref, pageUrl).href : pageUrl;
+  const htmlTag = html.match(/<html\b[^>]*>/i)?.[0] || '';
+  const language = cleanText(attr(htmlTag, 'lang')).slice(0, 16);
+  const time = html.match(/<time\b[^>]*\bdatetime\s*=\s*(?:"([^"]+)"|'([^']+)')/i);
+  const publishedAt = firstDate([
+    metaValue('article:published_time'),
+    metaValue('og:published_time'),
+    metaValue('date'),
+    metaValue('datePublished'),
+    html.match(/"datePublished"\s*:\s*"([^"]+)"/i)?.[1],
+    time?.[1] || time?.[2]
+  ]);
+  const updated = firstDate([
+    metaValue('article:modified_time'),
+    metaValue('og:updated_time'),
+    metaValue('dateModified'),
+    html.match(/"dateModified"\s*:\s*"([^"]+)"/i)?.[1]
+  ]);
+  const author = cleanText(metaValue('author') || metaValue('article:author')).slice(0, 80);
   const stripped = html
     .replace(/<(script|style|noscript|svg|canvas|template|nav|footer|header)\b[\s\S]*?<\/\1>/gi, ' ')
     .replace(/<!--[\s\S]*?-->/g, ' ');
@@ -233,13 +290,13 @@ function extractPage(html, pageUrl) {
     if (!raw || raw.startsWith('#') || /^(?:mailto:|javascript:|tel:|data:)/i.test(raw)) continue;
     try {
       const target = new URL(raw, pageUrl);
-      if (target.protocol !== 'https:' || target.hostname !== new URL(pageUrl).hostname) continue;
+      if (target.protocol !== 'https:' || isExcludedUrl(target.href) || isBlockedDiscoveryHost(target.hostname)) continue;
       target.hash = '';
       if (SKIP_EXT.test(target.pathname) || SKIP_PATH.test(target.pathname)) continue;
       links.push(target.href);
     } catch {}
   }
-  return { title, description, content, canonical, noindex, images, links: [...new Set(links)] };
+  return { title, description, content, canonical, noindex, images, language, publishedAt, updated, author, links: [...new Set(links)] };
 }
 
 async function loadIndex() {
@@ -276,6 +333,10 @@ async function loadQueueState(index) {
       console.warn('No se pudo leer la cola persistente; se reconstruirá desde el índice:', String(error));
     }
   }
+  if (Array.isArray(saved.queue)) saved.queue = saved.queue.filter(item => !isExcludedUrl(item?.url));
+  if (Array.isArray(saved.seen)) saved.seen = saved.seen.filter(url => !isExcludedUrl(url));
+  if (Array.isArray(saved.sitemapQueue)) saved.sitemapQueue = saved.sitemapQueue.filter(item => !isExcludedUrl(item?.url));
+  if (saved.sitemaps && typeof saved.sitemaps === 'object') saved.sitemaps = Object.fromEntries(Object.entries(saved.sitemaps).filter(([url]) => !isExcludedUrl(url)));
   const state = createCrawlState(saved);
   for (const doc of index.documents || []) {
     if (doc.url) markCrawlVisited(state, doc.url);
@@ -319,7 +380,7 @@ export async function discoverSitemaps(
 
   for (const candidate of new Set(candidates)) {
     const sitemapUrl = normalizeCrawlUrl(candidate);
-    if (!sitemapUrl) continue;
+    if (!sitemapUrl || isExcludedUrl(sitemapUrl)) continue;
     enqueueSitemapUrl(queueState, {
       url: sitemapUrl,
       rootOrigin: origin,
@@ -349,7 +410,7 @@ export async function discoverSitemaps(
 
     const allowedSitemapOrigins = new Set(task.allowedOrigins);
     const candidateOrigin = new URL(sitemapUrl).origin;
-    if (!allowedSitemapOrigins.has(candidateOrigin)) continue;
+    if (!allowedSitemapOrigins.has(candidateOrigin) || isExcludedUrl(sitemapUrl)) continue;
 
     filesAttempted++;
     const parsed = new URL(sitemapUrl);
@@ -469,6 +530,7 @@ async function crawl() {
   const seeds = await readSeeds();
   const redirectRules = await readRedirectRules();
   const index = await loadIndex();
+  index.documents = index.documents.filter(document => !isExcludedUrl(document.url));
   const queueState = await loadQueueState(index);
   const scopes = new Map();
   const seedOrigins = new Set();
@@ -476,7 +538,7 @@ async function crawl() {
   for (const seed of seeds) {
     try {
       const url = new URL(seed);
-      await assertPublicHttps(url);
+      await resolvePublicAddress(url);
       scopes.set(url.hostname.toLowerCase(), url.origin);
       seedOrigins.add(url.origin);
       enqueueCrawlUrl(queueState, {
@@ -490,6 +552,13 @@ async function crawl() {
     }
   }
 
+  // Give configured seed pages priority over the saved discovery queue. This keeps
+  // newly added language-specific sources from waiting behind stale crawl links.
+  queueState.queue = [
+    ...queueState.queue.filter(item => item.source === 'seed'),
+    ...queueState.queue.filter(item => item.source !== 'seed')
+  ];
+
   // Discover new URLs from robots.txt Sitemap directives and conventional
   // sitemap locations even when the seed page itself is already indexed.
   for (const origin of seedOrigins) {
@@ -498,17 +567,28 @@ async function crawl() {
   }
 
   const byUrl = new Map(index.documents.map(doc => [doc.url, doc]));
-  let visited = 0, indexed = 0, denied = 0, failed = 0;
+  let visited = 0, indexed = 0, denied = 0, failed = 0, deferred = 0;
   const retryLater = [];
+  const fetchedByHost = new Map();
+  const startedAt = Date.now();
 
-  while (queueState.queue.length && visited < MAX_PAGES) {
+  while (queueState.queue.length && visited < MAX_PAGES && Date.now() - startedAt < BUDGET_MS) {
     const item = takeNextCrawlItem(queueState);
     if (!item) break;
     if (queueState.seen.includes(item.url)) continue;
 
     let url;
     try { url = new URL(item.url); } catch { continue; }
+    const hostKey = url.hostname.toLowerCase();
+    if ((fetchedByHost.get(hostKey) || 0) >= MAX_PER_HOST) {
+      queueState.queue.push(item);
+      deferred++;
+      if (deferred > queueState.queue.length + 8) break;
+      continue;
+    }
+    deferred = 0;
     visited++;
+    fetchedByHost.set(hostKey, (fetchedByHost.get(hostKey) || 0) + 1);
 
     if (SKIP_EXT.test(url.pathname) || SKIP_PATH.test(url.pathname)) {
       markCrawlVisited(queueState, item.url);
@@ -558,25 +638,33 @@ async function crawl() {
             description: data.description,
             content: data.content,
             images: data.images,
+            language: data.language || undefined,
+            author: data.author || undefined,
+            publishedAt: data.publishedAt || undefined,
+            updated: data.updated || undefined,
             crawledAt: new Date().toISOString()
           });
-          markCrawlVisited(queueState, canonical.href);
+          if (canonical.pathname === '/' || canonical.pathname === '') continue;
           indexed++;
         }
       }
 
-      if (item.depth < 1) {
+      if (item.depth < 2) {
+        let external = 0;
         for (const link of data.links) {
           const target = new URL(link);
           const scope = scopes.get(target.hostname.toLowerCase());
-          if (scope && target.origin === scope) {
-            enqueueCrawlUrl(queueState, {
-              url: target.href,
-              origin: pageOrigin,
-              depth: item.depth + 1,
-              source: 'link'
-            });
+          const sameHost = scope && target.origin === scope;
+          if (!sameHost) {
+            if (item.depth > 0 || external >= 2 || isBlockedDiscoveryHost(target.hostname)) continue;
+            external++;
           }
+          enqueueCrawlUrl(queueState, {
+            url: target.href,
+            origin: target.origin,
+            depth: item.depth + 1,
+            source: sameHost ? 'link' : 'external'
+          });
         }
       }
       console.log((data.noindex ? 'NOINDEX ' : 'INDEXED ') + page.url);

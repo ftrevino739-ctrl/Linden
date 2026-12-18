@@ -14,8 +14,9 @@ on:
 jobs:
   rust:
     strategy:
+      fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        os: [windows-latest, macos-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -23,9 +24,16 @@ jobs:
       - name: Test Rust application
         working-directory: desktop-rust
         run: cargo test --all-targets
-      - name: Lint Rust
+      - name: Build Rust release binaries
         working-directory: desktop-rust
-        run: cargo clippy --all-targets
+        run: cargo build --release --bins
+      - name: Lint Rust without warnings
+        working-directory: desktop-rust
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Validate Windows Gecko source synchronizer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./firefox/build/test-sync-source.ps1
   firefox-and-search:
     runs-on: ubuntu-latest
     steps:
@@ -35,3 +43,5 @@ jobs:
           node-version: 26
       - name: Run browser and search regression tests
         run: node --test firefox/tests/*.test.mjs
+      - name: Validate reproducible Gecko build helpers
+        run: python3 firefox/build/test-gecko-build.py

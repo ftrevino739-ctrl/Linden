@@ -1,9 +1,42 @@
-# Linden Search initial crawl seeds. HTTPS only; every robots.txt policy is checked.
-# The first crawler is intentionally small and domain-scoped, not a whole-web crawler.
-https://developer.mozilla.org/en-US/docs/Web
-https://developer.mozilla.org/en-US/docs/Web/JavaScript
+# LindenBot crawl seeds. HTTPS only; robots.txt and public-IP checks are enforced.
+# Own content sources. No Wikipedia, no external search engines, no Fundéu.
+# Tech / docs (existing)
+https://developer.mozilla.org/es/docs/Web/JavaScript
+https://developer.mozilla.org/es/docs/Web/JavaScript/Guide/Introduction
+https://developer.mozilla.org/es/docs/Web
+https://developer.mozilla.org/es/docs/Learn_web_development
+https://developer.mozilla.org/es/docs/Web/HTML
 https://developer.mozilla.org/en-US/docs/Web/HTML
 https://developer.mozilla.org/en-US/docs/Web/CSS
-https://www.mozilla.org/en-US/firefox/
-https://support.mozilla.org/en-US/products/firefox
-https://www.wikipedia.org/
+https://www.rust-lang.org/
+https://doc.rust-lang.org/book/
+https://docs.github.com/es
+https://www.w3.org/
+https://www.python.org/doc/
+https://www.kernel.org/
+https://developer.mozilla.org/es/
+# News & current events
+https://www.bbc.com/news
+https://www.bbc.com/mundo
+https://elpais.com/
+https://www.theguardian.com/international
+https://www.reuters.com/
+https://www.nasa.gov/news/
+# General knowledge & public domain
+https://www.nasa.gov/
+https://www.nationalgeographic.com/
+https://archive.org/
+https://www.gutenberg.org/
+https://commons.wikimedia.org/wiki/Main_Page
+# Spanish / Mexico-oriented
+https://elpais.com/mexico/
+https://www.proceso.com.mx/
+https://www.debian.org/
+https://www.loc.gov/
+https://www.france24.com/es/
+https://www.dw.com/es/
+https://www.aljazeera.com/
+https://www.npr.org/
+https://www.gnu.org/philosophy/free-sw.html
+https://www.ietf.org/about/
+https://www.linuxfoundation.org/

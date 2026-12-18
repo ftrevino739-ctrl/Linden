@@ -3,7 +3,3 @@
 www.mozilla.org mozilla.org
 www.mozilla.org www.firefox.com
 mozilla.org www.mozilla.org
-www.wikipedia.org wikipedia.org
-wikipedia.org www.wikipedia.org
-www.wikipedia.org en.wikipedia.org
-wikipedia.org en.wikipedia.org

@@ -1,0 +1,278 @@
+name: Linden Web Preview (GitHub Pages) # Excludes Wikipedia from all indexed results
+
+on:
+  push:
+    branches:
+      - main
+      - feature/rust-os-integration
+    paths:
+      - "web-demo/**"
+      - "firefox/search-engine/gateway/crawler.mjs"
+      - "firefox/search-engine/gateway/crawl-discovery.mjs"
+      - "firefox/search-engine/gateway/crawl-safety.mjs"
+      - "firefox/search-engine/gateway/seeds.txt"
+      - "firefox/search-engine/gateway/redirect-hosts.txt"
+      - ".github/workflows/pages-preview.yml"
+  pull_request:
+    branches:
+      - feature/rust-os-integration
+  workflow_dispatch:
+  schedule:
+    - cron: '17 7 * * *'
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: linden-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Validate static web preview
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[linden-index]')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out Linden
+        uses: actions/checkout@v4
+        with:
+          ref: feature/rust-os-integration
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Restore the index stored in the repository
+        run: |
+          set -euo pipefail
+          mkdir -p .linden-data firefox/search-engine/gateway/state
+          if [ -s web-demo/search-index.json ]; then
+            cp web-demo/search-index.json .linden-data/index.json
+          fi
+          if [ -s firefox/search-engine/gateway/state/crawl-queue.json ]; then
+            cp firefox/search-engine/gateway/state/crawl-queue.json .linden-data/crawl-queue.json
+          fi
+      - name: Crawl pages into Linden's own index
+        env:
+          LINDEN_INDEX_PATH: ${{ github.workspace }}/.linden-data/index.json
+          LINDEN_QUEUE_PATH: ${{ github.workspace }}/.linden-data/crawl-queue.json
+          LINDEN_SEEDS_PATH: ${{ github.workspace }}/firefox/search-engine/gateway/seeds.txt
+          LINDEN_CRAWL_MAX_PAGES: 48
+          LINDEN_CRAWL_MAX_PER_HOST: 6
+          LINDEN_CRAWL_BUDGET_MS: 480000
+          LINDEN_INDEX_MAX_DOCS: 500
+          LINDEN_EXCLUDED_HOSTS: wikipedia.org,fundeu.es
+        run: |
+          set -euo pipefail
+          mkdir -p .linden-data web-demo
+          if [ -s web-demo/search-index.json ]; then
+            cp web-demo/search-index.json .linden-data/previous-index.json
+          fi
+          set +e
+          node firefox/search-engine/gateway/crawler.mjs
+          crawl_status=$?
+          set -e
+          if [ "$crawl_status" -ne 0 ]; then
+            echo "Crawler exited $crawl_status. A valid previous index will be kept."
+          fi
+          node --input-type=module - <<'KEEP'
+          import fs from 'node:fs';
+          const currentPath = process.env.LINDEN_INDEX_PATH;
+          const previousPath = '.linden-data/previous-index.json';
+          const readDocs = (file) => {
+            try { return JSON.parse(fs.readFileSync(file, 'utf8')).documents || []; }
+            catch { return null; }
+          };
+          const current = readDocs(currentPath);
+          if (current && current.length) process.exit(0);
+          const previous = readDocs(previousPath);
+          if (!previous || !previous.length) {
+            console.error('Linden index is empty and there is no previous index to keep.');
+            process.exit(1);
+          }
+          fs.copyFileSync(previousPath, currentPath);
+          console.log('Kept previous Linden index:', previous.length);
+          KEEP
+          node firefox/search-engine/gateway/compact-index.mjs
+          cp "$LINDEN_INDEX_PATH" web-demo/search-index.json
+          mkdir -p firefox/search-engine/gateway/state
+          cp "$LINDEN_QUEUE_PATH" firefox/search-engine/gateway/state/crawl-queue.json
+          python3 -m json.tool web-demo/search-index.json > /dev/null
+          node --input-type=module - <<'NODE'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const index = JSON.parse(fs.readFileSync('web-demo/search-index.json', 'utf8'));
+          const app = fs.readFileSync('web-demo/app.js', 'utf8');
+          assert.ok(Array.isArray(index.documents), 'Linden index must contain a documents array');
+          assert.ok(index.documents.length > 0, 'Search smoke test failed: crawler produced an empty Linden index');
+          assert.ok(!index.documents.some(document => /(^|\.)wikipedia\.org$/i.test(new URL(document.url).hostname)), 'Wikipedia must never appear in Linden search results');
+          for (const document of index.documents) {
+            assert.ok(/^https:\/\//.test(document.url), 'Indexed URLs must use HTTPS');
+            assert.ok(document.title && document.content, 'Indexed documents need a title and searchable content');
+          }
+          const start = app.indexOf('const normalize=');
+          const end = app.indexOf('function resultCard(', start);
+          assert.ok(start >= 0 && end > start, 'Could not extract Linden search ranking function');
+          const { rank } = new Function(app.slice(start, end) + '\nreturn { rank };')();
+          const sample = index.documents.find(document => String(document.title || '').trim().split(/\s+/).length);
+          const query = String(sample.title).trim().split(/\s+/).find(word => word.length > 2);
+          assert.ok(query, 'Could not derive a smoke-test query from the index');
+          const matches = rank(query, index.documents, false);
+          assert.ok(matches.some(result => result.document.url === sample.url), 'Linden search did not return the expected indexed page');
+          const holaFixture = [{
+            title: 'Hola, mundo',
+            url: 'https://example.test/hola',
+            description: 'Página de prueba del índice propio de Linden',
+            content: 'Hola desde el índice local de Linden.',
+            images: []
+          }];
+          const holaMatches = rank('hola', holaFixture, false);
+          assert.equal(holaMatches.length, 1, 'Linden Pages ranking failed the deterministic hola query');
+          assert.equal(holaMatches[0].document.url, 'https://example.test/hola');
+          const liveHolaMatches = rank('hola', index.documents, false);
+          if (liveHolaMatches.length === 0) {
+            console.warn('No live results for hola yet; index still valid with real crawled pages.');
+          } else {
+            console.log('hola matches:', liveHolaMatches.length);
+          }
+          const imageDocument = index.documents.find(document => Array.isArray(document.images) && document.images.length);
+          if (imageDocument) {
+            const imageQuery = String(imageDocument.title).trim().split(/\s+/).find(word => word.length > 2);
+            assert.ok(rank(imageQuery, index.documents, true).some(result => result.document.url === imageDocument.url), 'Linden Images vertical failed its smoke test');
+          }
+          console.log(JSON.stringify({ indexedPages: index.documents.length, sampleQuery: query, sampleResult: sample.url, holaResults: liveHolaMatches.length, imageDocuments: index.documents.filter(document => document.images?.length).length }));
+          NODE
+      - name: Validate web assets
+        run: |
+          set -euo pipefail
+          test -s web-demo/index.html
+          test -s web-demo/search/index.html
+          test -s web-demo/styles.css
+          test -s web-demo/app.js
+          test -s web-demo/sw.js
+          test -s web-demo/search-index.json
+          test -s web-demo/news.json
+          test -s web-demo/manifest.webmanifest
+          test -s web-demo/assets/linden-drop.svg
+          node --check web-demo/app.js
+          node --check web-demo/sw.js
+          grep -Fq 'caches.match(request)' web-demo/sw.js
+          grep -Fq 'requestUrl.pathname.endsWith("/search-index.json")' web-demo/sw.js
+          python3 -m json.tool web-demo/manifest.webmanifest > /dev/null
+          grep -Fq 'linden-icon-192.png' web-demo/manifest.webmanifest
+          grep -Fq 'linden-icon-512.png' web-demo/manifest.webmanifest
+          grep -Fq 'linden-icon-180.png' web-demo/index.html
+          grep -Fq '?q=' web-demo/README.md
+          grep -Fq 'rel="manifest"' web-demo/index.html
+          grep -Fq 'serviceWorker.register' web-demo/app.js
+          grep -Fq 'id="search-form"' web-demo/index.html
+          grep -Fq 'src="../app.js"' web-demo/search/index.html
+          grep -Fq 'href="../styles.css"' web-demo/search/index.html
+          grep -Fq 'id="query"' web-demo/index.html
+          grep -Fq 'id="search-tools"' web-demo/index.html
+          grep -Fq 'data-category="images"' web-demo/index.html
+          grep -Fq 'fetch(assetRoot+"search-index.json"' web-demo/app.js
+          grep -Fq 'rank(query,documents' web-demo/app.js
+          ! grep -Eqi 'mojeek|qwant|searxng|brave\\.com/search|google\\.com/search|bing\\.com/search' web-demo/index.html web-demo/app.js
+          grep -Fq 'Linden' web-demo/index.html
+          ! grep -Eqi 'wikipedia' firefox/search-engine/gateway/seeds.txt firefox/search-engine/gateway/redirect-hosts.txt
+          grep -Fq '"documents"' web-demo/search-index.json
+          python3 -m json.tool web-demo/news.json > /dev/null
+          grep -Fq 'id="news-list"' web-demo/index.html
+          grep -Fq 'id="news-heading"' web-demo/index.html
+          grep -Fq 'fetch(assetRoot+"news.json"' web-demo/app.js
+          grep -Fq '"stories"' web-demo/news.json
+          ! grep -Eqi 'recent|shortcut|UN NUEVO PUNTO|punto de partida|Búsqueda disponible' web-demo/index.html
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          class Check(HTMLParser):
+              def error(self, message):
+                  raise RuntimeError(message)
+          parser = Check()
+          parser.feed(Path("web-demo/index.html").read_text(encoding="utf-8"))
+          print("Linden web preview HTML parsed successfully.")
+          PY
+      - name: Generate square PNG icons for browser installation
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
+          convert -background '#0d0e10' -density 600 web-demo/assets/linden-drop.svg -resize '60%x70%' -gravity center -extent 512x512 PNG32:web-demo/assets/linden-icon-512.png
+          convert web-demo/assets/linden-icon-512.png -resize 192x192 PNG32:web-demo/assets/linden-icon-192.png
+          convert web-demo/assets/linden-icon-512.png -resize 180x180 PNG32:web-demo/assets/linden-icon-180.png
+          test -s web-demo/assets/linden-icon-180.png
+          test -s web-demo/assets/linden-icon-192.png
+          test -s web-demo/assets/linden-icon-512.png
+          test "$(identify -format '%wx%h' web-demo/assets/linden-icon-180.png)" = "180x180"
+          test "$(identify -format '%wx%h' web-demo/assets/linden-icon-192.png)" = "192x192"
+          test "$(identify -format '%wx%h' web-demo/assets/linden-icon-512.png)" = "512x512"
+
+      - name: Save the index back into the repository
+        if: github.event_name != 'pull_request'
+        run: |
+          set -euo pipefail
+          git config user.name "linden-bot"
+          git config user.email "41898282+linden-bot@users.noreply.github.com"
+          git add web-demo/search-index.json firefox/search-engine/gateway/state/crawl-queue.json
+          if git diff --cached --quiet; then
+            echo "Index unchanged."
+            exit 0
+          fi
+          git commit -m "Update Linden search index [linden-index]"
+
+          # Crawl time is longer than a normal source edit. Rebase the generated
+          # index commit on the newest branch tip before pushing; never force-push.
+          branch="feature/rust-os-integration"
+          pushed=0
+          for attempt in 1 2 3; do
+            git fetch origin "$branch"
+            git rebase "origin/$branch"
+            if git push origin "HEAD:$branch"; then
+              pushed=1
+              break
+            fi
+            echo "Branch advanced during index publication (attempt $attempt); retrying after rebase."
+            sleep 2
+          done
+          test "$pushed" = "1"
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: web-demo
+
+  deploy:
+    name: Publish Linden Web Preview
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Check the published Linden Pages files
+        run: |
+          set -euo pipefail
+          base="https://ftrevino739-ctrl.github.io/Linden"
+          root_code="$(curl -s -o /dev/null -w '%{http_code}' "$base/app.js")"
+          if [ "$root_code" = "200" ]; then
+            live="$base"
+          else
+            echo "Pages source is still the branch root, so /Linden/app.js is ${root_code}."
+            echo "The files that are actually published are under /Linden/web-demo/."
+            live="$base/web-demo"
+          fi
+          for _ in 1 2 3 4 5 6 7 8; do
+            if curl -fsSL "$live/sw.js" | grep -q 'linden-pages-shell-v11'; then
+              break
+            fi
+            sleep 15
+          done
+          curl -fsSL "$live/sw.js" | grep -q 'linden-pages-shell-v10'
+          curl -fsSL "$live/app.js" | grep -q 'function rank('
+          curl -fsSL "$live/app.js" | grep -q 'function loadNews('
+          curl -fsSL "$live/news.json" | python3 -c 'import json,sys; data=json.load(sys.stdin); assert data.get("stories")'
+          curl -fsSL "$live/styles.css" | grep -q 'partial-heading'
+          test "$(curl -fsSL -o /dev/null -w '%{http_code}' "$live/")" = "200"
+          test "$(curl -fsSL -o /dev/null -w '%{http_code}' "$live/search/?q=technology")" = "200"
+          curl -fsSL "$live/search-index.json" | python3 -c 'import json,sys; index=json.load(sys.stdin); docs=index.get("documents") or []; assert docs and all("wikipedia.org" not in doc["url"] for doc in docs); print(len(docs), index.get("updatedAt"))'
