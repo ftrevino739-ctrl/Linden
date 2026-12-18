@@ -220,6 +220,21 @@ async function waitForHost(host, delay) {
   lastRequestByHost.set(host, Date.now());
 }
 
+function isoDate(value) {
+  const text = cleanText(value).slice(0, 40);
+  if (!text) return '';
+  const parsed = Date.parse(text);
+  return Number.isFinite(parsed) ? new Date(parsed).toISOString() : '';
+}
+
+function firstDate(values) {
+  for (const value of values) {
+    const iso = isoDate(value);
+    if (iso) return iso;
+  }
+  return '';
+}
+
 function extractPage(html, pageUrl) {
   const title = cleanText(html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1]) || pageUrl;
   const metas = [...html.matchAll(/<meta\b[^>]*>/gi)].map(m => m[0]);
@@ -236,7 +251,22 @@ function extractPage(html, pageUrl) {
   const canonical = canonicalHref ? new URL(canonicalHref, pageUrl).href : pageUrl;
   const htmlTag = html.match(/<html\b[^>]*>/i)?.[0] || '';
   const language = cleanText(attr(htmlTag, 'lang')).slice(0, 16);
-  const updated = cleanText(metaValue('article:modified_time') || metaValue('og:updated_time') || metaValue('date')).slice(0, 40);
+  const time = html.match(/<time\b[^>]*\bdatetime\s*=\s*(?:"([^"]+)"|'([^']+)')/i);
+  const publishedAt = firstDate([
+    metaValue('article:published_time'),
+    metaValue('og:published_time'),
+    metaValue('date'),
+    metaValue('datePublished'),
+    html.match(/"datePublished"\s*:\s*"([^"]+)"/i)?.[1],
+    time?.[1] || time?.[2]
+  ]);
+  const updated = firstDate([
+    metaValue('article:modified_time'),
+    metaValue('og:updated_time'),
+    metaValue('dateModified'),
+    html.match(/"dateModified"\s*:\s*"([^"]+)"/i)?.[1]
+  ]);
+  const author = cleanText(metaValue('author') || metaValue('article:author')).slice(0, 80);
   const stripped = html
     .replace(/<(script|style|noscript|svg|canvas|template|nav|footer|header)\b[\s\S]*?<\/\1>/gi, ' ')
     .replace(/<!--[\s\S]*?-->/g, ' ');
@@ -266,7 +296,7 @@ function extractPage(html, pageUrl) {
       links.push(target.href);
     } catch {}
   }
-  return { title, description, content, canonical, noindex, images, language, updated, links: [...new Set(links)] };
+  return { title, description, content, canonical, noindex, images, language, publishedAt, updated, author, links: [...new Set(links)] };
 }
 
 async function loadIndex() {
@@ -609,6 +639,8 @@ async function crawl() {
             content: data.content,
             images: data.images,
             language: data.language || undefined,
+            author: data.author || undefined,
+            publishedAt: data.publishedAt || undefined,
             updated: data.updated || undefined,
             crawledAt: new Date().toISOString()
           });

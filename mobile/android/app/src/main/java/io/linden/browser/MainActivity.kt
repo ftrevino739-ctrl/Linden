@@ -30,6 +30,7 @@ class MainActivity : Activity() {
     private lateinit var geckoView: GeckoView
     private val sessions = mutableListOf<GeckoSession>()
     private val sessionTitles = mutableMapOf<GeckoSession, String>()
+    private val sessionUrls = mutableMapOf<GeckoSession, String>()
     private val storageExecutor = Executors.newSingleThreadExecutor()
     private lateinit var browserStorage: BrowserStorage
     private var activePageUrl = ""
@@ -157,12 +158,13 @@ class MainActivity : Activity() {
         created.setContentDelegate(object : GeckoSession.ContentDelegate {
             override fun onTitleChange(session: GeckoSession, title: String?) {
                 Log.i("LindenGecko", "TITLE=$title")
+                val pageTitle = title?.trim().orEmpty()
+                if (pageTitle.isNotEmpty()) sessionTitles[session] = pageTitle
                 if (this@MainActivity.session === session && activePageUrl.isNotBlank() &&
                     !isSearchUri(Uri.parse(activePageUrl))
                 ) {
-                    val pageTitle = title?.trim().orEmpty().ifEmpty { activePageUrl }
-                    activePageTitle = pageTitle
-                    recordVisit(activePageUrl, pageTitle)
+                    activePageTitle = pageTitle.ifEmpty { activePageUrl }
+                    recordVisit(activePageUrl, activePageTitle)
                 }
             }
         })
@@ -191,7 +193,7 @@ class MainActivity : Activity() {
                 val currentUri = url?.let(Uri::parse)
                 if (url.isNullOrEmpty() || url.startsWith("data:") || currentUri?.let(::isSearchUri) == true) return
                 runOnUiThread {
-                    sessionTitles[session] = url
+                    sessionUrls[session] = url
                     if (this@MainActivity.session === session) {
                         activePageUrl = url
                         activePageTitle = url
@@ -246,16 +248,7 @@ class MainActivity : Activity() {
     private fun navigateBack() {
         when {
             activeSessionCanGoBack -> session.goBack()
-            sessions.size > 1 -> {
-                val closing = sessions.removeAt(sessions.lastIndex)
-                geckoView.releaseSession()
-                closing.close()
-                session = sessions.last()
-                activeSessionCanGoBack = false
-                activeSessionCanGoForward = false
-                geckoView.setSession(session)
-                updateHistoryControls()
-            }
+            sessions.size > 1 -> closeActiveTab()
         }
     }
 
@@ -329,7 +322,7 @@ class MainActivity : Activity() {
         activeSessionCanGoBack = false
         activeSessionCanGoForward = false
         geckoView.setSession(session)
-        val known = sessionTitles[session].orEmpty()
+        val known = sessionUrls[session].orEmpty()
         if (known.startsWith("http://") || known.startsWith("https://")) {
             activePageUrl = known
             if (!address.hasFocus()) address.setText(known)
@@ -343,10 +336,17 @@ class MainActivity : Activity() {
         val index = sessions.indexOf(closing)
         sessions.removeAt(index)
         sessionTitles.remove(closing)
+        sessionUrls.remove(closing)
         geckoView.releaseSession()
         closing.close()
         session = sessions[index.coerceAtMost(sessions.lastIndex)]
+        activeSessionCanGoBack = false
+        activeSessionCanGoForward = false
         geckoView.setSession(session)
+        val known = sessionUrls[session].orEmpty()
+        activePageUrl = known
+        activePageTitle = sessionTitles[session].orEmpty()
+        if (known.isNotEmpty() && !address.hasFocus()) address.setText(known)
         updateHistoryControls()
     }
 

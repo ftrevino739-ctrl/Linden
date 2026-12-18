@@ -15,6 +15,8 @@
 #search-status{min-height:19px;margin:12px 0 0;color:#898a8d;font-size:12px}
 .result{padding:17px 0 18px;border-bottom:1px solid var(--line)}.result-url{margin:0 0 4px;color:#8f9a86;font-size:12px;overflow-wrap:anywhere}
 .result-date{display:block;margin:3px 0 0;color:#8d8374;font-size:11px}
+.partial-heading{margin:22px 0 4px;color:#8d8374;font-size:12px;font-weight:650;letter-spacing:.08em;text-transform:uppercase}
+.result-partial{opacity:.92}
 .result a{color:#e4d2ad;font-size:17px;font-weight:520;line-height:1.4;text-decoration:none}.result a:hover{text-decoration:underline;text-underline-offset:3px}
 .result p{max-width:690px;margin:7px 0 0;color:#b3b3b0;font-size:13px;line-height:1.62}
 .result-image{display:grid;grid-template-columns:126px minmax(0,1fr);column-gap:15px;align-items:start}.result-image img{grid-row:span 3;width:126px;height:88px;object-fit:cover;border-radius:9px;background:#202124}

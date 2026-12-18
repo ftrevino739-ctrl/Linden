@@ -15,15 +15,21 @@ function directWebUrl(value){const raw=String(value||"").trim();if(!raw||/\s/.te
 function rank(query,documents,imagesOnly){
  const terms=tokens(query);if(!terms.length)return [];
  const docs=documents.map(document=>{const title=tokens(document.title),description=tokens(document.description),content=tokens(document.content),images=Array.isArray(document.images)?document.images:[];return {document,title,description,content,images,all:new Set([...title,...description,...content])}});
- const df=new Map(terms.map(term=>[term,docs.filter(d=>d.all.has(term)).length])),total=Math.max(1,docs.length),out=[];
+ const df=new Map(terms.map(term=>[term,docs.filter(d=>d.all.has(term)).length])),total=Math.max(1,docs.length),full=[],partial=[];
+ const generic=document=>{const title=normalize(document.title);if(["actualidad","news","home","inicio","portada","bbc news","bbc culture","international"].includes(title))return true;try{const parts=new URL(document.url).pathname.split("/").filter(Boolean);if(!parts.length)return true;if(parts.length===1&&/^(news|mundo|es|en|international|culture|actualidad|home)$/i.test(parts[0]))return true}catch{}return false};
  for(const d of docs){if(imagesOnly&&!d.images.length)continue;const matched=terms.filter(t=>d.all.has(t));if(!matched.length)continue;
- let score=0;for(const term of matched){const idf=Math.log(1+(total-(df.get(term)||0)+.5)/((df.get(term)||0)+.5));const count=list=>list.filter(x=>x===term).length;score+=idf*(7*count(d.title)+3.2*count(d.description)+.75*count(d.content))}
- score+=matched.length/terms.length*.75;const phrase=terms.join(" ");if(d.title.join(" ").includes(phrase))score+=11;if(d.description.join(" ").includes(phrase))score+=4.5;if(d.content.join(" ").includes(phrase))score+=1.1;if(imagesOnly)score+=Math.min(d.images.length,4)*.25;
- try{const parts=new URL(d.document.url).pathname.split("/").filter(Boolean);if(!parts.length)score-=12;else if(parts.length<3&&!/\d{4}/.test(d.document.url))score-=2.4;if(/\/(about|people|legal|mentions-legales|contact|tag|author|category)(\/|$)/i.test(d.document.url))score-=6;if(/\/\d{4}\/\d{1,2}\//.test(d.document.url))score+=2.4}catch{}
- const title=normalize(d.document.title);if(["actualidad","news","home","inicio","portada","bbc news","bbc culture","international"].includes(title))score-=8;
- if(matched.length<terms.length)score-=(terms.length-matched.length)*1.6;
- if(score>=.9)out.push({document:d.document,score,terms})}
- return out.sort((a,b)=>b.score-a.score||String(a.document.title).localeCompare(String(b.document.title))).slice(0,30)
+  const inTitle=terms.some(t=>d.title.includes(t));const contentHits=terms.reduce((n,t)=>n+d.content.filter(x=>x===t).length,0);
+  if(generic(d.document)&&!inTitle)continue;
+  let score=0;for(const term of matched){const idf=Math.log(1+(total-(df.get(term)||0)+.5)/((df.get(term)||0)+.5));const count=list=>list.filter(x=>x===term).length;score+=idf*(7*count(d.title)+3.2*count(d.description)+.75*count(d.content))}
+  score+=matched.length/terms.length*2.5;const phrase=terms.join(" ");if(d.title.join(" ").includes(phrase))score+=11;if(d.description.join(" ").includes(phrase))score+=4.5;if(d.content.join(" ").includes(phrase))score+=1.6;if(imagesOnly)score+=Math.min(d.images.length,4)*.25;
+  try{const parts=new URL(d.document.url).pathname.split("/").filter(Boolean);if(parts.length<3&&!/\d{4}/.test(d.document.url))score-=2.2;if(/\/(about|people|legal|mentions-legales|contact|tag|author|category)(\/|$)/i.test(d.document.url))score-=6;if(/\/\d{4}\/\d{1,2}\//.test(d.document.url))score+=2.2}catch{}
+  if(!inTitle&&contentHits<2)continue;
+  const phraseInField=d.title.join(" ").includes(phrase)||d.description.join(" ").includes(phrase)||d.content.join(" ").includes(phrase);
+  const focused=terms.length<2||terms.every(t=>d.title.includes(t))||terms.every(t=>d.description.includes(t))||(phraseInField&&inTitle);
+  const complete=matched.length===terms.length&&focused;if(!complete){if(generic(d.document)||score<2.4||!inTitle)continue;partial.push({document:d.document,score,terms,partial:true});continue}
+  if(generic(d.document))score-=6;if(score<.9)continue;full.push({document:d.document,score,terms,partial:false})}
+ const byScore=(a,b)=>b.score-a.score||String(a.document.title).localeCompare(String(b.document.title));
+ return [...full.sort(byScore),...partial.sort(byScore)].slice(0,30)
 }
 function resultCard(item){
  const href=safeUrl(item.document.url);if(!href)return null;const article=document.createElement("article");
@@ -32,11 +38,14 @@ function resultCard(item){
  const domain=document.createElement("div");domain.className="result-url";const parsed=new URL(href);domain.textContent=parsed.hostname.replace(/^www\./,"")+parsed.pathname.replace(/\/$/,"");
  const link=document.createElement("a");link.href=href;link.textContent=item.document.title||href;
  article.append(domain,link);
- const when=item.document.updated||item.document.crawledAt||"";
- if(when){const date=document.createElement("time");date.className="result-date";date.dateTime=when;const parsedDate=new Date(when);date.textContent=Number.isNaN(parsedDate.getTime())?when:new Intl.DateTimeFormat("es-MX",{day:"numeric",month:"short",year:"numeric"}).format(parsedDate);article.append(date)}
+ const published=item.document.publishedAt||"";
+ const crawled=item.document.crawledAt||"";
+ if(published){const date=document.createElement("time");date.className="result-date";date.dateTime=published;date.textContent=formatDate(published);article.append(date)}
+ else if(crawled){const date=document.createElement("time");date.className="result-date";date.dateTime=crawled;date.textContent="Rastreado el "+formatDate(crawled);article.append(date)}
  const snippetText=matchingSnippet(item.document,item.terms||tokens(input.value));
  if(snippetText){const snippet=document.createElement("p");snippet.textContent=snippetText;article.append(snippet)}return article
 }
+function formatDate(value){const parsedDate=new Date(value);return Number.isNaN(parsedDate.getTime())?String(value):new Intl.DateTimeFormat("es-MX",{day:"numeric",month:"short",year:"numeric"}).format(parsedDate)}
 function matchingSnippet(document,terms){
  const source=String(document.content||document.description||"").replace(/\s+/g," ").trim();
  if(!source)return "";
@@ -63,8 +72,10 @@ async function runSearch(updateUrl=true){
  tools.hidden=false;newsSection.hidden=true;results.replaceChildren();status.textContent="Buscando en el índice de Linden…";
  tabs.forEach(t=>t.setAttribute("aria-pressed",String(t.dataset.category===category)));
  try{const documents=await loadIndex(),matches=rank(query,documents,category==="images"),fragment=document.createDocumentFragment();
- for(const item of matches){const card=resultCard(item);if(card)fragment.append(card)}
- if(matches.length){results.replaceChildren(fragment);status.textContent=matches.length+" resultados · Índice propio de Linden · "+documents.length.toLocaleString("es-MX")+" páginas"}
+ const full=matches.filter(item=>!item.partial),partial=matches.filter(item=>item.partial);
+ for(const item of full){const card=resultCard(item);if(card)fragment.append(card)}
+ if(partial.length){const heading=document.createElement("h2");heading.className="partial-heading";heading.textContent=full.length?"Coincidencias parciales":"Solo hay coincidencias parciales";fragment.append(heading);for(const item of partial){const card=resultCard(item);if(card){card.classList.add("result-partial");fragment.append(card)}}}
+ if(matches.length){results.replaceChildren(fragment);status.textContent=full.length+" resultados · "+partial.length+" parciales · Índice propio de Linden · "+documents.length.toLocaleString("es-MX")+" páginas"}
  else{const box=document.createElement("div");box.className="empty-state";const title=document.createElement("h2");title.textContent="Todavía no hay coincidencias";const copy=document.createElement("p");copy.textContent="Linden solo muestra páginas que su propio rastreador incorporó al índice. No consulta buscadores externos.";box.append(title,copy);results.replaceChildren(box);status.textContent="0 resultados · Índice propio de Linden · "+documents.length.toLocaleString("es-MX")+" páginas"}
  }catch(error){status.textContent=error.message||"No se pudo consultar el índice de Linden";const message=document.createElement("p");message.className="search-error";message.textContent="El índice propio no está disponible todavía. Intenta de nuevo cuando termine la actualización.";results.replaceChildren(message)}
 }

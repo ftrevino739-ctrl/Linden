@@ -45,6 +45,8 @@ for (const document of raw.documents || []) {
     crawledAt: document.crawledAt || raw.updatedAt || new Date().toISOString()
   };
   if (document.language) compact.language = clip(document.language, 16);
+  if (document.author) compact.author = clip(document.author, 80);
+  if (document.publishedAt) compact.publishedAt = clip(document.publishedAt, 40);
   if (document.updated) compact.updated = clip(document.updated, 40);
   byUrl.set(compact.url, compact);
 }

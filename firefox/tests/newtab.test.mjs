@@ -53,7 +53,7 @@ test("GitHub Pages is a Linden search home with news below the search", () => {
   assert.match(workflow, /web-demo\/search-index\.json/);
   const serviceWorker = fs.readFileSync(path.join(root, "web-demo", "sw.js"), "utf8");
   assert.match(serviceWorker, /requestUrl\.pathname\.endsWith\("\/search-index\.json"\)/);
-  assert.match(serviceWorker, /CACHE_NAME = "linden-pages-shell-v8"/);
+  assert.match(serviceWorker, /CACHE_NAME = "linden-pages-shell-v9"/);
   const settings = fs.readFileSync(path.join(root, "desktop-rust", "src", "settings.rs"), "utf8");
   assert.ok(settings.includes("Linden/search?q={query}"));
   assert.doesNotMatch(pages + script, /mojeek|qwant|searxng|search\.brave\.com|google\.com\/search|bing\.com\/search/i);
@@ -970,3 +970,31 @@ test("Pages address bar opens hosts and searches ordinary words", () => {
   assert.equal(directWebUrl("cómo instalar VS Code"), "");
 });
 // Tests above pin the browser to Linden-named Gecko binaries.
+test("multi-word Linden queries keep partial pages out of the main results", () => {
+  const app = fs.readFileSync(path.join(root, "web-demo", "app.js"), "utf8");
+  const start = app.indexOf("const normalize=");
+  const end = app.indexOf("function resultCard(", start);
+  const { rank } = new Function(app.slice(start, end) + "\nreturn { rank };")();
+  const documents = [
+    { title: "Inteligencia artificial", url: "https://example.test/ciencia/2024/10/inteligencia-artificial", description: "Un artículo", content: "La inteligencia artificial cambia la investigación científica.", images: [] },
+    { title: "Portada de noticias", url: "https://example.test/", description: "Menú", content: "En el menú aparece la palabra inteligencia.", images: [] },
+    { title: "Partido de fútbol", url: "https://example.test/deportes/2024/10/partido", description: "Deportes", content: "La historia del partido fue intensa y artificial no aparece.", images: [] }
+  ];
+  const ranked = rank("inteligencia artificial", documents, false);
+  const primary = ranked.filter(item => !item.partial);
+  assert.equal(primary.length, 1);
+  assert.equal(primary[0].document.url, "https://example.test/ciencia/2024/10/inteligencia-artificial");
+  const single = rank("historia", documents, false);
+  assert.ok(!single.some(item => item.document.url.includes("/partido")));
+  const index = JSON.parse(fs.readFileSync(path.join(root, "web-demo", "search-index.json"), "utf8"));
+  for (const query of ["inteligencia artificial", "historia", "YouTube", "Linux", "hola", "Minecraft"]) {
+    const matches = rank(query, index.documents, false);
+    const main = matches.filter(item => !item.partial);
+    console.log(query, main.slice(0, 3).map(item => item.document.title));
+    const terms = query.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("es-MX").split(/\s+/).filter(term => term.length > 2);
+    for (const item of main) {
+      const blob = `${item.document.title} ${item.document.content}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("es-MX");
+      assert.ok(terms.every(term => blob.includes(term)), query + " promoted a partial page: " + item.document.url);
+    }
+  }
+});

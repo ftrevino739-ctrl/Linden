@@ -1,4 +1,4 @@
-const CACHE_NAME = "linden-pages-shell-v8";
+const CACHE_NAME = "linden-pages-shell-v9";
 const SHELL_FILES = [
   "./",
   "./index.html",

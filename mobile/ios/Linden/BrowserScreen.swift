@@ -21,6 +21,8 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
     private var webView = WKWebView(frame: .zero)
     private var tabs: [WKWebView] = []
     private var activeTab = 0
+    private var tabQueries: [ObjectIdentifier: String] = [:]
+    private let tabBar = UIStackView()
     private let pageContainer = UIView()
     private let header = UIView()
     private let headerGlass = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterialDark))
@@ -33,7 +35,10 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
     private let background = UIColor(red: 16.0 / 255.0, green: 17.0 / 255.0, blue: 19.0 / 255.0, alpha: 1)
     private let surface = UIColor(red: 28.0 / 255.0, green: 30.0 / 255.0, blue: 33.0 / 255.0, alpha: 1)
     private let brass = UIColor(red: 214.0 / 255.0, green: 196.0 / 255.0, blue: 155.0 / 255.0, alpha: 1)
-    private var currentQuery = ""
+    private var currentQuery: String {
+        get { tabQueries[ObjectIdentifier(webView)] ?? "" }
+        set { tabQueries[ObjectIdentifier(webView)] = newValue }
+    }
     private var isShowingSearch = true
 
     override func viewDidLoad() {
@@ -44,6 +49,7 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
         buildBrowserChrome()
         observePageProgress()
         performSearch(query: "")
+        refreshTabBar()
     }
 
     private func configureWebView(_ view: WKWebView) {
@@ -166,6 +172,12 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
 
         webView.translatesAutoresizingMaskIntoConstraints = false
         pageContainer.addSubview(webView)
+        tabBar.axis = .horizontal
+        tabBar.spacing = 6
+        tabBar.alignment = .fill
+        tabBar.translatesAutoresizingMaskIntoConstraints = false
+        pageContainer.addSubview(tabBar)
+
         progressView.translatesAutoresizingMaskIntoConstraints = false
         pageContainer.addSubview(progressView)
 
@@ -215,7 +227,12 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
             addressRow.heightAnchor.constraint(equalToConstant: 48),
             go.widthAnchor.constraint(equalToConstant: 48),
 
-            progressView.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 1),
+            tabBar.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 8),
+            tabBar.leadingAnchor.constraint(equalTo: pageContainer.leadingAnchor),
+            tabBar.trailingAnchor.constraint(equalTo: pageContainer.trailingAnchor),
+            tabBar.heightAnchor.constraint(equalToConstant: 32),
+
+            progressView.topAnchor.constraint(equalTo: tabBar.bottomAnchor, constant: 1),
             progressView.leadingAnchor.constraint(equalTo: pageContainer.leadingAnchor),
             progressView.trailingAnchor.constraint(equalTo: pageContainer.trailingAnchor),
             progressView.heightAnchor.constraint(equalToConstant: 2),
@@ -383,6 +400,32 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
         ])
     }
 
+    private func refreshTabBar() {
+        tabBar.arrangedSubviews.forEach { view in
+            tabBar.removeArrangedSubview(view)
+            view.removeFromSuperview()
+        }
+        for (index, tab) in tabs.enumerated() {
+            let button = UIButton(type: .system)
+            let host = tab.url?.host ?? "Inicio"
+            let name = tab.title?.isEmpty == false ? tab.title! : host
+            button.setTitle(index == activeTab ? "• \(name)" : name, for: .normal)
+            button.setTitleColor(index == activeTab ? brass : UIColor(white: 1, alpha: 0.72), for: .normal)
+            button.titleLabel?.font = .systemFont(ofSize: 12, weight: index == activeTab ? .semibold : .regular)
+            button.titleLabel?.lineBreakMode = .byTruncatingTail
+            button.backgroundColor = index == activeTab ? surface : .clear
+            button.layer.cornerRadius = 8
+            button.contentEdgeInsets = UIEdgeInsets(top: 0, left: 8, bottom: 0, right: 8)
+            button.tag = index
+            button.addTarget(self, action: #selector(selectTabFromBar(_:)), for: .touchUpInside)
+            tabBar.addArrangedSubview(button)
+        }
+    }
+
+    @objc private func selectTabFromBar(_ sender: UIButton) {
+        selectTab(sender.tag)
+    }
+
     private func openTab(request: URLRequest?) {
         let tab = WKWebView(frame: .zero, configuration: webView.configuration)
         configureWebView(tab)
@@ -413,13 +456,20 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
             addressField.text = url.absoluteString
         }
         updateNavigationControls()
+        refreshTabBar()
+    }
+
+    private func closeTab(_ tab: WKWebView) {
+        guard tabs.count > 1, let index = tabs.firstIndex(where: { $0 === tab }) else { return }
+        tabs.remove(at: index)
+        tabQueries.removeValue(forKey: ObjectIdentifier(tab))
+        tab.removeFromSuperview()
+        selectTab(min(index, tabs.count - 1))
     }
 
     private func closeActiveTab() {
-        guard tabs.count > 1, tabs.indices.contains(activeTab) else { return }
-        let closing = tabs.remove(at: activeTab)
-        closing.removeFromSuperview()
-        selectTab(min(activeTab, tabs.count - 1))
+        guard tabs.indices.contains(activeTab) else { return }
+        closeTab(tabs[activeTab])
     }
 
     @objc private func goHome() {
@@ -705,10 +755,16 @@ extension LindenBrowserController: WKUIDelegate {
         windowFeatures: WKWindowFeatures
     ) -> WKWebView? {
         guard navigationAction.targetFrame == nil else { return nil }
-        if let url = navigationAction.request.url, ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
-            openTab(request: navigationAction.request)
-        }
-        return nil
+        let tab = WKWebView(frame: .zero, configuration: configuration)
+        configureWebView(tab)
+        tabs.append(tab)
+        pin(tab)
+        selectTab(tabs.count - 1)
+        return tab
+    }
+
+    func webViewDidClose(_ webView: WKWebView) {
+        closeTab(webView)
     }
 }
 
@@ -729,6 +785,7 @@ extension LindenBrowserController: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        guard webView === self.webView else { return }
         progressView.progress = 0.05
         progressView.alpha = 1
         if let url = webView.url, Self.isWebSearchURL(url) {
@@ -742,6 +799,10 @@ extension LindenBrowserController: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard webView === self.webView else {
+            refreshTabBar()
+            return
+        }
         guard let url = webView.url else { return }
         let isSearch = Self.isSearchURL(url) || Self.isWebSearchURL(url)
         isShowingSearch = isSearch
@@ -751,6 +812,7 @@ extension LindenBrowserController: WKNavigationDelegate {
             recordVisit(url: storedURL, title: title)
         }
         updateNavigationControls()
+        refreshTabBar()
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
