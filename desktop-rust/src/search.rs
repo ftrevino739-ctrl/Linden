@@ -140,6 +140,35 @@ fn bm25(
     score
 }
 
+fn generic_page_penalty(url: &str, title: &str) -> f64 {
+    let mut penalty = 0.0;
+    if let Ok(parsed) = Url::parse(url) {
+        let depth = parsed
+            .path()
+            .split('/')
+            .filter(|part| !part.is_empty())
+            .count();
+        if depth == 0 {
+            penalty += 9.0;
+        }
+    }
+    let normalized = normalize_text(title);
+    if matches!(
+        normalized.as_str(),
+        "actualidad"
+            | "news"
+            | "home"
+            | "inicio"
+            | "portada"
+            | "bbc news"
+            | "bbc culture"
+            | "international"
+    ) {
+        penalty += 8.0;
+    }
+    penalty
+}
+
 fn normalized_url(value: &str) -> String {
     let Ok(mut url) = Url::parse(value) else {
         return value.to_owned();
@@ -290,6 +319,7 @@ pub fn rank_local_documents(
         if entry.title_tokens.join(" ") == normalized_query {
             score += 6.0;
         }
+        score -= generic_page_penalty(&entry.document.url, &entry.document.title);
 
         let document = entry.document;
         if !images_only {

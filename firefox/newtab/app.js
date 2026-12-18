@@ -26,8 +26,15 @@
     const url = safeUrl(item.url);
     if (url) {
       link.href = url;
-      link.target = "_blank";
       link.rel = "noopener noreferrer";
+      link.addEventListener("click", event => {
+        if (event.defaultPrevented || event.button !== 0 && event.button !== 1) return;
+        const openInNewTab = event.metaKey || event.ctrlKey || event.shiftKey || event.button === 1;
+        if (typeof browser === "undefined" || !browser.tabs) return;
+        event.preventDefault();
+        const opened = openInNewTab ? browser.tabs.create({ url }) : browser.tabs.update({ url });
+        Promise.resolve(opened).catch(() => { location.assign(url); });
+      });
     } else {
       link.setAttribute("aria-disabled", "true");
     }

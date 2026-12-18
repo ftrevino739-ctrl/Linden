@@ -612,7 +612,7 @@ async function crawl() {
             updated: data.updated || undefined,
             crawledAt: new Date().toISOString()
           });
-          markCrawlVisited(queueState, canonical.href);
+          if (canonical.pathname === '/' || canonical.pathname === '') continue;
           indexed++;
         }
       }

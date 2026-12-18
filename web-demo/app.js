@@ -19,7 +19,9 @@ function rank(query,documents,imagesOnly){
  for(const d of docs){if(imagesOnly&&!d.images.length)continue;const matched=terms.filter(t=>d.all.has(t));if(!matched.length)continue;
  let score=0;for(const term of matched){const idf=Math.log(1+(total-(df.get(term)||0)+.5)/((df.get(term)||0)+.5));const count=list=>list.filter(x=>x===term).length;score+=idf*(7*count(d.title)+3.2*count(d.description)+.75*count(d.content))}
  score+=matched.length/terms.length*.75;const phrase=terms.join(" ");if(d.title.join(" ").includes(phrase))score+=11;if(d.description.join(" ").includes(phrase))score+=4.5;if(d.content.join(" ").includes(phrase))score+=.35;if(imagesOnly)score+=Math.min(d.images.length,4)*.25;
- if(score>=.8)out.push({document:d.document,score})}
+ try{const path=new URL(d.document.url).pathname.replace(/\/+$/,"")||"/";if(path==="/")score-=9}catch{}
+ const title=normalize(d.document.title);if(["actualidad","news","home","inicio","portada","bbc news","bbc culture","international"].includes(title))score-=8;
+ if(score>=1.4)out.push({document:d.document,score})}
  return out.sort((a,b)=>b.score-a.score||String(a.document.title).localeCompare(String(b.document.title))).slice(0,30)
 }
 function resultCard(item){

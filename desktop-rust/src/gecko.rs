@@ -66,6 +66,7 @@ impl GeckoRuntime {
     pub fn open(&self, profile: &Path, target: &str) -> Result<(), String> {
         Command::new(&self.executable)
             .args(launch_arguments(profile, target))
+            .env("MOZ_APP_REMOTINGNAME", "linden")
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -107,6 +108,12 @@ user_pref("browser.toolbars.bookmarks.visibility", "{}");
 user_pref("devtools.chrome.enabled", {});
 user_pref("devtools.debugger.remote-enabled", {});
 user_pref("browser.contentblocking.category", {tracking_protection});
+user_pref("browser.link.open_newwindow", 3);
+user_pref("browser.link.open_newwindow.restriction", 0);
+user_pref("browser.link.open_newwindow.override.external", 3);
+user_pref("network.protocol-handler.external.http", false);
+user_pref("network.protocol-handler.external.https", false);
+user_pref("network.protocol-handler.external.mailto", true);
 "#,
         settings.restore_session,
         if settings.show_bookmarks_bar {
@@ -131,8 +138,9 @@ user_pref("browser.contentblocking.category", {tracking_protection});
     Ok(())
 }
 
-fn launch_arguments(profile: &Path, target: &str) -> [OsString; 3] {
+fn launch_arguments(profile: &Path, target: &str) -> [OsString; 4] {
     [
+        OsString::from("-no-remote"),
         OsString::from("-profile"),
         profile.as_os_str().to_os_string(),
         OsString::from(target),
@@ -271,10 +279,11 @@ mod tests {
         let profile = Path::new("/home/test user/.local/share/linden/GeckoProfile");
         let arguments = launch_arguments(profile, "https://example.org/a path?q=hello world");
 
-        assert_eq!(arguments[0], "-profile");
-        assert_eq!(arguments[1], profile.as_os_str());
-        assert_eq!(arguments[2], "https://example.org/a path?q=hello world");
-        assert_eq!(arguments.len(), 3);
+        assert_eq!(arguments[0], "-no-remote");
+        assert_eq!(arguments[1], "-profile");
+        assert_eq!(arguments[2], profile.as_os_str());
+        assert_eq!(arguments[3], "https://example.org/a path?q=hello world");
+        assert_eq!(arguments.len(), 4);
     }
 
     #[test]
