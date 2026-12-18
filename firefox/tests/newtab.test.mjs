@@ -115,7 +115,7 @@ test("new-tab search sends text to Linden Pages, not a local service", () => {
   assert.doesNotMatch(js, /127\.0\.0\.1|browser\.tabs|chatgpt|claude|gemini|perplexity/i);
   const start = js.indexOf("function searchUrl(");
   const end = js.indexOf("form.addEventListener", start);
-  const buildSearchUrl = new Function(js.slice(start, end) + "\nreturn searchUrl;")();
+  const buildSearchUrl = new Function('const searchBase = "https://ftrevino739-ctrl.github.io/Linden/search/";\\n' + js.slice(start, end) + "\\nreturn searchUrl;")();
   const result = new URL(buildSearchUrl("cómo instalar VS Code"));
   assert.equal(result.pathname, "/Linden/search/");
   assert.equal(result.searchParams.get("q"), "cómo instalar VS Code");
@@ -429,7 +429,7 @@ test("new-tab search URL encoding preserves spaces, accents and punctuation", ()
   const start = js.indexOf("function searchUrl(");
   const end = js.indexOf("form.addEventListener", start);
   assert.ok(start >= 0 && end > start);
-  const buildSearchUrl = new Function(js.slice(start, end) + "\nreturn searchUrl;")();
+  const buildSearchUrl = new Function('const searchBase = "https://ftrevino739-ctrl.github.io/Linden/search/";\\n' + js.slice(start, end) + "\\nreturn searchUrl;")();
   const result = new URL(buildSearchUrl("hola mundo & Linden"));
   assert.equal(result.origin, "https://ftrevino739-ctrl.github.io");
   assert.equal(result.pathname, "/Linden/search/");
@@ -867,7 +867,7 @@ test("Linden Pages uses its own /search route for every web query", () => {
   const ios = fs.readFileSync(path.join(root, "mobile", "ios", "Linden", "BrowserScreen.swift"), "utf8");
   assert.match(app, /new URL\(assetRoot\+"search\/"/);
   assert.match(app, /destination\.searchParams\.set\("q",query\)/);
-  assert.ok(settings.includes("Linden/search?q={query}"));
+  assert.ok(settings.includes("Linden/search/?q={query}"));
   assert.match(android, /Linden\/search/);
   assert.match(ios, /Linden\/search/);
 });

@@ -49,38 +49,25 @@ test("Linden mobile home contains only the mark and search field without horizon
   await testInfo.attach("portada-movil", { path: screenshot, contentType: "image/png" });
 });
 
-test("Linden search renders real gateway results and rejects unsafe destinations", async ({ page }) => {
-  await page.route("http://127.0.0.1:8787/api/search**", route => route.fulfill({
-    status: 200,
-    contentType: "application/json",
-    headers: { "Access-Control-Allow-Origin": "*" },
-    body: JSON.stringify({
-      total: 2,
-      results: [
-        {
-          title: "Resultado válido",
-          url: "https://search.example.test/result",
-          content: "Enlace HTTPS de prueba"
-        },
-        {
-          title: "Resultado con destino rechazado",
-          url: "javascript:alert(document.domain)",
-          content: "Este destino no debe ser navegable"
-        }
-      ]
-    })
-  }));
+test("Linden new-tab search sends text to the first-party Pages route", async ({ page }) => {
+  let localSearchRequests = 0;
+  await page.route("http://127.0.0.1:8787/**", async route => {
+    localSearchRequests += 1;
+    await route.abort();
+  });
+  await page.route("https://ftrevino739-ctrl.github.io/Linden/search/**", async route => {
+    await route.fulfill({
+      status: 200,
+      contentType: "text/html",
+      body: "<!doctype html><html lang=\"es\"><head><title>Linden</title></head><body><main><h1>Resultados de Linden</h1><p>Índice propio</p></main></body></html>"
+    });
+  });
 
   await openStartPage(page);
   await page.getByRole("searchbox", { name: "Buscar" }).fill("linden");
   await page.locator("#search-form").evaluate(form => form.requestSubmit());
 
-  await expect(page.locator(".result")).toHaveCount(2);
-  const safeLink = page.locator(".result").nth(0).locator("a");
-  await expect(safeLink).toHaveAttribute("href", "https://search.example.test/result");
-  await expect(safeLink).toHaveAttribute("rel", "noopener noreferrer");
-
-  const rejectedLink = page.locator(".result").nth(1).locator("a");
-  await expect(rejectedLink).toHaveAttribute("aria-disabled", "true");
-  expect(await rejectedLink.getAttribute("href")).toBeNull();
+  await expect(page).toHaveURL("https://ftrevino739-ctrl.github.io/Linden/search/?q=linden");
+  await expect(page.getByRole("heading", { name: "Resultados de Linden" })).toBeVisible();
+  expect(localSearchRequests).toBe(0);
 });

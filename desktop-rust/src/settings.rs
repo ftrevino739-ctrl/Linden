@@ -60,9 +60,9 @@ mod tests {
     }
 
     #[test]
-    fn legacy_ai_and_bookmark_visibility_fields_are_ignored() {
+    fn unknown_legacy_settings_fields_are_ignored() {
         let settings: BrowserSettings = serde_json::from_str(
-            r#"{"show_sidebar":true,"default_provider":"chatgpt","show_bookmarks_bar":false}"#,
+            r#"{"obsolete_sidebar":true,"obsolete_provider":"legacy","old_bookmarks_setting":false}"#,
         )
         .unwrap();
 
