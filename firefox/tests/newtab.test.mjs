@@ -567,6 +567,21 @@ test("Gecko source preparation scripts use Mozilla bootstrap and preserve existi
 
 });
 
+test("the bundled desktop browser opens Linden Pages and not Firefox's stock new-tab content", () => {
+  const settings = fs.readFileSync(path.join(root, "desktop-rust", "src", "settings.rs"), "utf8");
+  const main = fs.readFileSync(path.join(root, "desktop-rust", "src", "main.rs"), "utf8");
+  const distribution = fs.readFileSync(path.join(root, "firefox", "distribution", "distribution.ini"), "utf8");
+  const gecko = fs.readFileSync(path.join(root, "desktop-rust", "src", "gecko.rs"), "utf8");
+
+  assert.match(settings, /homepage: "https:\/\/ftrevino739-ctrl\.github\.io\/Linden\/"\.into\(\)/);
+  assert.match(main, /settings\.homepage == "about:newtab"/);
+  assert.match(distribution, /browser\.startup\.homepage=https:\/\/ftrevino739-ctrl\.github\.io\/Linden\//);
+  assert.match(distribution, /browser\.newtabpage\.enabled=false/);
+  assert.match(gecko, /user_pref\("browser\.newtabpage\.enabled", false\)/);
+  assert.match(gecko, /browser\.toolbars\.bookmarks\.visibility", "always"/);
+  assert.match(gecko, /browser\.tabs\.inTitlebar", 0/);
+});
+
 test("Gecko packaging builds an unsigned XPI and requires Mozilla signature metadata for staging", () => {
   const buildDirectory = path.join(root, "firefox", "build");
   const packageScript = fs.readFileSync(

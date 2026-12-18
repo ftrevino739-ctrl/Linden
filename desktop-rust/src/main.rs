@@ -98,8 +98,8 @@ fn migrate_settings(settings: &mut BrowserSettings) {
         settings.search_template = defaults.search_template.clone();
     }
     if settings.homepage == "about:home"
+        || settings.homepage == "about:newtab"
         || settings.homepage == "http://127.0.0.1:8787/search"
-        || settings.homepage == "https://ftrevino739-ctrl.github.io/Linden/"
     {
         settings.homepage = defaults.homepage;
     }
@@ -228,22 +228,22 @@ mod tests {
     fn test_settings() -> BrowserSettings {
         BrowserSettings {
             search_template: "https://search.example/?q={query}".into(),
-            homepage: "http://127.0.0.1:8787/search".into(),
+            homepage: "https://ftrevino739-ctrl.github.io/Linden/".into(),
             ..BrowserSettings::default()
         }
     }
 
     #[test]
-    fn migrates_legacy_pages_homepage_to_the_native_linden_new_tab() {
+    fn migrates_legacy_gecko_newtab_to_linden_pages_homepage() {
         let mut settings = BrowserSettings {
-            homepage: "https://ftrevino739-ctrl.github.io/Linden/".into(),
+            homepage: "about:newtab".into(),
             search_template: "https://ftrevino739-ctrl.github.io/Linden/search?q={query}".into(),
             ..BrowserSettings::default()
         };
 
         migrate_settings(&mut settings);
 
-        assert_eq!(settings.homepage, "about:newtab");
+        assert_eq!(settings.homepage, "https://ftrevino739-ctrl.github.io/Linden/");
         assert_eq!(
             settings.search_template,
             "https://ftrevino739-ctrl.github.io/Linden/search/?q={query}"
@@ -271,7 +271,7 @@ mod tests {
     fn no_arguments_open_the_configured_homepage() {
         assert_eq!(
             parse_arguments(&[], &test_settings()),
-            Ok(CliAction::Open("http://127.0.0.1:8787/search".into()))
+            Ok(CliAction::Open("https://ftrevino739-ctrl.github.io/Linden/".into()))
         );
     }
 

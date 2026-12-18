@@ -16,7 +16,7 @@ impl Default for BrowserSettings {
     fn default() -> Self {
         Self {
             search_template: "https://ftrevino739-ctrl.github.io/Linden/search/?q={query}".into(),
-            homepage: "about:newtab".into(),
+            homepage: "https://ftrevino739-ctrl.github.io/Linden/".into(),
             restore_session: true,
             theme: "graphite".into(),
             hardware_acceleration: true,
@@ -31,7 +31,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn defaults_open_the_linden_new_tab_and_first_party_search() {
+    fn defaults_open_linden_pages_and_first_party_search() {
         let settings = BrowserSettings::default();
 
         assert_eq!(settings.theme, "graphite");
@@ -39,7 +39,7 @@ mod tests {
             settings.search_template,
             "https://ftrevino739-ctrl.github.io/Linden/search/?q={query}"
         );
-        assert_eq!(settings.homepage, "about:newtab");
+        assert_eq!(settings.homepage, "https://ftrevino739-ctrl.github.io/Linden/");
         assert!(settings.restore_session);
         assert!(settings.hardware_acceleration);
         assert_eq!(settings.tracking_protection, "strict");
@@ -66,7 +66,7 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(settings.homepage, "about:newtab");
+        assert_eq!(settings.homepage, "https://ftrevino739-ctrl.github.io/Linden/");
         assert_eq!(
             settings.search_template,
             BrowserSettings::default().search_template

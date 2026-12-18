@@ -97,7 +97,7 @@ pub fn write_profile(profile: &Path, settings: &BrowserSettings) -> Result<(), S
     let preferences = format!(
         r#"// Linden profile defaults
 user_pref("browser.startup.homepage", {homepage});
-user_pref("browser.newtabpage.enabled", true);
+user_pref("browser.newtabpage.enabled", false);
 user_pref("browser.urlbar.suggest.searches", true);
 user_pref("browser.urlbar.suggest.bookmark", true);
 user_pref("browser.urlbar.suggest.history", true);
@@ -315,5 +315,7 @@ mod tests {
                 .contains(r#"user_pref("browser.toolbars.bookmarks.visibility", "always");"#)
         );
         assert!(preferences.contains(r#"user_pref("browser.tabs.inTitlebar", 0);"#));
+        assert!(preferences.contains(r#"user_pref("browser.newtabpage.enabled", false);"#));
+        assert!(preferences.contains(r#"user_pref("browser.startup.homepage", "https://ftrevino739-ctrl.github.io/Linden/");"#));
     }
 }
