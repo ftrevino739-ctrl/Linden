@@ -1,11 +1,11 @@
-# Linden Web
+# Linden Pages
 
-Linden Pages es la interfaz web del buscador Linden. Presenta la marca, una barra de búsqueda y noticias; al buscar, muestra Web o Imágenes desde el índice propio de Linden.
+Linden Pages es la página pública de búsqueda de Linden. Presenta únicamente la marca y el buscador; tras una consulta muestra resultados Web o Imágenes desde el índice propio publicado en `search-index.json`.
 
-Las consultas no se redirigen a Google, Bing, Brave, Mojeek, Qwant, SearXNG ni otro motor externo. El workflow ejecuta LindenBot sobre las semillas aprobadas, conserva el índice entre ejecuciones mediante cache y publica `search-index.json` junto a la web. El cliente clasifica los documentos indexados localmente y abre el sitio original cuando se selecciona un resultado.
+Las consultas se resuelven con documentos rastreados por LindenBot. No se redirigen a Google, Bing, Brave, DuckDuckGo, Mojeek, Qwant, SearXNG ni otro buscador. Si una página aún no está en el índice, Linden informa que no hay coincidencias.
 
-La ruta de búsqueda en Pages es `/search?q=`; el gateway de escritorio también expone `/search?q=`. La búsqueda no promete resultados de toda la web: solo puede mostrar páginas incorporadas al índice de Linden.
+La ruta canónica es `/search/?q=`. La barra de búsqueda del navegador nativo Linden y Pages utilizan el mismo índice propio.
 
-GitHub Pages sirve archivos estáticos; no aloja el proceso Rust ni el motor Gecko. En el navegador nativo, Gecko renderiza esta interfaz; el servicio Rust de Linden ofrece además `/api/search` con ranking BM25 propio.
+GitHub Pages sirve archivos estáticos: no aloja Gecko ni convierte el sitio en un navegador. Las pestañas, la barra de direcciones, los marcadores, el historial y las descargas pertenecen a la aplicación nativa de Linden.
 
 URL: https://ftrevino739-ctrl.github.io/Linden/

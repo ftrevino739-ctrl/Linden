@@ -6,10 +6,7 @@ pub struct BrowserSettings {
     pub search_template: String,
     pub homepage: String,
     pub restore_session: bool,
-    pub show_bookmarks_bar: bool,
-    pub show_sidebar: bool,
     pub theme: String,
-    pub default_provider: String,
     pub hardware_acceleration: bool,
     pub developer_tools: bool,
     pub tracking_protection: String,
@@ -18,38 +15,13 @@ pub struct BrowserSettings {
 impl Default for BrowserSettings {
     fn default() -> Self {
         Self {
-            search_template: "https://ftrevino739-ctrl.github.io/Linden/search?q={query}".into(),
-            homepage: "https://ftrevino739-ctrl.github.io/Linden/".into(),
+            search_template: "https://ftrevino739-ctrl.github.io/Linden/search/?q={query}".into(),
+            homepage: "about:newtab".into(),
             restore_session: true,
-            show_bookmarks_bar: true,
-            show_sidebar: true,
-            theme: "dark-glass".into(),
-            default_provider: "chatgpt".into(),
+            theme: "graphite".into(),
             hardware_acceleration: true,
             developer_tools: false,
             tracking_protection: "strict".into(),
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "lowercase")]
-pub enum AiProvider {
-    Chatgpt,
-    Claude,
-    Gemini,
-    Perplexity,
-    Copilot,
-}
-
-impl AiProvider {
-    pub fn homepage(self) -> &'static str {
-        match self {
-            Self::Chatgpt => "https://chatgpt.com/",
-            Self::Claude => "https://claude.ai/",
-            Self::Gemini => "https://gemini.google.com/",
-            Self::Perplexity => "https://www.perplexity.ai/",
-            Self::Copilot => "https://copilot.microsoft.com/",
         }
     }
 }
@@ -59,20 +31,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn defaults_define_the_initial_browser_profile() {
+    fn defaults_open_the_linden_new_tab_and_first_party_search() {
         let settings = BrowserSettings::default();
 
-        assert_eq!(settings.theme, "dark-glass");
+        assert_eq!(settings.theme, "graphite");
         assert_eq!(
             settings.search_template,
-            "https://ftrevino739-ctrl.github.io/Linden/search?q={query}"
+            "https://ftrevino739-ctrl.github.io/Linden/search/?q={query}"
         );
-        assert_eq!(
-            settings.homepage,
-            "https://ftrevino739-ctrl.github.io/Linden/"
-        );
+        assert_eq!(settings.homepage, "about:newtab");
         assert!(settings.restore_session);
-        assert!(settings.show_sidebar);
+        assert!(settings.hardware_acceleration);
         assert_eq!(settings.tracking_protection, "strict");
     }
 
@@ -86,22 +55,17 @@ mod tests {
             settings.search_template,
             BrowserSettings::default().search_template
         );
-        assert_eq!(settings.theme, "dark-glass");
+        assert_eq!(settings.theme, "graphite");
         assert!(settings.hardware_acceleration);
     }
 
     #[test]
-    fn provider_homepages_match_the_selected_provider() {
-        assert_eq!(AiProvider::Chatgpt.homepage(), "https://chatgpt.com/");
-        assert_eq!(AiProvider::Claude.homepage(), "https://claude.ai/");
-        assert_eq!(AiProvider::Gemini.homepage(), "https://gemini.google.com/");
-        assert_eq!(
-            AiProvider::Perplexity.homepage(),
-            "https://www.perplexity.ai/"
-        );
-        assert_eq!(
-            AiProvider::Copilot.homepage(),
-            "https://copilot.microsoft.com/"
-        );
+    fn legacy_ai_and_bookmark_visibility_fields_are_ignored() {
+        let settings: BrowserSettings = serde_json::from_str(
+            r#"{"show_sidebar":true,"default_provider":"chatgpt","show_bookmarks_bar":false}"#
+        ).unwrap();
+
+        assert_eq!(settings.homepage, "about:newtab");
+        assert_eq!(settings.search_template, BrowserSettings::default().search_template);
     }
 }

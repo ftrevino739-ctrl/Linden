@@ -41,7 +41,7 @@ A screen should make sense before its decoration is noticed. Start with the brow
 
 ## Interface decisions
 
-- Design around actual browser tasks: tabs, navigation, address/search, bookmarks, downloads, history, permissions, settings and a provider side panel. Keep browser controls separate from the minimal start-page content.
+- Design around actual browser tasks: tabs, navigation, address/search, bookmarks, downloads, history, permissions and settings. Keep browser controls separate from the minimal start-page content.
 - Put controls where browser users expect them. Keep the page visible and give browser chrome enough room to work at normal desktop sizes.
 - Use glass only where a surface sits over visible content and translucency helps separate the layers. Keep the rest of the interface opaque or lightly tinted. Do not blur every panel.
 - Use spacing, alignment and type hierarchy to organize content. Do not wrap every feature in a card.
@@ -68,7 +68,7 @@ Write like a product team documenting a real tool, not a launch campaign.
 
 Spanish is the default language for user-facing copy unless the screen is explicitly localized for another language. Use short labels that name the action. Error messages should say what failed and what the user can do next. Evita titulares promocionales, promesas vacías y textos que describan una función que todavía no existe.
 
-Do not make up capabilities. A launcher is not a browser runtime; an external provider tab is not an embedded assistant; a local crawler index is not a full-web index. Name the behavior that exists today.
+Do not make up capabilities. A launcher is not a browser runtime; a local crawler index is not a full-web index. Name the behavior that exists today.
 
 ## Engineering boundaries
 

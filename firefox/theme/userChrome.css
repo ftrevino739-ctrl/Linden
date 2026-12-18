@@ -1,28 +1,73 @@
-/* Linden browser chrome: neutral Liquid Glass, no accent glow. */
-:root{
-  color-scheme:dark;
-  --linden-glass:rgba(25,26,28,.72);
-  --linden-glass-strong:rgba(31,32,34,.88);
-  --linden-line:rgba(255,255,255,.09);
-  --linden-text:rgba(245,245,246,.91);
+:root {
+  color-scheme: dark;
+  --linden-chrome: #17191b;
+  --linden-surface: #222528;
+  --linden-surface-hover: #2b2e31;
+  --linden-line: #383b3e;
+  --linden-brass: #c6a76c;
+  --linden-text: #efede7;
+  --linden-muted: #a6a7a5;
 }
-#navigator-toolbox{
-  background:var(--linden-glass)!important;
-  color:var(--linden-text)!important;
-  border-bottom:1px solid var(--linden-line)!important;
-  
+#navigator-toolbox {
+  background: var(--linden-chrome) !important;
+  color: var(--linden-text) !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--linden-line) !important;
+  box-shadow: none !important;
 }
-#TabsToolbar,#nav-bar,#PersonalToolbar{background:transparent!important;border:0!important;box-shadow:none!important}
-#urlbar-background,#searchbar{
-  border-radius:9px!important;
-  border:1px solid var(--linden-line)!important;
-  background:rgba(255,255,255,.055)!important;
-  box-shadow:inset 0 1px rgba(255,255,255,.035)!important;
+#titlebar, #TabsToolbar, #nav-bar, #PersonalToolbar {
+  background: var(--linden-chrome) !important;
+  border: 0 !important;
+  box-shadow: none !important;
 }
-.tabbrowser-tab .tab-background{border-radius:7px!important}
-.tabbrowser-tab[selected="true"] .tab-background{
-  background:rgba(255,255,255,.09)!important;
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,.055)!important;
+#TabsToolbar { padding: 6px 10px 0 !important; }
+.tabbrowser-tab { min-height: 36px !important; padding-inline: 3px !important; }
+.tabbrowser-tab .tab-background {
+  border: 1px solid transparent !important;
+  border-radius: 8px 8px 0 0 !important;
 }
-#back-button,#forward-button,#reload-button,#stop-button{border-radius:10px!important}
-#star-button[starred="true"]{fill:currentColor!important}
+.tabbrowser-tab[selected="true"] .tab-background {
+  background: var(--linden-surface) !important;
+  border-color: var(--linden-line) !important;
+  box-shadow: inset 0 -2px var(--linden-brass) !important;
+}
+.tab-label { color: var(--linden-muted) !important; }
+.tabbrowser-tab[selected="true"] .tab-label { color: var(--linden-text) !important; }
+#nav-bar {
+  min-height: 44px !important;
+  padding: 6px 10px !important;
+  border-top: 1px solid var(--linden-line) !important;
+}
+#urlbar-background, #searchbar {
+  border: 1px solid var(--linden-line) !important;
+  border-radius: 10px !important;
+  background: var(--linden-surface) !important;
+  box-shadow: none !important;
+}
+#urlbar[focused="true"] > #urlbar-background {
+  border-color: var(--linden-brass) !important;
+  box-shadow: 0 0 0 2px rgba(198, 167, 108, .16) !important;
+}
+#urlbar-input, #searchbar-input { color: var(--linden-text) !important; }
+#PersonalToolbar {
+  min-height: 32px !important;
+  padding: 2px 12px 6px !important;
+  border-top: 1px solid var(--linden-line) !important;
+}
+#PlacesToolbarItems > .bookmark-item {
+  border-radius: 6px !important;
+  padding-inline: 8px !important;
+}
+#PlacesToolbarItems > .bookmark-item:hover,
+toolbarbutton:not([disabled]):hover {
+  background: var(--linden-surface-hover) !important;
+  border-radius: 8px !important;
+}
+#star-button[starred="true"] {
+  fill: var(--linden-brass) !important;
+  color: var(--linden-brass) !important;
+}
+#back-button, #forward-button, #reload-button, #stop-button,
+#home-button, #downloads-button, #library-button, #PanelUI-menu-button {
+  border-radius: 8px !important;
+}

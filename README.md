@@ -13,9 +13,12 @@ Linden product guidance: [.agents/skills/linden-product/SKILL.md](.agents/skills
 - `firefox/search-engine` contains LindenBot, the first-party crawler, index and search interface. The search results are ranked from Linden's own index; there is no external web-search fallback.
 - `firefox/build` pins Mozilla source, prepares Linden branding and builds/packages the browser frontend.
 - `mobile` contains Android GeckoView, iOS WKWebView and the shared Rust address resolver, search renderer and storage layer.
-- `web-demo` contains Linden Pages: the Linden wordmark, its own search field, Web/Images results from `search-index.json`, and news below the search. The website does not redirect queries to another search engine.
+- `web-demo` contains Linden Pages: the Linden mark, search field and Web/Images results from `search-index.json`. Pages is a static search site, not the native browser window or Gecko runtime.
 
 ## Desktop browser
+
+Linden's desktop window uses Gecko's native browser UI: real tabs, address bar, navigation controls, bookmark star, bookmarks toolbar, browser menu, history and downloads. Linden styles these browser controls instead of drawing a simulated browser window in HTML.
+
 
 Desktop release 0.2.0 is the earlier Rust launcher package and requires a separate Firefox installation. The current 0.3.0 work replaces that behaviour with a bundled Gecko runtime in the Windows, macOS and Linux packages. The Rust launcher selects only Linden-named executables inside the package and does not fall back to a system Firefox installation.
 
@@ -36,7 +39,7 @@ Existing downloads are on the [Linden Releases](https://github.com/ftrevino739-c
 
 Linden Search uses LindenBot to crawl approved HTTPS sources and builds its own index. Rust ranks the indexed documents using BM25. Search queries never fall back to Google, Bing, Brave, Mojeek, Qwant, SearXNG or another search engine. If a page has not been indexed by Linden, Linden reports no match instead of sending the query elsewhere.
 
-The GitHub Pages workflow crawls a bounded number of pages, caches the index between runs and publishes `web-demo/search-index.json`. The static site ranks against that first-party index in the browser. The default desktop and mobile search route is Linden Pages `/search?q=`; the optional native Rust gateway also exposes `/search?q=` and `/api/search` over the local loopback interface.
+The GitHub Pages workflow crawls a bounded number of pages, caches the index between runs and publishes `web-demo/search-index.json`. The static site ranks against that first-party index in the browser. The new-tab and address-bar searches use Linden Pages `/search/?q=` and its published first-party index. The optional Rust gateway remains a local API; it is not required for ordinary web searches.
 
 The current index is deliberately limited by the crawl seeds, robots.txt rules, crawl budget and compute. It is an early independent search index, not yet a full-web index.
 

@@ -104,7 +104,11 @@ user_pref("browser.urlbar.suggest.history", true);
 user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 user_pref("browser.shell.checkDefaultBrowser", false);
 user_pref("browser.sessionstore.resume_session_once", {});
-user_pref("browser.toolbars.bookmarks.visibility", "{}");
+user_pref("browser.toolbars.bookmarks.visibility", "always");
+user_pref("browser.tabs.inTitlebar", 0);
+user_pref("browser.tabs.loadBookmarksInTabs", true);
+user_pref("browser.tabs.insertAfterCurrent", true);
+user_pref("browser.tabs.closeWindowWithLastTab", false);
 user_pref("devtools.chrome.enabled", {});
 user_pref("devtools.debugger.remote-enabled", {});
 user_pref("browser.contentblocking.category", {tracking_protection});
@@ -116,11 +120,6 @@ user_pref("network.protocol-handler.external.https", false);
 user_pref("network.protocol-handler.external.mailto", true);
 "#,
         settings.restore_session,
-        if settings.show_bookmarks_bar {
-            "always"
-        } else {
-            "never"
-        },
         settings.developer_tools,
         settings.developer_tools,
     );
@@ -312,5 +311,8 @@ mod tests {
 
         assert!(directory.path().join("user.js").is_file());
         assert!(directory.path().join("chrome/userChrome.css").is_file());
+        let preferences = fs::read_to_string(directory.path().join("user.js")).unwrap();
+        assert!(preferences.contains(r#"user_pref("browser.toolbars.bookmarks.visibility", "always");"#));
+        assert!(preferences.contains(r#"user_pref("browser.tabs.inTitlebar", 0);"#));
     }
 }

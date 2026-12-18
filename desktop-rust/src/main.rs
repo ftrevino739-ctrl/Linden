@@ -88,6 +88,23 @@ fn parse_arguments(arguments: &[String], settings: &BrowserSettings) -> Result<C
     }
 }
 
+fn migrate_settings(settings: &mut BrowserSettings) {
+    let defaults = BrowserSettings::default();
+    if settings.search_template.is_empty()
+        || settings.search_template == "http://127.0.0.1:8787/search?q={query}"
+        || settings.search_template == "https://ftrevino739-ctrl.github.io/Linden/?q={query}"
+        || settings.search_template == "https://ftrevino739-ctrl.github.io/Linden/search?q={query}"
+    {
+        settings.search_template = defaults.search_template.clone();
+    }
+    if settings.homepage == "about:home"
+        || settings.homepage == "http://127.0.0.1:8787/search"
+        || settings.homepage == "https://ftrevino739-ctrl.github.io/Linden/"
+    {
+        settings.homepage = defaults.homepage;
+    }
+}
+
 fn main() -> ExitCode {
     let arguments = env::args().skip(1).collect::<Vec<_>>();
 
@@ -123,16 +140,7 @@ fn main() -> ExitCode {
         }
     };
 
-    if settings.search_template.is_empty()
-        || settings.search_template == "http://127.0.0.1:8787/search?q={query}"
-        || settings.search_template == "https://ftrevino739-ctrl.github.io/Linden/?q={query}"
-    {
-        settings.search_template = BrowserSettings::default().search_template;
-    }
-    // Migrate the old first-run homepage without overriding a custom homepage.
-    if settings.homepage == "about:home" || settings.homepage == "http://127.0.0.1:8787/search" {
-        settings.homepage = BrowserSettings::default().homepage;
-    }
+    migrate_settings(&mut settings);
 
     let action = match parse_arguments(&arguments, &settings) {
         Ok(action) => action,
@@ -223,6 +231,37 @@ mod tests {
             homepage: "http://127.0.0.1:8787/search".into(),
             ..BrowserSettings::default()
         }
+    }
+
+    #[test]
+    fn migrates_legacy_pages_homepage_to_the_native_linden_new_tab() {
+        let mut settings = BrowserSettings {
+            homepage: "https://ftrevino739-ctrl.github.io/Linden/".into(),
+            search_template: "https://ftrevino739-ctrl.github.io/Linden/search?q={query}".into(),
+            ..BrowserSettings::default()
+        };
+
+        migrate_settings(&mut settings);
+
+        assert_eq!(settings.homepage, "about:newtab");
+        assert_eq!(
+            settings.search_template,
+            "https://ftrevino739-ctrl.github.io/Linden/search/?q={query}"
+        );
+    }
+
+    #[test]
+    fn preserves_custom_homepages_during_migration() {
+        let mut settings = BrowserSettings {
+            homepage: "https://example.test/my-home".into(),
+            search_template: "https://search.example.test/?q={query}".into(),
+            ..BrowserSettings::default()
+        };
+
+        migrate_settings(&mut settings);
+
+        assert_eq!(settings.homepage, "https://example.test/my-home");
+        assert_eq!(settings.search_template, "https://search.example.test/?q={query}");
     }
 
     #[test]

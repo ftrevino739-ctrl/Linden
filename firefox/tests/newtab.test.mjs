@@ -27,35 +27,28 @@ test("standalone iOS home renders only Linden branding and search", () => {
   assert.doesNotMatch(mobileRustProduction + mobileSwift, /browser\.(history|storage|favicons)/i);
 });
 
-test("GitHub Pages is a Linden search home with news below the search", () => {
+test("GitHub Pages is a minimal Linden search home backed by its own index", () => {
   const pages = fs.readFileSync(path.join(root, "web-demo", "index.html"), "utf8");
   const searchPage = fs.readFileSync(path.join(root, "web-demo", "search", "index.html"), "utf8");
   const script = fs.readFileSync(path.join(root, "web-demo", "app.js"), "utf8");
   const styles = fs.readFileSync(path.join(root, "web-demo", "styles.css"), "utf8");
   const workflow = fs.readFileSync(path.join(root, ".github", "workflows", "pages-preview.yml"), "utf8");
-  const newsIndex = pages.indexOf('id="news-list"');
-  const searchIndex = pages.indexOf('id="search-form"');
   assert.match(pages, /<h1>Linden<\/h1>/);
   assert.match(pages, /id="query"/);
   assert.match(pages, /data-category="general"/);
   assert.match(pages, /data-category="images"/);
   assert.ok(searchPage.includes('src="../app.js"'));
   assert.ok(searchPage.includes('href="../styles.css"'));
-  assert.match(script, /location.assign/);
-  assert.match(script, /location.pathname.endsWith/);
-  assert.ok(searchIndex >= 0 && newsIndex > searchIndex);
   assert.match(script, /fetch\(assetRoot\+"search-index\.json"/);
   assert.match(script, /rank\(query,documents/);
-  assert.match(script, /fetch\(assetRoot\+"news\.json"/);
+  assert.doesNotMatch(pages + searchPage + script, /news-list|news-heading|news\.json|loadNews|makeNewsCard/i);
   assert.match(styles, /\.result-tabs/);
-  assert.match(styles, /\.news-list/);
   assert.match(workflow, /crawler\.mjs/);
   assert.match(workflow, /web-demo\/search-index\.json/);
   const serviceWorker = fs.readFileSync(path.join(root, "web-demo", "sw.js"), "utf8");
-  assert.match(serviceWorker, /requestUrl\.pathname\.endsWith\("\/search-index\.json"\)/);
-  assert.match(serviceWorker, /CACHE_NAME = "linden-pages-shell-v9"/);
+  assert.match(serviceWorker, /CACHE_NAME = "linden-pages-shell-v10"/);
   const settings = fs.readFileSync(path.join(root, "desktop-rust", "src", "settings.rs"), "utf8");
-  assert.ok(settings.includes("Linden/search?q={query}"));
+  assert.ok(settings.includes("Linden/search/?q={query}"));
   assert.doesNotMatch(pages + script, /mojeek|qwant|searxng|search\.brave\.com|google\.com\/search|bing\.com\/search/i);
   assert.doesNotMatch(pages, /Firefox|Brave/);
 });
@@ -80,14 +73,13 @@ test("mobile browser search routes to Linden Pages, not a third-party engine", (
   assert.doesNotMatch(android + ios, /mojeek\.com|qwant|searxng/i);
 });
 
-test("Firefox WebExtension manifest is valid and overrides new tabs", () => {
+test("Linden Start manifest overrides new tabs without AI or local-service permissions", () => {
   assert.equal(manifest.manifest_version, 2);
-  assert.equal(manifest.version, "0.3.0");
+  assert.equal(manifest.version, "0.4.0");
   assert.equal(manifest.chrome_url_overrides.newtab, "index.html");
   assert.equal(manifest.chrome_settings_overrides.homepage, "index.html");
-  assert.ok(manifest.permissions.includes("http://127.0.0.1:8787/*"));
-  assert.ok(manifest.permissions.includes("history"));
-  assert.ok(manifest.permissions.includes("storage"));
+  assert.deepEqual(manifest.permissions, []);
+  assert.equal(manifest.sidebar_action, undefined);
   assert.equal(manifest.browser_specific_settings.gecko.id, "linden-start@linden.browser");
 });
 
@@ -114,13 +106,19 @@ test("new tab exposes only the Linden logo and search field", () => {
   assert.doesNotMatch(html, /recent|news|history|bookmarklet|results-tab|filter/i);
 });
 
-test("new-tab script parses and routes searches through the local Linden gateway", () => {
+test("new-tab search sends text to Linden Pages, not a local service", () => {
   assert.doesNotThrow(() => new vm.Script(js, { filename: "app.js" }));
-  assert.match(js, /127\.0\.0\.1:8787/);
-  assert.match(js, /api\/search\?category=general/);
-  assert.match(js, /noopener noreferrer/);
-  assert.match(js, /textContent/);
-  assert.doesNotMatch(js, /category=(?:images|news|videos|shopping|maps)/);
+  assert.match(js, /searchBase/);
+  assert.match(js, /ftrevino739-ctrl\.github\.io\/Linden\/search\//);
+  assert.match(js, /searchParams\.set\("q"/);
+  assert.match(js, /location\.assign/);
+  assert.doesNotMatch(js, /127\.0\.0\.1|browser\.tabs|chatgpt|claude|gemini|perplexity/i);
+  const start = js.indexOf("function searchUrl(");
+  const end = js.indexOf("form.addEventListener", start);
+  const buildSearchUrl = new Function(js.slice(start, end) + "\nreturn searchUrl;")();
+  const result = new URL(buildSearchUrl("cómo instalar VS Code"));
+  assert.equal(result.pathname, "/Linden/search/");
+  assert.equal(result.searchParams.get("q"), "cómo instalar VS Code");
 });
 
 test("search-only new tab uses restrained responsive styling", () => {
@@ -369,24 +367,14 @@ test("Linden Start uses a matte dark palette and a quiet brass accent", () => {
 });
 
 
-test("new-tab search rejects unsafe URLs before creating result links", () => {
-  assert.match(js, /function safeUrl/);
-  assert.match(js, /url\.protocol/);
-  assert.match(js, /url\.username/);
-  assert.match(js, /rel = "noopener noreferrer"/);
-  assert.match(js, /textContent = String\(item\.title/);
+test("Linden Start has no AI-provider panel or provider references", () => {
+  assert.doesNotMatch(html + js + JSON.stringify(manifest), /chatgpt|claude\.ai|gemini\.google|perplexity|copilot|sidebar_action/i);
 });
 
-test("Firefox sidebar exposes provider selection and safe page-context sharing", () => {
-  const sidebarHtml = fs.readFileSync(path.join(base, "sidebar.html"), "utf8");
-  const sidebarJs = fs.readFileSync(path.join(base, "sidebar.js"), "utf8");
-  assert.ok(manifest.permissions.includes("tabs"));
-  assert.ok(manifest.permissions.includes("clipboardWrite"));
-  assert.equal(manifest.sidebar_action.default_panel, "sidebar.html");
-  for (const provider of ["chatgpt.com", "claude.ai", "gemini.google.com", "perplexity.ai"]) assert.ok(sidebarHtml.includes(provider));
-  assert.doesNotThrow(() => new vm.Script(sidebarJs, { filename: "sidebar.js" }));
-  assert.match(sidebarJs, /browser\.tabs\.create/);
-  assert.match(sidebarJs, /navigator\.clipboard\.writeText/);
+test("tabs, history and bookmarks are native Gecko browser controls", () => {
+  assert.deepEqual(manifest.permissions, []);
+  assert.equal(manifest.sidebar_action, undefined);
+  assert.doesNotMatch(js, /browser\.tabs|browser\.history|browser\.bookmarks|provider/i);
 });
 
 test("Linden Start keeps surfaces flat and avoids decorative glow effects", () => {
@@ -437,23 +425,15 @@ test("Linden start page contains no promotional labels or extra panels", () => {
   assert.doesNotMatch(js, /browser\\.history|browser\\.storage|loadFeed|renderNews/);
 });
 
-test("new-tab result URLs reject unsafe schemes and credentials", () => {
-  const helperStart = js.indexOf("function safeUrl(");
-  const helperEnd = js.indexOf("function addResult(", helperStart);
-  assert.ok(helperStart >= 0);
-  assert.ok(helperEnd > helperStart);
-
-  const safeUrl = new Function(
-    js.slice(helperStart, helperEnd) + "\nreturn safeUrl;"
-  )();
-
-  assert.equal(safeUrl("https://example.org/path"), "https://example.org/path");
-  assert.equal(safeUrl("javascript:alert(1)"), "");
-  assert.equal(safeUrl("data:text/html,content"), "");
-  assert.equal(safeUrl("file:///etc/passwd"), "");
-  assert.equal(safeUrl("https://user:password@example.org/"), "");
-  assert.match(js, /const url = safeUrl\(item\.url\)/);
-  assert.match(js, /link\.setAttribute\("aria-disabled", "true"\)/);
+test("new-tab search URL encoding preserves spaces, accents and punctuation", () => {
+  const start = js.indexOf("function searchUrl(");
+  const end = js.indexOf("form.addEventListener", start);
+  assert.ok(start >= 0 && end > start);
+  const buildSearchUrl = new Function(js.slice(start, end) + "\nreturn searchUrl;")();
+  const result = new URL(buildSearchUrl("hola mundo & Linden"));
+  assert.equal(result.origin, "https://ftrevino739-ctrl.github.io");
+  assert.equal(result.pathname, "/Linden/search/");
+  assert.equal(result.searchParams.get("q"), "hola mundo & Linden");
 });
 
 test("Linden Start uses its dark graphite palette with restrained brass accents", () => {
@@ -463,71 +443,12 @@ test("Linden Start uses its dark graphite palette with restrained brass accents"
   assert.doesNotMatch(css, /#8b5cf6|#00ffff|#ff00ff/i);
 });
 
-test("sidebar copies page context only after an explicit user action", () => {
-  const sidebar = fs.readFileSync(path.join(base, "sidebar.js"), "utf8");
-  const sidebarHtml = fs.readFileSync(path.join(base, "sidebar.html"), "utf8");
-  assert.match(sidebar, /navigator\.clipboard\.writeText/);
-  assert.match(sidebar, /browser\.tabs\.create/);
-  assert.match(sidebar, /addEventListener\("click"/);
-  assert.match(sidebarHtml, /El proveedor se abre en una pestaña normal/);
-  assert.match(sidebarHtml, /id="status" class="status" role="status" aria-live="polite"/);
-});
-
-test("sidebar opens a provider even when clipboard access is rejected", async () => {
-  const sidebar = fs.readFileSync(path.join(base, "sidebar.js"), "utf8");
-  const elements = new Map();
-  for (const selector of ["#provider", "#provider-name", "#page-title", "#page-url", "#status", "#open", "#copy", "#close"]) {
-    elements.set(selector, {
-      value: selector === "#provider" ? "https://chatgpt.com/" : "",
-      selectedOptions: [{ textContent: "ChatGPT" }],
-      textContent: "",
-      handlers: new Map(),
-      addEventListener(name, handler) {
-        this.handlers.set(name, handler);
-      }
-    });
+test("Linden Start does not ship AI-provider sidebar files", () => {
+  for (const file of ["sidebar.html", "sidebar.js", "sidebar.css"]) {
+    assert.equal(fs.existsSync(path.join(base, file)), false);
   }
-
-  const openedTabs = [];
-  let clipboardWrites = 0;
-  const context = {
-    document: {
-      querySelector(selector) {
-        return elements.get(selector);
-      }
-    },
-    browser: {
-      tabs: {
-        async query() {
-          return [{ id: 12, title: "Página actual", url: "https://example.org/article" }];
-        },
-        async create(tab) {
-          openedTabs.push(tab);
-        },
-        onActivated: { addListener() {} },
-        onUpdated: { addListener() {} }
-      },
-      sidebarAction: { close() {} }
-    },
-    navigator: {
-      clipboard: {
-        async writeText() {
-          clipboardWrites++;
-          throw new Error("Clipboard blocked");
-        }
-      }
-    },
-    console: { error() {} }
-  };
-
-  vm.runInNewContext(sidebar, context);
-  assert.equal(clipboardWrites, 0);
-  await elements.get("#open").handlers.get("click")();
-
-  assert.equal(clipboardWrites, 1);
-  assert.equal(openedTabs.length, 1);
-  assert.equal(openedTabs[0].url, "https://chatgpt.com/");
-  assert.match(elements.get("#status").textContent, /se abrió en una pestaña nueva, sin el contexto/);
+  assert.equal(manifest.sidebar_action, undefined);
+  assert.deepEqual(manifest.permissions, []);
 });
 
 test("Gecko build configs select Linden Firefox Desktop and enable artifact builds", () => {
@@ -911,12 +832,10 @@ test("Gecko package instructions stage dist bin before creating platform install
   assert.match(buildReadme, /export LINDEN_REPO=/);
   assert.match(buildReadme, /\$LINDEN_REPO = "C:/);
 });
-test("new-tab result rendering treats provider text as untrusted text", () => {
-  assert.match(js, /safeUrl/);
-  assert.match(js, /textContent = String\(item\.title/);
-  assert.match(js, /textContent = String\(item\.content/);
-  assert.doesNotMatch(js, /innerHTML/);
-  assert.match(js, /noopener noreferrer/);
+test("new-tab code routes every text search through the first-party Pages index", () => {
+  assert.match(js, /searchBase/);
+  assert.match(js, /location\.assign/);
+  assert.doesNotMatch(js, /127\.0\.0\.1|innerHTML|search\.brave\.com|duckduckgo|mojeek|chatgpt|claude|gemini/i);
 });
 
 test("Linden Search result links reject unsafe URLs and credentials", () => {
