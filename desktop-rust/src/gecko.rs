@@ -119,9 +119,7 @@ user_pref("network.protocol-handler.external.http", false);
 user_pref("network.protocol-handler.external.https", false);
 user_pref("network.protocol-handler.external.mailto", true);
 "#,
-        settings.restore_session,
-        settings.developer_tools,
-        settings.developer_tools,
+        settings.restore_session, settings.developer_tools, settings.developer_tools,
     );
 
     fs::write(profile.join("user.js"), preferences).map_err(|error| error.to_string())?;
@@ -312,7 +310,10 @@ mod tests {
         assert!(directory.path().join("user.js").is_file());
         assert!(directory.path().join("chrome/userChrome.css").is_file());
         let preferences = fs::read_to_string(directory.path().join("user.js")).unwrap();
-        assert!(preferences.contains(r#"user_pref("browser.toolbars.bookmarks.visibility", "always");"#));
+        assert!(
+            preferences
+                .contains(r#"user_pref("browser.toolbars.bookmarks.visibility", "always");"#)
+        );
         assert!(preferences.contains(r#"user_pref("browser.tabs.inTitlebar", 0);"#));
     }
 }

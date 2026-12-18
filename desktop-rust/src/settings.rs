@@ -62,10 +62,14 @@ mod tests {
     #[test]
     fn legacy_ai_and_bookmark_visibility_fields_are_ignored() {
         let settings: BrowserSettings = serde_json::from_str(
-            r#"{"show_sidebar":true,"default_provider":"chatgpt","show_bookmarks_bar":false}"#
-        ).unwrap();
+            r#"{"show_sidebar":true,"default_provider":"chatgpt","show_bookmarks_bar":false}"#,
+        )
+        .unwrap();
 
         assert_eq!(settings.homepage, "about:newtab");
-        assert_eq!(settings.search_template, BrowserSettings::default().search_template);
+        assert_eq!(
+            settings.search_template,
+            BrowserSettings::default().search_template
+        );
     }
 }

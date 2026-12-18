@@ -261,7 +261,10 @@ mod tests {
         migrate_settings(&mut settings);
 
         assert_eq!(settings.homepage, "https://example.test/my-home");
-        assert_eq!(settings.search_template, "https://search.example.test/?q={query}");
+        assert_eq!(
+            settings.search_template,
+            "https://search.example.test/?q={query}"
+        );
     }
 
     #[test]
