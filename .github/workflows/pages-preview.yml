@@ -239,15 +239,23 @@ jobs:
         run: |
           set -euo pipefail
           base="https://ftrevino739-ctrl.github.io/Linden"
+          root_code="$(curl -s -o /dev/null -w '%{http_code}' "$base/app.js")"
+          if [ "$root_code" = "200" ]; then
+            live="$base"
+          else
+            echo "Pages source is still the branch root, so /Linden/app.js is ${root_code}."
+            echo "The files that are actually published are under /Linden/web-demo/."
+            live="$base/web-demo"
+          fi
           for _ in 1 2 3 4 5 6 7 8; do
-            if curl -fsSL "$base/sw.js" | grep -q 'linden-pages-shell-v9'; then
+            if curl -fsSL "$live/sw.js" | grep -q 'linden-pages-shell-v9'; then
               break
             fi
             sleep 15
           done
-          curl -fsSL "$base/sw.js" | grep -q 'linden-pages-shell-v9'
-          curl -fsSL "$base/app.js" | grep -q 'function rank('
-          curl -fsSL "$base/styles.css" | grep -q 'partial-heading'
-          test "$(curl -fsSL -o /dev/null -w '%{http_code}' "$base/")" = "200"
-          test "$(curl -fsSL -o /dev/null -w '%{http_code}' "$base/search/?q=technology")" = "200"
-          curl -fsSL "$base/search-index.json" | python3 -c 'import json,sys; index=json.load(sys.stdin); docs=index.get("documents") or []; assert docs and all(not doc["url"].endswith("wikipedia.org") and "wikipedia.org/" not in doc["url"] for doc in docs); print(len(docs), index.get("updatedAt"))'
+          curl -fsSL "$live/sw.js" | grep -q 'linden-pages-shell-v9'
+          curl -fsSL "$live/app.js" | grep -q 'function rank('
+          curl -fsSL "$live/styles.css" | grep -q 'partial-heading'
+          test "$(curl -fsSL -o /dev/null -w '%{http_code}' "$live/")" = "200"
+          test "$(curl -fsSL -o /dev/null -w '%{http_code}' "$live/search/?q=technology")" = "200"
+          curl -fsSL "$live/search-index.json" | python3 -c 'import json,sys; index=json.load(sys.stdin); docs=index.get("documents") or []; assert docs and all("wikipedia.org" not in doc["url"] for doc in docs); print(len(docs), index.get("updatedAt"))'
