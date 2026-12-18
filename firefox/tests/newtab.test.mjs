@@ -51,7 +51,7 @@ test("GitHub Pages is a minimal Linden search home backed by its own index", () 
   assert.match(workflow, /crawler\.mjs/);
   assert.match(workflow, /web-demo\/search-index\.json/);
   const serviceWorker = fs.readFileSync(path.join(root, "web-demo", "sw.js"), "utf8");
-  assert.match(serviceWorker, /CACHE_NAME = "linden-pages-shell-v10"/);
+  assert.match(serviceWorker, /CACHE_NAME = "linden-pages-shell-v11"/);
   const settings = fs.readFileSync(path.join(root, "desktop-rust", "src", "settings.rs"), "utf8");
   assert.ok(settings.includes("Linden/search/?q={query}"));
   assert.doesNotMatch(pages + script, /mojeek|qwant|searxng|search\.brave\.com|google\.com\/search|bing\.com\/search/i);
@@ -576,8 +576,8 @@ test("the bundled desktop browser opens Linden Pages and not Firefox's stock new
   assert.match(settings, /homepage: "https:\/\/ftrevino739-ctrl\.github\.io\/Linden\/"\.into\(\)/);
   assert.match(main, /settings\.homepage == "about:newtab"/);
   assert.match(distribution, /browser\.startup\.homepage=https:\/\/ftrevino739-ctrl\.github\.io\/Linden\//);
-  assert.match(distribution, /browser\.newtabpage\.enabled=false/);
-  assert.match(gecko, /user_pref\("browser\.newtabpage\.enabled", false\)/);
+  assert.match(distribution, /browser\.newtabpage\.enabled=true/);
+  assert.match(gecko, /user_pref\("browser\.newtabpage\.enabled", true\)/);
   assert.match(gecko, /browser\.toolbars\.bookmarks\.visibility", "always"/);
   assert.match(gecko, /browser\.tabs\.inTitlebar", 0/);
 });
@@ -610,6 +610,7 @@ test("Gecko packaging builds an unsigned XPI and requires Mozilla signature meta
     assert.match(stageScript, /distribution/);
     assert.match(stageScript, /userChrome\.css/);
     assert.match(stageScript, /dedicated Linden profile/);
+    assert.match(stageScript, /linden\.cfg/);
     assert.doesNotMatch(stageScript, /xpinstall\.signatures\.required\s*=\s*false/);
   }
 

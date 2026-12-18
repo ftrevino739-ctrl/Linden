@@ -80,7 +80,8 @@ if (( package_build == 1 )); then
     esac
     bash "$script_directory/stage-distribution.sh" "$application_directory" "$LINDEN_SIGNED_XPI"
   else
-    printf 'No signed Linden Start XPI supplied; packaging the native Linden browser without the optional extension.\n'
+    printf 'No signed Linden Start XPI supplied; new tabs still open Linden Pages through autoconfig.\n'
+    bash "$script_directory/stage-distribution.sh" "$application_directory"
   fi
   (
     cd "$source_directory"

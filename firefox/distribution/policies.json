@@ -1,5 +1,10 @@
 {
   "policies": {
+    "Homepage": {
+      "URL": "https://ftrevino739-ctrl.github.io/Linden/",
+      "Locked": false,
+      "StartPage": "homepage"
+    },
     "SearchEngines": {
       "Default": "Linden",
       "PreventInstalls": true,

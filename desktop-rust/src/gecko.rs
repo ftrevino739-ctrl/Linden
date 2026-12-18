@@ -64,6 +64,7 @@ impl GeckoRuntime {
     /// desktop launchers must return as soon as the browser has started, not when
     /// the user closes the browser window.
     pub fn open(&self, profile: &Path, target: &str) -> Result<(), String> {
+        let _ = install_new_tab_override(&self.executable);
         Command::new(&self.executable)
             .args(launch_arguments(profile, target))
             .env("MOZ_APP_REMOTINGNAME", "linden")
@@ -79,6 +80,46 @@ impl GeckoRuntime {
                 )
             })
     }
+}
+
+const NEW_TAB_AUTOCONFIG: &str = concat!(
+    "pref(\"general.config.filename\", \"linden.cfg\");\n",
+    "pref(\"general.config.obscure_value\", 0);\n",
+    "pref(\"general.config.sandbox_enabled\", false);\n"
+);
+
+const NEW_TAB_CONFIG: &str = concat!(
+    "// Linden new-tab override. Runs inside the packaged Gecko browser.\n",
+    "pref(\"browser.newtabpage.enabled\", true);\n",
+    "pref(\"browser.startup.homepage\", \"https://ftrevino739-ctrl.github.io/Linden/\");\n",
+    "try {\n",
+    "  const { AboutNewTab } = ChromeUtils.importESModule(\"resource:///modules/AboutNewTab.sys.mjs\");\n",
+    "  AboutNewTab.newTabURL = \"https://ftrevino739-ctrl.github.io/Linden/\";\n",
+    "} catch (error) {}\n"
+);
+
+fn application_directory(executable: &Path) -> PathBuf {
+    let Some(parent) = executable.parent() else {
+        return PathBuf::from(".");
+    };
+    let resources = parent.join("../Resources");
+    if resources.join("application.ini").is_file() {
+        return resources;
+    }
+    parent.to_path_buf()
+}
+
+pub fn install_new_tab_override(executable: &Path) -> Result<(), String> {
+    let directory = application_directory(executable);
+    let preference_directory = directory.join("defaults").join("pref");
+    fs::create_dir_all(&preference_directory).map_err(|error| error.to_string())?;
+    fs::write(
+        preference_directory.join("autoconfig.js"),
+        NEW_TAB_AUTOCONFIG,
+    )
+    .map_err(|error| error.to_string())?;
+    fs::write(directory.join("linden.cfg"), NEW_TAB_CONFIG).map_err(|error| error.to_string())?;
+    Ok(())
 }
 
 pub fn profile_dir() -> Result<PathBuf, String> {
@@ -97,7 +138,7 @@ pub fn write_profile(profile: &Path, settings: &BrowserSettings) -> Result<(), S
     let preferences = format!(
         r#"// Linden profile defaults
 user_pref("browser.startup.homepage", {homepage});
-user_pref("browser.newtabpage.enabled", false);
+user_pref("browser.newtabpage.enabled", true);
 user_pref("browser.urlbar.suggest.searches", true);
 user_pref("browser.urlbar.suggest.bookmark", true);
 user_pref("browser.urlbar.suggest.history", true);
@@ -315,7 +356,28 @@ mod tests {
                 .contains(r#"user_pref("browser.toolbars.bookmarks.visibility", "always");"#)
         );
         assert!(preferences.contains(r#"user_pref("browser.tabs.inTitlebar", 0);"#));
-        assert!(preferences.contains(r#"user_pref("browser.newtabpage.enabled", false);"#));
+        assert!(preferences.contains(r#"user_pref("browser.newtabpage.enabled", true);"#));
         assert!(preferences.contains(r#"user_pref("browser.startup.homepage", "https://ftrevino739-ctrl.github.io/Linden/");"#));
+    }
+
+    #[test]
+    fn packaged_gecko_receives_a_linden_new_tab_url_without_disabling_signatures() {
+        let directory = tempdir().unwrap();
+        let executable = directory.path().join("linden");
+        fs::write(&executable, "").unwrap();
+        fs::write(directory.path().join("application.ini"), "").unwrap();
+
+        install_new_tab_override(&executable).unwrap();
+
+        let config = fs::read_to_string(directory.path().join("linden.cfg")).unwrap();
+        let autoconfig =
+            fs::read_to_string(directory.path().join("defaults/pref/autoconfig.js")).unwrap();
+        assert!(
+            config
+                .contains("AboutNewTab.newTabURL = \"https://ftrevino739-ctrl.github.io/Linden/\"")
+        );
+        assert!(autoconfig.contains("general.config.sandbox_enabled"));
+        assert!(!config.contains("xpinstall.signatures.required"));
+        assert!(!autoconfig.contains("xpinstall.signatures.required"));
     }
 }
