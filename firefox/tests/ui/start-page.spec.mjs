@@ -55,7 +55,7 @@ test("Linden new-tab search sends text to the first-party Pages route", async ({
     localSearchRequests += 1;
     await route.abort();
   });
-  await page.route("https://ftrevino739-ctrl.github.io/Linden/search/**", async route => {
+  await page.route(/^https:\/\/ftrevino739-ctrl\.github\.io\/Linden\/search\/\?q=linden$/, async route => {
     await route.fulfill({
       status: 200,
       contentType: "text/html",
