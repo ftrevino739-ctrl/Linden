@@ -12,7 +12,9 @@ const SEEDS_PATH = process.env.LINDEN_SEEDS_PATH || '/app/seeds.txt';
 const REDIRECTS_PATH = process.env.LINDEN_REDIRECTS_PATH || '/app/redirect-hosts.txt';
 const QUEUE_PATH = process.env.LINDEN_QUEUE_PATH || '/data/crawl-queue.json';
 const USER_AGENT = 'LindenBot/0.1';
-const MAX_PAGES = Math.max(1, Math.min(100, Number(process.env.LINDEN_CRAWL_MAX_PAGES || 25)));
+const MAX_PAGES = Math.max(1, Math.min(80, Number(process.env.LINDEN_CRAWL_MAX_PAGES || 40)));
+const MAX_PER_HOST = Math.max(1, Math.min(20, Number(process.env.LINDEN_CRAWL_MAX_PER_HOST || 8)));
+const BUDGET_MS = Math.max(30_000, Math.min(20 * 60_000, Number(process.env.LINDEN_CRAWL_BUDGET_MS || 8 * 60_000)));
 const MAX_BYTES = 1_500_000;
 const MAX_TEXT = 14000;
 const MAX_IMAGES = 8;
@@ -23,6 +25,12 @@ const EXCLUDED_HOSTS = new Set(
     .map(host => host.trim().toLowerCase().replace(/^\./g, '').replace(/\.$/g, ''))
     .filter(Boolean)
 );
+function isBlockedDiscoveryHost(hostname) {
+  const host = String(hostname || '').toLowerCase().replace(/\.$/, '');
+  const blocked = ['google.', 'bing.com', 'duckduckgo.com', 'search.brave.com', 'mojeek.com', 'qwant.com', 'searx', 'wikipedia.org', 'facebook.com', 'instagram.com', 'tiktok.com', 'twitter.com', 'x.com', 'doubleclick.net', 'googlesyndication.com'];
+  return blocked.some(name => name.endsWith('.') ? host.includes(name) : host === name || host.endsWith('.' + name));
+}
+
 function isExcludedUrl(value) {
   try {
     const hostname = new URL(value).hostname.toLowerCase().replace(/\.$/, '');
@@ -226,6 +234,9 @@ function extractPage(html, pageUrl) {
   const canonicalTag = html.match(/<link\b[^>]*rel\s*=\s*["']?canonical["']?[^>]*>/i)?.[0] || '';
   const canonicalHref = attr(canonicalTag, 'href');
   const canonical = canonicalHref ? new URL(canonicalHref, pageUrl).href : pageUrl;
+  const htmlTag = html.match(/<html\b[^>]*>/i)?.[0] || '';
+  const language = cleanText(attr(htmlTag, 'lang')).slice(0, 16);
+  const updated = cleanText(metaValue('article:modified_time') || metaValue('og:updated_time') || metaValue('date')).slice(0, 40);
   const stripped = html
     .replace(/<(script|style|noscript|svg|canvas|template|nav|footer|header)\b[\s\S]*?<\/\1>/gi, ' ')
     .replace(/<!--[\s\S]*?-->/g, ' ');
@@ -249,13 +260,13 @@ function extractPage(html, pageUrl) {
     if (!raw || raw.startsWith('#') || /^(?:mailto:|javascript:|tel:|data:)/i.test(raw)) continue;
     try {
       const target = new URL(raw, pageUrl);
-      if (target.protocol !== 'https:' || target.hostname !== new URL(pageUrl).hostname || isExcludedUrl(target.href)) continue;
+      if (target.protocol !== 'https:' || isExcludedUrl(target.href) || isBlockedDiscoveryHost(target.hostname)) continue;
       target.hash = '';
       if (SKIP_EXT.test(target.pathname) || SKIP_PATH.test(target.pathname)) continue;
       links.push(target.href);
     } catch {}
   }
-  return { title, description, content, canonical, noindex, images, links: [...new Set(links)] };
+  return { title, description, content, canonical, noindex, images, language, updated, links: [...new Set(links)] };
 }
 
 async function loadIndex() {
@@ -526,17 +537,28 @@ async function crawl() {
   }
 
   const byUrl = new Map(index.documents.map(doc => [doc.url, doc]));
-  let visited = 0, indexed = 0, denied = 0, failed = 0;
+  let visited = 0, indexed = 0, denied = 0, failed = 0, deferred = 0;
   const retryLater = [];
+  const fetchedByHost = new Map();
+  const startedAt = Date.now();
 
-  while (queueState.queue.length && visited < MAX_PAGES) {
+  while (queueState.queue.length && visited < MAX_PAGES && Date.now() - startedAt < BUDGET_MS) {
     const item = takeNextCrawlItem(queueState);
     if (!item) break;
     if (queueState.seen.includes(item.url)) continue;
 
     let url;
     try { url = new URL(item.url); } catch { continue; }
+    const hostKey = url.hostname.toLowerCase();
+    if ((fetchedByHost.get(hostKey) || 0) >= MAX_PER_HOST) {
+      queueState.queue.push(item);
+      deferred++;
+      if (deferred > queueState.queue.length + 8) break;
+      continue;
+    }
+    deferred = 0;
     visited++;
+    fetchedByHost.set(hostKey, (fetchedByHost.get(hostKey) || 0) + 1);
 
     if (SKIP_EXT.test(url.pathname) || SKIP_PATH.test(url.pathname)) {
       markCrawlVisited(queueState, item.url);
@@ -586,6 +608,8 @@ async function crawl() {
             description: data.description,
             content: data.content,
             images: data.images,
+            language: data.language || undefined,
+            updated: data.updated || undefined,
             crawledAt: new Date().toISOString()
           });
           markCrawlVisited(queueState, canonical.href);
@@ -593,18 +617,22 @@ async function crawl() {
         }
       }
 
-      if (item.depth < 1) {
+      if (item.depth < 2) {
+        let external = 0;
         for (const link of data.links) {
           const target = new URL(link);
           const scope = scopes.get(target.hostname.toLowerCase());
-          if (scope && target.origin === scope) {
-            enqueueCrawlUrl(queueState, {
-              url: target.href,
-              origin: pageOrigin,
-              depth: item.depth + 1,
-              source: 'link'
-            });
+          const sameHost = scope && target.origin === scope;
+          if (!sameHost) {
+            if (item.depth > 0 || external >= 2 || isBlockedDiscoveryHost(target.hostname)) continue;
+            external++;
           }
+          enqueueCrawlUrl(queueState, {
+            url: target.href,
+            origin: target.origin,
+            depth: item.depth + 1,
+            source: sameHost ? 'link' : 'external'
+          });
         }
       }
       console.log((data.noindex ? 'NOINDEX ' : 'INDEXED ') + page.url);

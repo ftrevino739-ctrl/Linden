@@ -2,7 +2,7 @@ import fs from 'node:fs';
 
 const indexPath = process.env.LINDEN_INDEX_PATH;
 const queuePath = process.env.LINDEN_QUEUE_PATH;
-const maxDocs = Math.max(20, Math.min(400, Number(process.env.LINDEN_INDEX_MAX_DOCS || 250)));
+const maxDocs = Math.max(20, Math.min(800, Number(process.env.LINDEN_INDEX_MAX_DOCS || 500)));
 const maxAgeDays = Math.max(7, Number(process.env.LINDEN_INDEX_MAX_AGE_DAYS || 120));
 const excluded = new Set(
   String(process.env.LINDEN_EXCLUDED_HOSTS || 'wikipedia.org,fundeu.es')
@@ -37,13 +37,15 @@ for (const document of raw.documents || []) {
     url: document.url,
     title: clip(document.title, 180),
     description: clip(document.description, 400),
-    content: clip(document.content, 12000),
+    content: clip(document.content, 4500),
     images: (Array.isArray(document.images) ? document.images : [])
       .filter(image => image?.imageUrl && String(image.imageUrl).startsWith('https://'))
       .slice(0, 4)
       .map(image => ({ imageUrl: image.imageUrl, alt: clip(image.alt, 140) })),
     crawledAt: document.crawledAt || raw.updatedAt || new Date().toISOString()
   };
+  if (document.language) compact.language = clip(document.language, 16);
+  if (document.updated) compact.updated = clip(document.updated, 40);
   byUrl.set(compact.url, compact);
 }
 
@@ -61,13 +63,22 @@ fs.writeFileSync(indexPath, JSON.stringify(index));
 
 if (queuePath && fs.existsSync(queuePath)) {
   const queue = JSON.parse(fs.readFileSync(queuePath, 'utf8'));
-  const trim = (list, max) => (Array.isArray(list) ? list.filter(item => item && !excludedHost(item.url || item)).slice(-max) : []);
+  const trimFront = (list, max) => {
+    if (!Array.isArray(list)) return [];
+    const kept = [];
+    for (const item of list) {
+      if (!item || excludedHost(item.url || item)) continue;
+      kept.push(item);
+      if (kept.length >= max) break;
+    }
+    return kept;
+  };
   const compactQueue = {
     version: 1,
     updatedAt: new Date().toISOString(),
-    queue: trim(queue.queue, 1500).slice(0, 1500),
-    seen: trim(queue.seen, 4000),
-    sitemapQueue: trim(queue.sitemapQueue, 40).slice(0, 40),
+    queue: trimFront(queue.queue, 4000),
+    seen: (Array.isArray(queue.seen) ? queue.seen.filter(item => item && !excludedHost(item)).slice(-8000) : []),
+    sitemapQueue: trimFront(queue.sitemapQueue, 80),
     sitemaps: queue.sitemaps && typeof queue.sitemaps === 'object' ? queue.sitemaps : {}
   };
   fs.writeFileSync(queuePath, JSON.stringify(compactQueue));

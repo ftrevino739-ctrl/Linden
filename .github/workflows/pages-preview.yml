@@ -55,15 +55,42 @@ jobs:
           LINDEN_INDEX_PATH: ${{ github.workspace }}/.linden-data/index.json
           LINDEN_QUEUE_PATH: ${{ github.workspace }}/.linden-data/crawl-queue.json
           LINDEN_SEEDS_PATH: ${{ github.workspace }}/firefox/search-engine/gateway/seeds.txt
-          LINDEN_CRAWL_MAX_PAGES: 12
+          LINDEN_CRAWL_MAX_PAGES: 48
+          LINDEN_CRAWL_MAX_PER_HOST: 6
+          LINDEN_CRAWL_BUDGET_MS: 480000
+          LINDEN_INDEX_MAX_DOCS: 500
           LINDEN_EXCLUDED_HOSTS: wikipedia.org,fundeu.es
         run: |
           set -euo pipefail
           mkdir -p .linden-data web-demo
-          node firefox/search-engine/gateway/crawler.mjs
-          if [ ! -s "$LINDEN_INDEX_PATH" ]; then
-            printf '{"version":1,"updatedAt":null,"documents":[]}' > "$LINDEN_INDEX_PATH"
+          if [ -s web-demo/search-index.json ]; then
+            cp web-demo/search-index.json .linden-data/previous-index.json
           fi
+          set +e
+          node firefox/search-engine/gateway/crawler.mjs
+          crawl_status=$?
+          set -e
+          if [ "$crawl_status" -ne 0 ]; then
+            echo "Crawler exited $crawl_status. A valid previous index will be kept."
+          fi
+          node --input-type=module - <<'KEEP'
+          import fs from 'node:fs';
+          const currentPath = process.env.LINDEN_INDEX_PATH;
+          const previousPath = '.linden-data/previous-index.json';
+          const readDocs = (file) => {
+            try { return JSON.parse(fs.readFileSync(file, 'utf8')).documents || []; }
+            catch { return null; }
+          };
+          const current = readDocs(currentPath);
+          if (current && current.length) process.exit(0);
+          const previous = readDocs(previousPath);
+          if (!previous || !previous.length) {
+            console.error('Linden index is empty and there is no previous index to keep.');
+            process.exit(1);
+          }
+          fs.copyFileSync(previousPath, currentPath);
+          console.log('Kept previous Linden index:', previous.length);
+          KEEP
           node firefox/search-engine/gateway/compact-index.mjs
           cp "$LINDEN_INDEX_PATH" web-demo/search-index.json
           mkdir -p firefox/search-engine/gateway/state
