@@ -1,6 +1,6 @@
 # Linden Pages
 
-Linden Pages es la página pública de búsqueda de Linden. Presenta únicamente la marca y el buscador; tras una consulta muestra resultados Web o Imágenes desde el índice propio publicado en `search-index.json`.
+Linden Pages es la página pública de búsqueda de Linden. Presenta la marca, el buscador y una sección de noticias debajo de la búsqueda. Tras una consulta muestra resultados Web o Imágenes desde el índice propio publicado en `search-index.json`.
 
 Las consultas se resuelven con documentos rastreados por LindenBot. No se redirigen a Google, Bing, Brave, DuckDuckGo, Mojeek, Qwant, SearXNG ni otro buscador. Si una página aún no está en el índice, Linden informa que no hay coincidencias.
 

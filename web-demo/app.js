@@ -1,7 +1,8 @@
 (() => {
 "use strict";
 const form=document.querySelector("#search-form"),input=document.querySelector("#query");
-const results=document.querySelector("#results"),tools=document.querySelector("#search-tools");
+const results=document.querySelector("#results"),newsList=document.querySelector("#news-list");
+const newsSection=document.querySelector("#news"),tools=document.querySelector("#search-tools");
 const status=document.querySelector("#search-status"),tabs=[...document.querySelectorAll("[data-category]")];
 let category="general",indexPromise;
 const searchRoute=location.pathname.endsWith("/search")||location.pathname.endsWith("/search/");
@@ -68,7 +69,7 @@ async function runSearch(updateUrl=true){
   return;
  }
  if(updateUrl)history.pushState({query,category},"","?q="+encodeURIComponent(query)+(category==="general"?"":"&category="+category));
- tools.hidden=false;results.replaceChildren();status.textContent="Buscando en el índice de Linden…";
+ tools.hidden=false;newsSection.hidden=true;results.replaceChildren();status.textContent="Buscando en el índice de Linden…";
  tabs.forEach(t=>t.setAttribute("aria-pressed",String(t.dataset.category===category)));
  try{const documents=await loadIndex(),matches=rank(query,documents,category==="images"),fragment=document.createDocumentFragment();
  const full=matches.filter(item=>!item.partial),partial=matches.filter(item=>item.partial);
@@ -78,11 +79,27 @@ async function runSearch(updateUrl=true){
  else{const box=document.createElement("div");box.className="empty-state";const title=document.createElement("h2");title.textContent="Todavía no hay coincidencias";const copy=document.createElement("p");copy.textContent="Linden solo muestra páginas que su propio rastreador incorporó al índice. No consulta buscadores externos.";box.append(title,copy);results.replaceChildren(box);status.textContent="0 resultados · Índice propio de Linden · "+documents.length.toLocaleString("es-MX")+" páginas"}
  }catch(error){status.textContent=error.message||"No se pudo consultar el índice de Linden";const message=document.createElement("p");message.className="search-error";message.textContent="El índice propio no está disponible todavía. Intenta de nuevo cuando termine la actualización.";results.replaceChildren(message)}
 }
+function safeHttpUrl(value){return safeUrl(value)}
+function makeNewsCard(story){
+ const destination=safeHttpUrl(story.link);if(!destination)return null;const article=document.createElement("article");article.className="news-card";
+ const link=document.createElement("a");link.href=destination;
+ const imageUrl=safeHttpUrl(story.image);if(imageUrl){const image=document.createElement("img");image.className="news-image";image.src=imageUrl;image.alt="";image.loading="lazy";image.referrerPolicy="no-referrer";link.append(image)}
+ const copy=document.createElement("div");copy.className="news-copy";const meta=document.createElement("div");meta.className="news-meta";
+ const label=document.createElement("span");label.textContent=story.label||story.category||"Actualidad";const date=document.createElement("span");date.className="news-date";
+ const parsed=new Date(story.date);date.textContent=Number.isNaN(parsed.getTime())?"":new Intl.DateTimeFormat("es-MX",{day:"numeric",month:"short"}).format(parsed);meta.append(label,date);
+ const title=document.createElement("h3");title.textContent=story.title||"";copy.append(meta,title);
+ if(story.description){const description=document.createElement("p");description.textContent=story.description;copy.append(description)}
+ link.append(copy);article.append(link);return article
+}
+async function loadNews(){try{const response=await fetch(assetRoot+"news.json",{headers:{Accept:"application/json"},cache:"no-cache"});if(!response.ok)throw Error();const payload=await response.json();if(!Array.isArray(payload.stories))throw Error();
+ const fragment=document.createDocumentFragment(),seen=new Set();for(const story of payload.stories){const url=safeHttpUrl(story.link);if(!story.title||!url||seen.has(url))continue;seen.add(url);const card=makeNewsCard(story);if(card)fragment.append(card);if(seen.size===8)break}
+ if(!fragment.childElementCount)throw Error();newsList.replaceChildren(fragment)
+ }catch{const message=document.createElement("p");message.className="news-empty";message.textContent="Las noticias no están disponibles en este momento.";newsList.replaceChildren(message)}}
 form.addEventListener("submit",e=>{e.preventDefault();runSearch()});
 tabs.forEach(tab=>tab.addEventListener("click",()=>{category=tab.dataset.category;runSearch()}));
-window.addEventListener("popstate",()=>{const p=new URLSearchParams(location.search);input.value=p.get("q")||"";category=p.get("category")==="images"?"images":"general";if(input.value)runSearch(false);else{tools.hidden=true;results.replaceChildren();document.body.classList.remove("searching")}});
+window.addEventListener("popstate",()=>{const p=new URLSearchParams(location.search);input.value=p.get("q")||"";category=p.get("category")==="images"?"images":"general";if(input.value)runSearch(false);else{tools.hidden=true;results.replaceChildren();newsSection.hidden=false;document.body.classList.remove("searching")}});
 const params=new URLSearchParams(location.search);input.value=params.get("q")||"";category=params.get("category")==="images"?"images":"general";
 tabs.forEach(t=>t.setAttribute("aria-pressed",String(t.dataset.category===category)));
-if(input.value)runSearch(false);
+void loadNews();if(input.value)runSearch(false);
 if("serviceWorker"in navigator&&window.isSecureContext)navigator.serviceWorker.register(assetRoot+"sw.js",{scope:assetRoot}).catch(()=>{});
 })();

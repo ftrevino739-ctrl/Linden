@@ -13,7 +13,7 @@ Linden product guidance: [.agents/skills/linden-product/SKILL.md](.agents/skills
 - `firefox/search-engine` contains LindenBot, the first-party crawler, index and search interface. The search results are ranked from Linden's own index; there is no external web-search fallback.
 - `firefox/build` pins Mozilla source, prepares Linden branding and builds/packages the browser frontend.
 - `mobile` contains Android GeckoView, iOS WKWebView and the shared Rust address resolver, search renderer and storage layer.
-- `web-demo` contains Linden Pages: the Linden mark, search field and Web/Images results from `search-index.json`. Pages is a static search site, not the native browser window or Gecko runtime.
+- `web-demo` contains Linden Pages: the Linden mark, search field, Web/Images results from `search-index.json`, and a news section below the search. Pages is a static search site, not the native browser window or Gecko runtime.
 
 ## Desktop browser
 

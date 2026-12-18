@@ -41,7 +41,12 @@ test("GitHub Pages is a minimal Linden search home backed by its own index", () 
   assert.ok(searchPage.includes('href="../styles.css"'));
   assert.match(script, /fetch\(assetRoot\+"search-index\.json"/);
   assert.match(script, /rank\(query,documents/);
-  assert.doesNotMatch(pages + searchPage + script, /news-list|news-heading|news\.json|loadNews|makeNewsCard/i);
+  assert.match(pages, /news-heading/);
+  assert.match(searchPage, /news-list/);
+  assert.match(script, /news\.json/);
+  assert.match(script, /loadNews/);
+  assert.match(styles, /\.news-list/);
+  assert.match(workflow, /web-demo\/news\.json/);
   assert.match(styles, /\.result-tabs/);
   assert.match(workflow, /crawler\.mjs/);
   assert.match(workflow, /web-demo\/search-index\.json/);

@@ -149,6 +149,7 @@ jobs:
           test -s web-demo/app.js
           test -s web-demo/sw.js
           test -s web-demo/search-index.json
+          test -s web-demo/news.json
           test -s web-demo/manifest.webmanifest
           test -s web-demo/assets/linden-drop.svg
           node --check web-demo/app.js
@@ -170,11 +171,15 @@ jobs:
           grep -Fq 'data-category="images"' web-demo/index.html
           grep -Fq 'fetch(assetRoot+"search-index.json"' web-demo/app.js
           grep -Fq 'rank(query,documents' web-demo/app.js
-          ! grep -Eqi 'news.json|news-list|news-heading|loadNews|makeNewsCard' web-demo/index.html web-demo/search/index.html web-demo/app.js
           ! grep -Eqi 'mojeek|qwant|searxng|brave\\.com/search|google\\.com/search|bing\\.com/search' web-demo/index.html web-demo/app.js
           grep -Fq 'Linden' web-demo/index.html
           ! grep -Eqi 'wikipedia' firefox/search-engine/gateway/seeds.txt firefox/search-engine/gateway/redirect-hosts.txt
           grep -Fq '"documents"' web-demo/search-index.json
+          python3 -m json.tool web-demo/news.json > /dev/null
+          grep -Fq 'id="news-list"' web-demo/index.html
+          grep -Fq 'id="news-heading"' web-demo/index.html
+          grep -Fq 'fetch(assetRoot+"news.json"' web-demo/app.js
+          grep -Fq '"stories"' web-demo/news.json
           ! grep -Eqi 'recent|shortcut|UN NUEVO PUNTO|punto de partida|Búsqueda disponible' web-demo/index.html
           python3 - <<'PY'
           from html.parser import HTMLParser
@@ -213,7 +218,22 @@ jobs:
             exit 0
           fi
           git commit -m "Update Linden search index [linden-index]"
-          git push origin HEAD:feature/rust-os-integration
+
+          # Crawl time is longer than a normal source edit. Rebase the generated
+          # index commit on the newest branch tip before pushing; never force-push.
+          branch="feature/rust-os-integration"
+          pushed=0
+          for attempt in 1 2 3; do
+            git fetch origin "$branch"
+            git rebase "origin/$branch"
+            if git push origin "HEAD:$branch"; then
+              pushed=1
+              break
+            fi
+            echo "Branch advanced during index publication (attempt $attempt); retrying after rebase."
+            sleep 2
+          done
+          test "$pushed" = "1"
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4
         with:
@@ -243,14 +263,15 @@ jobs:
             live="$base/web-demo"
           fi
           for _ in 1 2 3 4 5 6 7 8; do
-            if curl -fsSL "$live/sw.js" | grep -q 'linden-pages-shell-v10'; then
+            if curl -fsSL "$live/sw.js" | grep -q 'linden-pages-shell-v11'; then
               break
             fi
             sleep 15
           done
           curl -fsSL "$live/sw.js" | grep -q 'linden-pages-shell-v10'
           curl -fsSL "$live/app.js" | grep -q 'function rank('
-          ! curl -fsSL "$live/app.js" | grep -Eqi 'news.json|loadNews|makeNewsCard'
+          curl -fsSL "$live/app.js" | grep -q 'function loadNews('
+          curl -fsSL "$live/news.json" | python3 -c 'import json,sys; data=json.load(sys.stdin); assert data.get("stories")'
           curl -fsSL "$live/styles.css" | grep -q 'partial-heading'
           test "$(curl -fsSL -o /dev/null -w '%{http_code}' "$live/")" = "200"
           test "$(curl -fsSL -o /dev/null -w '%{http_code}' "$live/search/?q=technology")" = "200"
