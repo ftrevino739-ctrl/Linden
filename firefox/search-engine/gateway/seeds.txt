@@ -37,3 +37,6 @@ https://www.france24.com/es/
 https://www.dw.com/es/
 https://www.aljazeera.com/
 https://www.npr.org/
+https://www.gnu.org/philosophy/free-sw.html
+https://www.ietf.org/about/
+https://www.linuxfoundation.org/

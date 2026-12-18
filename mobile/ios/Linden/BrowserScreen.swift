@@ -18,7 +18,9 @@ struct BrowserScreen: UIViewControllerRepresentable {
 
 final class LindenBrowserController: UIViewController, UITextFieldDelegate {
     private let addressField = UITextField()
-    private let webView = WKWebView(frame: .zero)
+    private var webView = WKWebView(frame: .zero)
+    private var tabs: [WKWebView] = []
+    private var activeTab = 0
     private let pageContainer = UIView()
     private let header = UIView()
     private let headerGlass = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterialDark))
@@ -37,20 +39,21 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = background
-        configureWebView()
+        configureWebView(webView)
+        tabs = [webView]
         buildBrowserChrome()
         observePageProgress()
         performSearch(query: "")
     }
 
-    private func configureWebView() {
-        webView.allowsBackForwardNavigationGestures = true
-        webView.uiDelegate = self
-        webView.navigationDelegate = self
-        webView.isOpaque = false
-        webView.backgroundColor = background
-        webView.scrollView.backgroundColor = background
-        webView.scrollView.contentInsetAdjustmentBehavior = .never
+    private func configureWebView(_ view: WKWebView) {
+        view.allowsBackForwardNavigationGestures = true
+        view.uiDelegate = self
+        view.navigationDelegate = self
+        view.isOpaque = false
+        view.backgroundColor = background
+        view.scrollView.backgroundColor = background
+        view.scrollView.contentInsetAdjustmentBehavior = .never
     }
 
     private func observePageProgress() {
@@ -170,6 +173,8 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
         let back = makeButton("chevron.left", label: "Atrás", action: #selector(goBack))
         let forward = makeButton("chevron.right", label: "Adelante", action: #selector(goForward))
         let refresh = makeButton("arrow.clockwise", label: "Recargar", action: #selector(reloadPage))
+        let stop = makeButton("xmark", label: "Detener", action: #selector(stopLoading))
+        let tabsButton = makeButton("square.on.square", label: "Pestañas", action: #selector(showTabs))
         let more = makeMoreButton()
         backButton = back
         forwardButton = forward
@@ -177,6 +182,8 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
         controls.addArrangedSubview(back)
         controls.addArrangedSubview(forward)
         controls.addArrangedSubview(refresh)
+        controls.addArrangedSubview(stop)
+        controls.addArrangedSubview(tabsButton)
         controls.addArrangedSubview(more)
         controls.axis = .horizontal
         controls.distribution = .fillEqually
@@ -332,6 +339,87 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
                 return String(cString: value)
             }
         }
+    }
+
+    @objc private func stopLoading() {
+        webView.stopLoading()
+        progressView.alpha = 0
+    }
+
+    @objc private func showTabs() {
+        let sheet = UIAlertController(title: "Pestañas", message: "\(tabs.count) abiertas", preferredStyle: .actionSheet)
+        for (index, tab) in tabs.enumerated() {
+            let host = tab.url?.host ?? "Nueva pestaña"
+            let prefix = index == activeTab ? "Actual · " : ""
+            let name = prefix + (tab.title?.isEmpty == false ? tab.title! : host)
+            sheet.addAction(UIAlertAction(title: name, style: .default) { [weak self] _ in
+                self?.selectTab(index)
+            })
+        }
+        sheet.addAction(UIAlertAction(title: "Nueva pestaña", style: .default) { [weak self] _ in
+            self?.openTab(request: nil)
+        })
+        if tabs.count > 1 {
+            sheet.addAction(UIAlertAction(title: "Cerrar pestaña", style: .destructive) { [weak self] _ in
+                self?.closeActiveTab()
+            })
+        }
+        sheet.addAction(UIAlertAction(title: "Cancelar", style: .cancel))
+        if let popover = sheet.popoverPresentationController {
+            popover.sourceView = view
+            popover.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.maxY - 20, width: 1, height: 1)
+        }
+        present(sheet, animated: true)
+    }
+
+    private func pin(_ tab: WKWebView) {
+        tab.translatesAutoresizingMaskIntoConstraints = false
+        pageContainer.insertSubview(tab, belowSubview: toolbarGlass)
+        NSLayoutConstraint.activate([
+            tab.topAnchor.constraint(equalTo: progressView.bottomAnchor, constant: 8),
+            tab.leadingAnchor.constraint(equalTo: pageContainer.leadingAnchor),
+            tab.trailingAnchor.constraint(equalTo: pageContainer.trailingAnchor),
+            tab.bottomAnchor.constraint(equalTo: toolbarGlass.topAnchor, constant: -12)
+        ])
+    }
+
+    private func openTab(request: URLRequest?) {
+        let tab = WKWebView(frame: .zero, configuration: webView.configuration)
+        configureWebView(tab)
+        tabs.append(tab)
+        pin(tab)
+        selectTab(tabs.count - 1)
+        if let request, let url = request.url, ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
+            tab.load(request)
+        } else {
+            performSearch(query: "")
+        }
+    }
+
+    private func selectTab(_ index: Int) {
+        guard tabs.indices.contains(index) else { return }
+        activeTab = index
+        webView = tabs[index]
+        for (offset, tab) in tabs.enumerated() {
+            tab.isHidden = offset != index
+        }
+        observePageProgress()
+        let url = webView.url
+        let searching = url.map { Self.isSearchURL($0) || Self.isWebSearchURL($0) } ?? true
+        isShowingSearch = searching
+        if searching {
+            addressField.text = currentQuery
+        } else if let url {
+            addressField.text = url.absoluteString
+        }
+        updateNavigationControls()
+    }
+
+    private func closeActiveTab() {
+        guard tabs.count > 1, tabs.indices.contains(activeTab) else { return }
+        let closing = tabs.remove(at: activeTab)
+        closing.removeFromSuperview()
+        selectTab(min(activeTab, tabs.count - 1))
     }
 
     @objc private func goHome() {
@@ -588,7 +676,8 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
     private static func isWebSearchURL(_ url: URL) -> Bool {
         url.scheme?.lowercased() == "https" &&
             url.host?.lowercased() == "ftrevino739-ctrl.github.io" &&
-            (url.path == "/Linden/search" || url.path == "/Linden/search/") &&
+            (url.path == "/Linden/search" || url.path == "/Linden/search/" ||
+             url.path == "/Linden/web-demo/search" || url.path == "/Linden/web-demo/search/") &&
             URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.contains(where: { $0.name == "q" }) == true
     }
 }
@@ -616,7 +705,9 @@ extension LindenBrowserController: WKUIDelegate {
         windowFeatures: WKWindowFeatures
     ) -> WKWebView? {
         guard navigationAction.targetFrame == nil else { return nil }
-        webView.load(navigationAction.request)
+        if let url = navigationAction.request.url, ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
+            openTab(request: navigationAction.request)
+        }
         return nil
     }
 }

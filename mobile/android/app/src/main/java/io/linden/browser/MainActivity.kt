@@ -29,6 +29,7 @@ class MainActivity : Activity() {
     private lateinit var runtime: GeckoRuntime
     private lateinit var geckoView: GeckoView
     private val sessions = mutableListOf<GeckoSession>()
+    private val sessionTitles = mutableMapOf<GeckoSession, String>()
     private val storageExecutor = Executors.newSingleThreadExecutor()
     private lateinit var browserStorage: BrowserStorage
     private var activePageUrl = ""
@@ -124,12 +125,16 @@ class MainActivity : Activity() {
         goBack = controlButton("‹") { navigateBack() }.apply { isEnabled = false }
         goForward = controlButton("›") { if (canGoForward) session.goForward() }.apply { isEnabled = false }
         val reload = controlButton("↻") { session.reload() }
+        val stop = controlButton("Detener") { session.stop() }
+        val tabsButton = controlButton("Pestañas") { showTabs() }
         val saveBookmark = controlButton("★") { saveCurrentBookmark() }
         val bookmarks = controlButton("Marc.") { showBookmarks() }
         val history = controlButton("Hist.") { showHistory() }
         controls.addView(goBack, LinearLayout.LayoutParams(0, dp(42), 1f))
         controls.addView(goForward, LinearLayout.LayoutParams(0, dp(42), 1f))
         controls.addView(reload, LinearLayout.LayoutParams(0, dp(42), 1f))
+        controls.addView(stop, LinearLayout.LayoutParams(0, dp(42), 1f))
+        controls.addView(tabsButton, LinearLayout.LayoutParams(0, dp(42), 1f))
         controls.addView(saveBookmark, LinearLayout.LayoutParams(0, dp(42), 1f))
         controls.addView(bookmarks, LinearLayout.LayoutParams(0, dp(42), 1f))
         controls.addView(history, LinearLayout.LayoutParams(0, dp(42), 1f))
@@ -186,6 +191,7 @@ class MainActivity : Activity() {
                 val currentUri = url?.let(Uri::parse)
                 if (url.isNullOrEmpty() || url.startsWith("data:") || currentUri?.let(::isSearchUri) == true) return
                 runOnUiThread {
+                    sessionTitles[session] = url
                     if (this@MainActivity.session === session) {
                         activePageUrl = url
                         activePageTitle = url
@@ -293,6 +299,55 @@ class MainActivity : Activity() {
         Log.i("LindenGecko", "SEARCH_QUERY=$query")
         // GeckoView renders Linden Pages and its first-party static search index.
         session.loadUri(searchUrl)
+    }
+
+    private fun showTabs() {
+        val labels = sessions.mapIndexed { index, item ->
+            val marker = if (item === session) "Actual · " else ""
+            marker + (sessionTitles[item] ?: "Pestaña ${index + 1}")
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Pestañas (${sessions.size})")
+            .setItems(labels) { _, which -> selectSession(which) }
+            .setPositiveButton("Nueva") { _, _ ->
+                val next = createBrowserSession()
+                sessions.add(next)
+                next.open(runtime)
+                selectSession(sessions.lastIndex)
+                startSearch("")
+            }
+            .setNegativeButton(if (sessions.size > 1) "Cerrar actual" else "Listo") { _, _ ->
+                if (sessions.size > 1) closeActiveTab()
+            }
+            .show()
+    }
+
+    private fun selectSession(index: Int) {
+        if (index !in sessions.indices || sessions[index] === session) return
+        geckoView.releaseSession()
+        session = sessions[index]
+        activeSessionCanGoBack = false
+        activeSessionCanGoForward = false
+        geckoView.setSession(session)
+        val known = sessionTitles[session].orEmpty()
+        if (known.startsWith("http://") || known.startsWith("https://")) {
+            activePageUrl = known
+            if (!address.hasFocus()) address.setText(known)
+        }
+        updateHistoryControls()
+    }
+
+    private fun closeActiveTab() {
+        if (sessions.size <= 1) return
+        val closing = session
+        val index = sessions.indexOf(closing)
+        sessions.removeAt(index)
+        sessionTitles.remove(closing)
+        geckoView.releaseSession()
+        closing.close()
+        session = sessions[index.coerceAtMost(sessions.lastIndex)]
+        geckoView.setSession(session)
+        updateHistoryControls()
     }
 
     private fun recordVisit(url: String, title: String) {

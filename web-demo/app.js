@@ -18,19 +18,34 @@ function rank(query,documents,imagesOnly){
  const df=new Map(terms.map(term=>[term,docs.filter(d=>d.all.has(term)).length])),total=Math.max(1,docs.length),out=[];
  for(const d of docs){if(imagesOnly&&!d.images.length)continue;const matched=terms.filter(t=>d.all.has(t));if(!matched.length)continue;
  let score=0;for(const term of matched){const idf=Math.log(1+(total-(df.get(term)||0)+.5)/((df.get(term)||0)+.5));const count=list=>list.filter(x=>x===term).length;score+=idf*(7*count(d.title)+3.2*count(d.description)+.75*count(d.content))}
- score+=matched.length/terms.length*.75;const phrase=terms.join(" ");if(d.title.join(" ").includes(phrase))score+=11;if(d.description.join(" ").includes(phrase))score+=4.5;if(d.content.join(" ").includes(phrase))score+=.35;if(imagesOnly)score+=Math.min(d.images.length,4)*.25;
- try{const path=new URL(d.document.url).pathname.replace(/\/+$/,"")||"/";if(path==="/")score-=9}catch{}
+ score+=matched.length/terms.length*.75;const phrase=terms.join(" ");if(d.title.join(" ").includes(phrase))score+=11;if(d.description.join(" ").includes(phrase))score+=4.5;if(d.content.join(" ").includes(phrase))score+=1.1;if(imagesOnly)score+=Math.min(d.images.length,4)*.25;
+ try{const parts=new URL(d.document.url).pathname.split("/").filter(Boolean);if(!parts.length)score-=12;else if(parts.length<3&&!/\d{4}/.test(d.document.url))score-=2.4;if(/\/(about|people|legal|mentions-legales|contact|tag|author|category)(\/|$)/i.test(d.document.url))score-=6;if(/\/\d{4}\/\d{1,2}\//.test(d.document.url))score+=2.4}catch{}
  const title=normalize(d.document.title);if(["actualidad","news","home","inicio","portada","bbc news","bbc culture","international"].includes(title))score-=8;
- if(score>=1.4)out.push({document:d.document,score})}
+ if(matched.length<terms.length)score-=(terms.length-matched.length)*1.6;
+ if(score>=.9)out.push({document:d.document,score,terms})}
  return out.sort((a,b)=>b.score-a.score||String(a.document.title).localeCompare(String(b.document.title))).slice(0,30)
 }
 function resultCard(item){
  const href=safeUrl(item.document.url);if(!href)return null;const article=document.createElement("article");
  article.className=category==="images"?"result result-image":"result";
  if(category==="images"&&item.document.images?.length){const src=safeUrl(item.document.images[0].imageUrl);if(src){const image=document.createElement("img");image.src=src;image.alt=item.document.images[0].alt||"";image.loading="lazy";image.referrerPolicy="no-referrer";article.append(image)}}
- const domain=document.createElement("div");domain.className="result-url";domain.textContent=new URL(href).hostname;
+ const domain=document.createElement("div");domain.className="result-url";const parsed=new URL(href);domain.textContent=parsed.hostname.replace(/^www\./,"")+parsed.pathname.replace(/\/$/,"");
  const link=document.createElement("a");link.href=href;link.textContent=item.document.title||href;
- article.append(domain,link);if(item.document.description||item.document.content){const snippet=document.createElement("p");snippet.textContent=item.document.description||String(item.document.content).slice(0,260);article.append(snippet)}return article
+ article.append(domain,link);
+ const when=item.document.updated||item.document.crawledAt||"";
+ if(when){const date=document.createElement("time");date.className="result-date";date.dateTime=when;const parsedDate=new Date(when);date.textContent=Number.isNaN(parsedDate.getTime())?when:new Intl.DateTimeFormat("es-MX",{day:"numeric",month:"short",year:"numeric"}).format(parsedDate);article.append(date)}
+ const snippetText=matchingSnippet(item.document,item.terms||tokens(input.value));
+ if(snippetText){const snippet=document.createElement("p");snippet.textContent=snippetText;article.append(snippet)}return article
+}
+function matchingSnippet(document,terms){
+ const source=String(document.content||document.description||"").replace(/\s+/g," ").trim();
+ if(!source)return "";
+ const folded=normalize(source);
+ let at=-1;
+ for(const term of terms||[]){const found=folded.indexOf(term);if(found>=0&&(at<0||found<at))at=found}
+ if(at<0)return source.slice(0,240);
+ const start=Math.max(0,at-80);
+ return (start?"…":"")+source.slice(start,start+260).trim()+(start+260<source.length?"…":"");
 }
 async function runSearch(updateUrl=true){
  const query=input.value.trim();if(!query)return;
