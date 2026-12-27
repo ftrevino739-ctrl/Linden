@@ -133,6 +133,30 @@ def normalize_macos_bundle(contents: Path) -> Path:
     return target
 
 
+NEW_TAB_AUTOCONFIG = """pref("general.config.filename", "linden.cfg");
+pref("general.config.obscure_value", 0);
+pref("general.config.sandbox_enabled", false);
+"""
+
+NEW_TAB_CONFIG = """// Linden new-tab override. Runs inside the packaged Gecko browser.
+pref("browser.newtabpage.enabled", true);
+pref("browser.startup.homepage", "https://ftrevino739-ctrl.github.io/Linden/");
+try {
+  const { AboutNewTab } = ChromeUtils.importESModule("resource:///modules/AboutNewTab.sys.mjs");
+  AboutNewTab.newTabURL = "https://ftrevino739-ctrl.github.io/Linden/";
+} catch (error) {}
+"""
+
+
+def install_new_tab_override(directory: Path, platform: str) -> None:
+    """Stage the Linden new-tab override at package-build time, not at runtime."""
+    application_directory = directory / "Resources" if platform == "macos" else directory
+    preferences_directory = application_directory / "defaults" / "pref"
+    preferences_directory.mkdir(parents=True, exist_ok=True)
+    (preferences_directory / "autoconfig.js").write_text(NEW_TAB_AUTOCONFIG, encoding="utf-8")
+    (application_directory / "linden.cfg").write_text(NEW_TAB_CONFIG, encoding="utf-8")
+
+
 def main() -> int:
     args = parse_args()
     source = args.source.resolve()
@@ -168,6 +192,7 @@ def main() -> int:
     if not executable.is_file():
         raise SystemExit(f"Extracted Linden Gecko executable is missing: {executable}")
     set_application_metadata(output)
+    install_new_tab_override(output, args.platform)
 
     print(f"Linden Gecko runtime: {executable}")
     print(f"Runtime directory: {output}")
