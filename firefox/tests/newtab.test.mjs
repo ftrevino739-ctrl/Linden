@@ -177,6 +177,15 @@ test("bundled Gecko uses Linden Pages as its native default search engine", () =
   assert.match(extractor, /pref\("browser\.search\.defaultenginename", "Linden"\)/);
   assert.match(gecko, /user_pref\("browser\.search\.defaultenginename", "Linden"\)/);
   assert.match(gecko, /user_pref\("browser\.search\.order\.1", "Linden"\)/);
+  const unixStage = fs.readFileSync(path.join(root, "firefox", "build", "stage-distribution.sh"), "utf8");
+  const windowsStage = fs.readFileSync(path.join(root, "firefox", "build", "stage-distribution.ps1"), "utf8");
+  assert.match(unixStage, /distribution\\/policies\\.json/);
+  assert.match(windowsStage, /distribution\\\\policies\\.json/);
+  const pagesApp = fs.readFileSync(path.join(root, "web-demo", "app.js"), "utf8");
+  const resultCard = pagesApp.slice(pagesApp.indexOf("function resultCard("), pagesApp.indexOf("function formatDate("));
+  assert.match(resultCard, /const link=document\\.createElement\\("a"\\);link\\.href=href/);
+  assert.match(resultCard, /article\\.append\\(domain,link\\)/);
+  assert.doesNotMatch(resultCard, /link\\.target\\s*=/);
 });
 
 test("desktop browser no longer starts a localhost search gateway", () => {
