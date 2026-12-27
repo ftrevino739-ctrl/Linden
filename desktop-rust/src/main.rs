@@ -243,7 +243,10 @@ mod tests {
 
         migrate_settings(&mut settings);
 
-        assert_eq!(settings.homepage, "https://ftrevino739-ctrl.github.io/Linden/");
+        assert_eq!(
+            settings.homepage,
+            "https://ftrevino739-ctrl.github.io/Linden/"
+        );
         assert_eq!(
             settings.search_template,
             "https://ftrevino739-ctrl.github.io/Linden/search/?q={query}"
@@ -271,7 +274,9 @@ mod tests {
     fn no_arguments_open_the_configured_homepage() {
         assert_eq!(
             parse_arguments(&[], &test_settings()),
-            Ok(CliAction::Open("https://ftrevino739-ctrl.github.io/Linden/".into()))
+            Ok(CliAction::Open(
+                "https://ftrevino739-ctrl.github.io/Linden/".into()
+            ))
         );
     }
 
