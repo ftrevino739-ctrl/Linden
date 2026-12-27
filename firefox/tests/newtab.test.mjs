@@ -1011,3 +1011,15 @@ test("multi-word Linden queries keep partial pages out of the main results", () 
     }
   }
 });
+
+test("desktop packages smoke-test real Gecko navigation and default-engine searches", () => {
+  const workflow = fs.readFileSync(path.join(root, ".github", "workflows", "desktop-build.yml"), "utf8");
+  const linuxPackageTest = fs.readFileSync(path.join(root, "desktop-rust", "packaging", "linux", "test-packages.sh"), "utf8");
+  assert.match(workflow, /Bundled Linden Gecko did not render the smoke-test page/);
+  assert.match(workflow, /Bundled Linden Gecko did not render results from its configured default search engine/);
+  assert.match(workflow, /--search','linden browser integration smoke/);
+  assert.match(workflow, /Gecko\/MacOS\/linden.*--headless/);
+  assert.match(linuxPackageTest, /ftrevino739-ctrl\\.github\\.io\\/Linden\\//);
+  assert.match(linuxPackageTest, /--search "linden browser integration smoke"/);
+  assert.match(linuxPackageTest, /did not render results from its configured default search engine/);
+});
