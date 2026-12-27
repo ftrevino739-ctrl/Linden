@@ -162,6 +162,11 @@ test("desktop Gecko runtime accepts only source-built Linden executable names", 
   assert.doesNotMatch(runtime, /firefox\.exe|firefox-bin|Firefox\.app|\/firefox/);
 });
 
+test("desktop browser no longer starts a localhost search gateway", () => {
+  const launcher = fs.readFileSync(path.join(root, "desktop-rust", "src", "main.rs"), "utf8");
+  assert.doesNotMatch(launcher, /service::ensure_started/);
+});
+
 test("macOS Finder launch opens Linden Pages without a local server", () => {
   const launcher = fs.readFileSync(path.join(root, "desktop-rust", "packaging", "macos", "LindenLaunch.swift"), "utf8");
   assert.match(launcher, /dispatch\(\["https:\/\/ftrevino739-ctrl\.github\.io\/Linden\/"]\)/);
