@@ -183,7 +183,8 @@ test("bundled Gecko uses Linden Pages as its native default search engine", () =
   const unixStage = fs.readFileSync(path.join(root, "firefox", "build", "stage-distribution.sh"), "utf8");
   const windowsStage = fs.readFileSync(path.join(root, "firefox", "build", "stage-distribution.ps1"), "utf8");
   assert.ok(unixStage.includes("distribution/policies.json"));
-  assert.ok(windowsStage.includes("distribution\\\\policies.json"));
+  assert.ok(windowsStage.includes('$distributionDirectory = Join-Path $resourceDirectory "distribution"'));
+  assert.ok(windowsStage.includes('Join-Path $distributionDirectory "policies.json"'));
   const pagesApp = fs.readFileSync(path.join(root, "web-demo", "app.js"), "utf8");
   const resultCard = pagesApp.slice(pagesApp.indexOf("function resultCard("), pagesApp.indexOf("function formatDate("));
   assert.ok(resultCard.includes('const link=document.createElement("a");link.href=href'));
@@ -1015,7 +1016,7 @@ test("multi-word Linden queries keep partial pages out of the main results", () 
 test("desktop packages smoke-test real Gecko navigation and default-engine searches", () => {
   const workflow = fs.readFileSync(path.join(root, ".github", "workflows", "desktop-build.yml"), "utf8");
   const linuxPackageTest = fs.readFileSync(path.join(root, "desktop-rust", "packaging", "linux", "test-packages.sh"), "utf8");
-  assert.match(workflow, /Bundled Linden Gecko did not render the smoke-test page/);
+  assert.match(workflow, /Bundled Linden Gecko failed to render the smoke-test page/);
   assert.match(workflow, /Bundled Linden Gecko did not render results from its configured default search engine/);
   assert.ok(workflow.includes("'-search','linden browser integration smoke'"));
   assert.match(workflow, /Gecko\/MacOS\/linden.*--headless/);
