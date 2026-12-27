@@ -1019,7 +1019,7 @@ test("desktop packages smoke-test real Gecko navigation and default-engine searc
   assert.match(workflow, /Bundled Linden Gecko did not render results from its configured default search engine/);
   assert.match(workflow, /--search','linden browser integration smoke/);
   assert.match(workflow, /Gecko\/MacOS\/linden.*--headless/);
-  assert.match(linuxPackageTest, /ftrevino739-ctrl\\.github\\.io\\/Linden\\//);
+  assert.match(linuxPackageTest, /ftrevino739-ctrl\.github\.io\/Linden\//);
   assert.match(linuxPackageTest, /--search "linden browser integration smoke"/);
   assert.match(linuxPackageTest, /did not render results from its configured default search engine/);
 });
