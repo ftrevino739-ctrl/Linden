@@ -162,6 +162,23 @@ test("desktop Gecko runtime accepts only source-built Linden executable names", 
   assert.doesNotMatch(runtime, /firefox\.exe|firefox-bin|Firefox\.app|\/firefox/);
 });
 
+test("bundled Gecko uses Linden Pages as its native default search engine", () => {
+  const policy = JSON.parse(fs.readFileSync(path.join(root, "firefox", "distribution", "policies.json"), "utf8"));
+  const distribution = fs.readFileSync(path.join(root, "firefox", "distribution", "distribution.ini"), "utf8");
+  const autoconfig = fs.readFileSync(path.join(root, "firefox", "distribution", "linden.cfg"), "utf8");
+  const extractor = fs.readFileSync(path.join(root, "firefox", "build", "extract-gecko-runtime.py"), "utf8");
+  const gecko = fs.readFileSync(path.join(root, "desktop-rust", "src", "gecko.rs"), "utf8");
+  const engine = policy.policies.SearchEngines.Add.find(item => item.Name === "Linden");
+  assert.equal(policy.policies.SearchEngines.Default, "Linden");
+  assert.equal(engine.URLTemplate, "https://ftrevino739-ctrl.github.io/Linden/search/?q={searchTerms}");
+  assert.equal(engine.Method, "GET");
+  assert.match(distribution, /browser\.search\.defaultenginename=Linden/);
+  assert.match(autoconfig, /pref\("browser\.search\.defaultenginename", "Linden"\)/);
+  assert.match(extractor, /pref\("browser\.search\.defaultenginename", "Linden"\)/);
+  assert.match(gecko, /user_pref\("browser\.search\.defaultenginename", "Linden"\)/);
+  assert.match(gecko, /user_pref\("browser\.search\.order\.1", "Linden"\)/);
+});
+
 test("desktop browser no longer starts a localhost search gateway", () => {
   const launcher = fs.readFileSync(path.join(root, "desktop-rust", "src", "main.rs"), "utf8");
   assert.doesNotMatch(launcher, /service::ensure_started/);
