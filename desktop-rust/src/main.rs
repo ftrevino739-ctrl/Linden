@@ -21,7 +21,7 @@ Uso:
   linden --version
   linden --help
 
-Linden inicia el motor Gecko incluido en su paquete, con un perfil propio y servicios Rust locales. No abre una instalación externa de Firefox.
+Linden inicia el motor Gecko incluido en su paquete, con un perfil propio. Las búsquedas usan Linden Search en GitHub Pages; no necesita un servidor localhost ni abre una instalación externa de Firefox.
 ";
 
 #[derive(Debug, PartialEq, Eq)]
