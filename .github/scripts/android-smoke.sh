@@ -82,7 +82,7 @@ for attempt in $(seq 1 60); do
      adb logcat -d -s LindenGecko:I | grep -Eq 'SEARCH_RESULTS=[1-9][0-9]*'; then break; fi
   sleep 2
 done
-adb logcat -d -s LindenGecko:I | grep -F 'SEARCH_RENDERED=hola'
+adb logcat -d -s LindenGecko:I | grep -F 'SEARCH_RENDERED=JavaScript'
 adb logcat -d -s LindenGecko:I | grep -E 'SEARCH_RESULTS=[1-9][0-9]*'
 adb logcat -d -s LindenGecko:I | grep -F 'TITLE=Search | Linden'
 if adb logcat -d -s LindenGecko:I | grep -Eiq 'LOCATION=https://(search[.]brave[.]com|html[.]duckduckgo[.]com)/'; then
@@ -94,7 +94,7 @@ fi
 adb exec-out screencap -p > "$GITHUB_WORKSPACE/linden-mobile-smoke/javascript-search.png"
 adb shell uiautomator dump /sdcard/linden-window.xml >/dev/null
 adb pull /sdcard/linden-window.xml "$GITHUB_WORKSPACE/linden-mobile-smoke/javascript-search-ui.xml" >/dev/null
-python3 - "$GITHUB_WORKSPACE/linden-mobile-smoke/hola-search-ui.xml" > "$GITHUB_WORKSPACE/linden-mobile-smoke/result-tap.txt" <<'PY'
+python3 - "$GITHUB_WORKSPACE/linden-mobile-smoke/javascript-search-ui.xml" > "$GITHUB_WORKSPACE/linden-mobile-smoke/result-tap.txt" <<'PY'
 import re, sys, xml.etree.ElementTree as ET
 root = ET.parse(sys.argv[1]).getroot()
 candidates = []
