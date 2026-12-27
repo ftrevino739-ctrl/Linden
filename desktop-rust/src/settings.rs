@@ -69,7 +69,10 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(settings.homepage, "https://ftrevino739-ctrl.github.io/Linden/");
+        assert_eq!(
+            settings.homepage,
+            "https://ftrevino739-ctrl.github.io/Linden/"
+        );
         assert_eq!(
             settings.search_template,
             BrowserSettings::default().search_template
