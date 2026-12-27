@@ -419,6 +419,24 @@ jobs:
           grep -Fq "$file_url" "$launch_log"
           restore_core
           trap - EXIT
+
+          # Launch the actual packaged browser and prove that the process is the
+          # Gecko executable inside Linden.app, not a separately installed Firefox.
+          runtime_url="https://example.org/linden-bundled-gecko-smoke"
+          open -a "$app" "$runtime_url"
+          gecko_pid=""
+          for attempt in $(seq 1 60); do
+            gecko_pid="$(ps -axo pid=,command= | awk -v executable="$app/Contents/Resources/Gecko/MacOS/linden" -v target="$runtime_url" 'index($0, executable) && index($0, target) && index($0, "-profile") { print $1; exit }')"
+            if [[ -n "$gecko_pid" ]]; then break; fi
+            sleep 0.25
+          done
+          if [[ -z "$gecko_pid" ]]; then
+            echo "Linden.app did not start its bundled Gecko runtime for a real URL."
+            ps -axo pid=,command= | grep -E 'Linden|linden|Firefox|firefox' || true
+            exit 1
+          fi
+          echo "Linden.app started bundled Gecko PID $gecko_pid for $runtime_url"
+          kill "$gecko_pid" 2>/dev/null || true
       - name: Install Linux package tools
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y rpm
