@@ -922,8 +922,9 @@ test("Pages address bar opens hosts and searches ordinary words", () => {
   assert.equal(directWebUrl("https://github.com"), "https://github.com/");
   assert.equal(directWebUrl("www.wikipedia.org"), "https://www.wikipedia.org/");
   assert.equal(directWebUrl("https://example.com"), "https://example.com/");
-  assert.equal(directWebUrl("localhost:3000"), "http://localhost:3000/");
-  assert.equal(directWebUrl("127.0.0.1:8080"), "http://127.0.0.1:8080/");
+  assert.equal(directWebUrl("http://localhost:3000"), "");
+  assert.equal(directWebUrl("localhost:3000"), "");
+  assert.equal(directWebUrl("127.0.0.1:8080"), "");
   assert.equal(directWebUrl("youtube"), "");
   assert.equal(directWebUrl("perro"), "");
   assert.equal(directWebUrl("mejores navegadores para Linux"), "");
