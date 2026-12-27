@@ -170,6 +170,7 @@ jobs:
           grep -Fq 'id="search-tools"' web-demo/index.html
           grep -Fq 'data-category="images"' web-demo/index.html
           grep -Fq 'fetch(assetRoot+"search-index.json"' web-demo/app.js
+          ! grep -Eqi 'fetch\\([[:space:]]*["'"']https?://(127\\.0\\.0\\.1|localhost)|fetch\\([[:space:]]*["'"']/api/' web-demo/app.js
           grep -Fq 'rank(query,documents' web-demo/app.js
           ! grep -Eqi 'mojeek|qwant|searxng|brave\\.com/search|google\\.com/search|bing\\.com/search' web-demo/index.html web-demo/app.js
           grep -Fq 'Linden' web-demo/index.html
@@ -268,7 +269,7 @@ jobs:
             fi
             sleep 15
           done
-          curl -fsSL "$live/sw.js" | grep -q 'linden-pages-shell-v10'
+          curl -fsSL "$live/sw.js" | grep -q 'linden-pages-shell-v11'
           curl -fsSL "$live/app.js" | grep -q 'function rank('
           curl -fsSL "$live/app.js" | grep -q 'function loadNews('
           curl -fsSL "$live/news.json" | python3 -c 'import json,sys; data=json.load(sys.stdin); assert data.get("stories")'
