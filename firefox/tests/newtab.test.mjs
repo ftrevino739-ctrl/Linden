@@ -316,10 +316,10 @@ test("Gecko runtime extractor normalizes Windows, Linux and macOS launchers", ()
     assert.ok(fs.existsSync(path.join(macos.output, "MacOS", "linden")));
     const macosBuilder = fs.readFileSync(path.join(root, "desktop-rust", "packaging", "macos", "build-app.sh"), "utf8");
     const macosRuntime = fs.readFileSync(path.join(root, "desktop-rust", "src", "gecko.rs"), "utf8");
-    assert.match(macosBuilder, /gecko_directory\\/MacOS\\/linden/);
-    assert.match(macosBuilder, /gecko_directory\\/Contents\\/MacOS\\/linden/);
-    assert.match(macosRuntime, /Resources\\/Gecko/);
-    assert.match(macosRuntime, /MacOS\\/linden/);
+    assert.match(macosBuilder, /gecko_directory\/MacOS\/linden/);
+    assert.match(macosBuilder, /gecko_directory\/Contents\/MacOS\/linden/);
+    assert.match(macosRuntime, /Resources\/Gecko/);
+    assert.match(macosRuntime, /MacOS\/linden/);
     assert.equal(fs.existsSync(path.join(macos.output, "MacOS", "firefox")), false);
     assert.ok(fs.existsSync(path.join(macos.output, "Resources", "linden.icns")));
     assert.ok(fs.existsSync(path.join(macos.output, "Resources", "defaults", "pref", "autoconfig.js")));
