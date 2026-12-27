@@ -177,6 +177,9 @@ test("bundled Gecko uses Linden Pages as its native default search engine", () =
   assert.match(extractor, /pref\("browser\.search\.defaultenginename", "Linden"\)/);
   assert.match(gecko, /user_pref\("browser\.search\.defaultenginename", "Linden"\)/);
   assert.match(gecko, /user_pref\("browser\.search\.order\.1", "Linden"\)/);
+  const buildScript = fs.readFileSync(path.join(root, "firefox", "build", "build-gecko.sh"), "utf8");
+  assert.match(buildScript, /stage-distribution\.sh/);
+  assert.match(buildScript, /No signed Linden Start XPI supplied/);
   const unixStage = fs.readFileSync(path.join(root, "firefox", "build", "stage-distribution.sh"), "utf8");
   const windowsStage = fs.readFileSync(path.join(root, "firefox", "build", "stage-distribution.ps1"), "utf8");
   assert.ok(unixStage.includes("distribution/policies.json"));
