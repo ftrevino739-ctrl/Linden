@@ -2,6 +2,19 @@
 # POSIX shell script: invoked by the Android emulator action with /bin/sh.
 set -eu
 mkdir -p "$GITHUB_WORKSPACE/linden-mobile-smoke"
+
+dump_failure_diagnostics() {
+  status=$?
+  if [ "$status" -ne 0 ]; then
+    adb logcat -d -t 1800 2>/dev/null | grep -Ei 'AndroidRuntime|FATAL EXCEPTION|Gecko|Linden|crash|fatal' > "$GITHUB_WORKSPACE/linden-mobile-smoke/failure-logcat.txt" || true
+    adb shell dumpsys activity activities 2>/dev/null | grep -E 'mResumedActivity|topResumedActivity|io.linden.browser' > "$GITHUB_WORKSPACE/linden-mobile-smoke/failure-activity.txt" || true
+    echo "===== Linden Android failure diagnostics ====="
+    cat "$GITHUB_WORKSPACE/linden-mobile-smoke/failure-logcat.txt" 2>/dev/null || true
+    cat "$GITHUB_WORKSPACE/linden-mobile-smoke/failure-activity.txt" 2>/dev/null || true
+  fi
+  exit "$status"
+}
+trap dump_failure_diagnostics EXIT
 adb wait-for-device
 booted=0
 for attempt in $(seq 1 90); do
