@@ -31,7 +31,7 @@ if [[ -n "$gecko_directory" ]]; then
     echo "Gecko runtime directory not found: $gecko_directory" >&2
     exit 1
   fi
-  if [[ ! -x "$gecko_directory/linden" && ! -x "$gecko_directory/firefox" && ! -x "$gecko_directory/Firefox.app/Contents/MacOS/firefox" ]]; then
+  if [[ ! -x "$gecko_directory/linden" && ! -x "$gecko_directory/firefox" && ! -x "$gecko_directory/MacOS/linden" && ! -x "$gecko_directory/Contents/MacOS/linden" && ! -x "$gecko_directory/Firefox.app/Contents/MacOS/firefox" ]]; then
     echo "Gecko runtime directory has no supported browser executable: $gecko_directory" >&2
     exit 1
   fi
