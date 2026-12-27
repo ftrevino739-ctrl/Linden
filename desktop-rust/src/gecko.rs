@@ -98,6 +98,8 @@ pub fn write_profile(profile: &Path, settings: &BrowserSettings) -> Result<(), S
         r#"// Linden profile defaults
 user_pref("browser.startup.homepage", {homepage});
 user_pref("browser.newtabpage.enabled", true);
+user_pref("browser.search.defaultenginename", "Linden");
+user_pref("browser.search.order.1", "Linden");
 user_pref("browser.urlbar.suggest.searches", true);
 user_pref("browser.urlbar.suggest.bookmark", true);
 user_pref("browser.urlbar.suggest.history", true);
