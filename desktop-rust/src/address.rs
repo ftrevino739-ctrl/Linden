@@ -84,6 +84,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn default_gecko_search_routes_text_to_linden_pages() {
+        let settings = crate::settings::BrowserSettings::default();
+        assert_eq!(
+            resolve_input("Linden browser", &settings.search_template),
+            AddressAction::Search(
+                "https://ftrevino739-ctrl.github.io/Linden/search/?q=Linden%20browser".into()
+            )
+        );
+    }
+
+    #[test]
     fn domain_input_opens_a_secure_url() {
         assert_eq!(
             resolve_input("example.com", "https://search.invalid/?q={query}"),
