@@ -162,6 +162,12 @@ test("desktop Gecko runtime accepts only source-built Linden executable names", 
   assert.doesNotMatch(runtime, /firefox\.exe|firefox-bin|Firefox\.app|\/firefox/);
 });
 
+test("macOS Finder launch opens Linden Pages without a local server", () => {
+  const launcher = fs.readFileSync(path.join(root, "desktop-rust", "packaging", "macos", "LindenLaunch.swift"), "utf8");
+  assert.match(launcher, /dispatch\(\["https:\/\/ftrevino739-ctrl\.github\.io\/Linden\/"]\)/);
+  assert.doesNotMatch(launcher, /127\.0\.0\.1|localhost/);
+});
+
 test("Windows installer smoke test exercises the Rust launcher with bundled Linden Gecko", () => {
   const workflow = fs.readFileSync(path.join(root, ".github", "workflows", "desktop-build.yml"), "utf8");
   assert.match(workflow, /linden-windows-launch-smoke/);
