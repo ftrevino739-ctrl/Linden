@@ -318,5 +318,4 @@ mod tests {
         assert!(preferences.contains(r#"user_pref("browser.newtabpage.enabled", true);"#));
         assert!(preferences.contains(r#"user_pref("browser.startup.homepage", "https://ftrevino739-ctrl.github.io/Linden/");"#));
     }
-
 }
