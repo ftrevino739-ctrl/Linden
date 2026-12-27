@@ -194,6 +194,14 @@ test("desktop packages build Gecko from the pinned Mozilla source, not an instal
   assert.match(extractor, /CFBundleIdentifier/);
 });
 
+test("Linden new-tab configuration is bundled at build time, not written into installed apps", () => {
+  const extractor = fs.readFileSync(path.join(root, "firefox", "build", "extract-gecko-runtime.py"), "utf8");
+  const gecko = fs.readFileSync(path.join(root, "desktop-rust", "src", "gecko.rs"), "utf8");
+  assert.match(extractor, /install_new_tab_override\(output, args\.platform\)/);
+  assert.match(extractor, /AboutNewTab\.newTabURL =/);
+  assert.doesNotMatch(gecko, /install_new_tab_override/);
+});
+
 test("Gecko runtime extractor normalizes Windows, Linux and macOS launchers", () => {
   const buildDirectory = path.join(root, "firefox", "build");
   const extractor = path.join(buildDirectory, "extract-gecko-runtime.py");
@@ -229,6 +237,10 @@ test("Gecko runtime extractor normalizes Windows, Linux and macOS launchers", ()
     const application = fs.readFileSync(path.join(windows.output, "application.ini"), "utf8");
     assert.match(application, /Name=Linden/);
     assert.match(application, /Vendor=Linden/);
+    const windowsAutoconfig = fs.readFileSync(path.join(windows.output, "defaults", "pref", "autoconfig.js"), "utf8");
+    const windowsNewTab = fs.readFileSync(path.join(windows.output, "linden.cfg"), "utf8");
+    assert.match(windowsAutoconfig, /general.config.filename/);
+    assert.match(windowsNewTab, /AboutNewTab\.newTabURL = "https:\/\/ftrevino739-ctrl\.github\.io\/Linden\//);
   } finally {
     fs.rmSync(windows.temporary, { recursive: true, force: true });
   }
@@ -243,6 +255,8 @@ test("Gecko runtime extractor normalizes Windows, Linux and macOS launchers", ()
       assert.ok(fs.existsSync(path.join(linux.output, "linden-bin")));
       assert.equal(fs.readlinkSync(path.join(linux.output, "linden")), "linden-bin");
       assert.equal(fs.existsSync(path.join(linux.output, "firefox-bin")), false);
+      assert.ok(fs.existsSync(path.join(linux.output, "defaults", "pref", "autoconfig.js")));
+      assert.ok(fs.existsSync(path.join(linux.output, "linden.cfg")));
     } finally {
       fs.rmSync(linux.temporary, { recursive: true, force: true });
     }
@@ -273,6 +287,9 @@ test("Gecko runtime extractor normalizes Windows, Linux and macOS launchers", ()
     assert.ok(fs.existsSync(path.join(macos.output, "MacOS", "linden")));
     assert.equal(fs.existsSync(path.join(macos.output, "MacOS", "firefox")), false);
     assert.ok(fs.existsSync(path.join(macos.output, "Resources", "linden.icns")));
+    assert.ok(fs.existsSync(path.join(macos.output, "Resources", "defaults", "pref", "autoconfig.js")));
+    const macosNewTab = fs.readFileSync(path.join(macos.output, "Resources", "linden.cfg"), "utf8");
+    assert.match(macosNewTab, /AboutNewTab\.newTabURL = "https:\/\/ftrevino739-ctrl\.github\.io\/Linden\//);
     const info = fs.readFileSync(path.join(macos.output, "Info.plist"));
     assert.ok(info.includes(Buffer.from("io.linden.browser")));
     assert.ok(info.includes(Buffer.from("CFBundleExecutable")));
