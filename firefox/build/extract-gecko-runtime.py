@@ -138,8 +138,10 @@ pref("general.config.obscure_value", 0);
 pref("general.config.sandbox_enabled", false);
 """
 
-NEW_TAB_CONFIG = """// Linden new-tab override. Runs inside the packaged Gecko browser.
+NEW_TAB_CONFIG = """// Linden defaults. Runs inside the packaged Gecko browser.
 pref("browser.newtabpage.enabled", true);
+pref("browser.search.defaultenginename", "Linden");
+pref("browser.search.order.1", "Linden");
 pref("browser.startup.homepage", "https://ftrevino739-ctrl.github.io/Linden/");
 try {
   const { AboutNewTab } = ChromeUtils.importESModule("resource:///modules/AboutNewTab.sys.mjs");
