@@ -67,12 +67,18 @@ for attempt in $(seq 1 45); do
 done
 adb logcat -d -s LindenGecko:I | grep -F 'LOCATION=https://example.org/intent-followup'
 
-# Search for plain text and confirm non-empty results render in GeckoView.
+# Search for a real topic already present in Linden's committed first-party index.
+python3 - <<'PY'
+import json
+with open("web-demo/search-index.json", encoding="utf-8") as handle:
+    documents = json.load(handle).get("documents", [])
+assert any("javascript" in (item.get("title", "") + " " + item.get("description", "") + " " + item.get("content", "")).casefold() for item in documents), "The committed Linden index has no JavaScript pages for the Android search smoke test."
+PY
 adb shell am force-stop io.linden.browser
 adb logcat -c
-adb shell am start -n io.linden.browser/.MainActivity -d 'hola'
+adb shell am start -n io.linden.browser/.MainActivity -d 'JavaScript'
 for attempt in $(seq 1 60); do
-  if adb logcat -d -s LindenGecko:I | grep -Fq 'SEARCH_RENDERED=hola' &&
+  if adb logcat -d -s LindenGecko:I | grep -Fq 'SEARCH_RENDERED=JavaScript' &&
      adb logcat -d -s LindenGecko:I | grep -Eq 'SEARCH_RESULTS=[1-9][0-9]*'; then break; fi
   sleep 2
 done
@@ -85,9 +91,9 @@ if adb logcat -d -s LindenGecko:I | grep -Eiq 'LOCATION=https://(search[.]brave[
 fi
 
 # Save evidence and tap a result from GeckoView's accessibility tree.
-adb exec-out screencap -p > "$GITHUB_WORKSPACE/linden-mobile-smoke/hola-search.png"
+adb exec-out screencap -p > "$GITHUB_WORKSPACE/linden-mobile-smoke/javascript-search.png"
 adb shell uiautomator dump /sdcard/linden-window.xml >/dev/null
-adb pull /sdcard/linden-window.xml "$GITHUB_WORKSPACE/linden-mobile-smoke/hola-search-ui.xml" >/dev/null
+adb pull /sdcard/linden-window.xml "$GITHUB_WORKSPACE/linden-mobile-smoke/javascript-search-ui.xml" >/dev/null
 python3 - "$GITHUB_WORKSPACE/linden-mobile-smoke/hola-search-ui.xml" > "$GITHUB_WORKSPACE/linden-mobile-smoke/result-tap.txt" <<'PY'
 import re, sys, xml.etree.ElementTree as ET
 root = ET.parse(sys.argv[1]).getroot()
