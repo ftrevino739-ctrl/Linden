@@ -19,12 +19,12 @@ function rank(query,documents,imagesOnly){
  const df=new Map(terms.map(term=>[term,docs.filter(d=>d.all.has(term)).length])),total=Math.max(1,docs.length),full=[],partial=[];
  const generic=document=>{const title=normalize(document.title);if(["actualidad","news","home","inicio","portada","bbc news","bbc culture","international"].includes(title))return true;try{const parts=new URL(document.url).pathname.split("/").filter(Boolean);if(!parts.length)return true;if(parts.length===1&&/^(news|mundo|es|en|international|culture|actualidad|home)$/i.test(parts[0]))return true}catch{}return false};
  for(const d of docs){if(imagesOnly&&!d.images.length)continue;const matched=terms.filter(t=>d.all.has(t));if(!matched.length)continue;
-  const inTitle=terms.some(t=>d.title.includes(t));const contentHits=terms.reduce((n,t)=>n+d.content.filter(x=>x===t).length,0);
+  const inTitle=terms.some(t=>d.title.includes(t));const contentHits=terms.reduce((n,t)=>n+d.content.filter(x=>x===t).length,0);const descriptionHits=terms.reduce((n,t)=>n+d.description.filter(x=>x===t).length,0);
   if(generic(d.document)&&!inTitle)continue;
   let score=0;for(const term of matched){const idf=Math.log(1+(total-(df.get(term)||0)+.5)/((df.get(term)||0)+.5));const count=list=>list.filter(x=>x===term).length;score+=idf*(7*count(d.title)+3.2*count(d.description)+.75*count(d.content))}
   score+=matched.length/terms.length*2.5;const phrase=terms.join(" ");if(d.title.join(" ").includes(phrase))score+=11;if(d.description.join(" ").includes(phrase))score+=4.5;if(d.content.join(" ").includes(phrase))score+=1.6;if(imagesOnly)score+=Math.min(d.images.length,4)*.25;
   try{const parts=new URL(d.document.url).pathname.split("/").filter(Boolean);if(parts.length<3&&!/\d{4}/.test(d.document.url))score-=2.2;if(/\/(about|people|legal|mentions-legales|contact|tag|author|category)(\/|$)/i.test(d.document.url))score-=6;if(/\/\d{4}\/\d{1,2}\//.test(d.document.url))score+=2.2}catch{}
-  if(!inTitle&&contentHits<2)continue;
+  if(!inTitle&&descriptionHits<1&&contentHits<2)continue;
   const phraseInField=d.title.join(" ").includes(phrase)||d.description.join(" ").includes(phrase)||d.content.join(" ").includes(phrase);
   const focused=terms.length<2||terms.every(t=>d.title.includes(t))||terms.every(t=>d.description.includes(t))||(phraseInField&&inTitle);
   const complete=matched.length===terms.length&&focused;if(!complete){if(generic(d.document)||score<2.4||!inTitle)continue;partial.push({document:d.document,score,terms,partial:true});continue}
