@@ -291,17 +291,23 @@ jobs:
             echo "The files that are actually published are under /Linden/web-demo/."
             live="$base/web-demo"
           fi
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
           for _ in 1 2 3 4 5 6 7 8; do
-            if curl -fsSL "$live/sw.js" | grep -q 'linden-pages-shell-v11'; then
+            if curl -fsSL "$live/sw.js" -o "$tmp/sw.js" && grep -Fq 'linden-pages-shell-v11' "$tmp/sw.js"; then
               break
             fi
             sleep 15
           done
-          curl -fsSL "$live/sw.js" | grep -q 'linden-pages-shell-v11'
-          curl -fsSL "$live/app.js" | grep -q 'function rank('
-          curl -fsSL "$live/app.js" | grep -q 'function loadNews('
-          curl -fsSL "$live/news.json" | python3 -c 'import json,sys; data=json.load(sys.stdin); assert data.get("stories")'
-          curl -fsSL "$live/styles.css" | grep -q 'partial-heading'
+          grep -Fq 'linden-pages-shell-v11' "$tmp/sw.js"
+          curl -fsSL "$live/app.js" -o "$tmp/app.js"
+          grep -Fq 'function rank(' "$tmp/app.js"
+          grep -Fq 'function loadNews(' "$tmp/app.js"
+          curl -fsSL "$live/news.json" -o "$tmp/news.json"
+          python3 -c 'import json,sys; data=json.load(open(sys.argv[1])); assert data.get("stories")' "$tmp/news.json"
+          curl -fsSL "$live/styles.css" -o "$tmp/styles.css"
+          grep -Fq 'partial-heading' "$tmp/styles.css"
           test "$(curl -fsSL -o /dev/null -w '%{http_code}' "$live/")" = "200"
           test "$(curl -fsSL -o /dev/null -w '%{http_code}' "$live/search/?q=technology")" = "200"
-          curl -fsSL "$live/search-index.json" | python3 -c 'import json,sys; index=json.load(sys.stdin); docs=index.get("documents") or []; assert docs and all("wikipedia.org" not in doc["url"] for doc in docs); print(len(docs), index.get("updatedAt"))'
+          curl -fsSL "$live/search-index.json" -o "$tmp/search-index.json"
+          python3 -c 'import json,sys; index=json.load(open(sys.argv[1])); docs=index.get("documents") or []; assert docs and all("wikipedia.org" not in doc["url"] for doc in docs); print(len(docs), index.get("updatedAt"))' "$tmp/search-index.json"
