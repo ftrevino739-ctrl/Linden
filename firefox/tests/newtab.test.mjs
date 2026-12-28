@@ -1017,10 +1017,10 @@ test("desktop packages smoke-test real Gecko navigation and default-engine searc
   const workflow = fs.readFileSync(path.join(root, ".github", "workflows", "desktop-build.yml"), "utf8");
   const linuxPackageTest = fs.readFileSync(path.join(root, "desktop-rust", "packaging", "linux", "test-packages.sh"), "utf8");
   assert.match(workflow, /Bundled Linden Gecko failed to render the smoke-test page/);
-  assert.match(workflow, /Bundled Linden Gecko did not render results from its configured default search engine/);
-  assert.ok(workflow.includes("'-search','linden browser integration smoke'"));
+  assert.match(workflow, /Bundled Linden Gecko did not render the Linden search-results page/);
+  assert.ok(workflow.includes("https://ftrevino739-ctrl.github.io/Linden/search/?q=linden%20browser%20integration%20smoke"));
   assert.match(workflow, /Gecko\/MacOS\/linden.*--headless/);
   assert.match(linuxPackageTest, /ftrevino739-ctrl\.github\.io\/Linden\//);
   assert.match(linuxPackageTest, /--search "linden browser integration smoke"/);
-  assert.match(linuxPackageTest, /did not render results from its configured default search engine/);
+  assert.match(linuxPackageTest, /did not render the Linden search-results page/);
 });
