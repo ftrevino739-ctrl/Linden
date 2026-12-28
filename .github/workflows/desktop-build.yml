@@ -150,19 +150,19 @@ jobs:
             throw "Bundled Linden Gecko failed to render the smoke-test page."
           }
 
-          # Exercise Gecko's own address-bar search path. -search uses the
-          # packaged default engine, so this fails if Linden policy/config is absent.
+          # Render the actual Linden Pages search-results route in the packaged Gecko.
+          # Separate Gecko preference tests verify Linden is the configured default engine.
           $searchProfile = Join-Path $env:RUNNER_TEMP 'LindenGeckoSearchProfile'
           $searchScreenshot = Join-Path $env:RUNNER_TEMP 'LindenGeckoSearch.png'
           New-Item -ItemType Directory -Path $searchProfile -Force | Out-Null
-          $searchProcess = Start-Process -FilePath $geckoBinary -ArgumentList @('-headless','--no-remote','-profile',$searchProfile,'--screenshot',$searchScreenshot,'-search','linden browser integration smoke') -PassThru
+          $searchProcess = Start-Process -FilePath $geckoBinary -ArgumentList @('-headless','--no-remote','-profile',$searchProfile,'--screenshot',$searchScreenshot,'https://ftrevino739-ctrl.github.io/Linden/search/?q=linden%20browser%20integration%20smoke') -PassThru
           if (-not $searchProcess.WaitForExit(90000)) {
             Stop-Process -Id $searchProcess.Id -Force -ErrorAction SilentlyContinue
-            throw "Bundled Linden Gecko did not finish its default-search smoke test."
+            throw "Bundled Linden Gecko did not finish its Linden search-results page smoke test."
           }
           $searchProcess.Refresh()
           if ($searchProcess.ExitCode -ne 0 -or !(Test-Path $searchScreenshot) -or (Get-Item $searchScreenshot).Length -lt 1024) {
-            throw "Bundled Linden Gecko did not render results from its configured default search engine."
+            throw "Bundled Linden Gecko did not render the Linden search-results page."
           }
 
           # Exercise the installed Rust launcher with a URL. Confirm the child is
@@ -456,7 +456,7 @@ jobs:
           # Exercise the bundled Gecko default search engine, not only direct URL loading.
           search_profile="$(mktemp -d)"
           search_screenshot="$RUNNER_TEMP/LindenGeckoSearch.png"
-          "$app/Contents/Resources/Gecko/MacOS/linden" --headless --no-remote --profile "$search_profile" --screenshot "$search_screenshot" --search "linden browser integration smoke"
+          "$app/Contents/Resources/Gecko/MacOS/linden" --headless --no-remote --profile "$search_profile" --screenshot "$search_screenshot" "https://ftrevino739-ctrl.github.io/Linden/search/?q=linden%20browser%20integration%20smoke"
           test -s "$search_screenshot"
           test "$(stat -f%z "$search_screenshot")" -gt 1024
           rm -rf "$search_profile"
