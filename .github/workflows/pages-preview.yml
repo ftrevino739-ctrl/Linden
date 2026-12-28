@@ -130,6 +130,22 @@ jobs:
             assert.equal(shortMatches[0].document.url, 'https://example.test/ai-javascript');
           }
           assert.equal(rank('en', shortTermFixture, false).length, 0, 'Common two-letter stop words must not become noisy queries');
+          const coverageQueries = [
+            'JavaScript', 'CSS', 'HTML', 'Rust', 'Python', 'Linux', 'Debian', 'GitHub',
+            'NASA', 'space exploration', 'climate change', 'renewable energy', 'Ukraine',
+            'Mexico', 'tourism', 'culture', 'science', 'AI', 'JS', 'machine learning',
+            'robotics', 'privacy policy', 'Disney', 'France 24', 'web development',
+            'open source', 'Internet protocol', 'artificial intelligence', 'education',
+            'history', 'health', 'travel', 'technology', 'smartphones', 'cybersecurity',
+            'data science', 'geography', 'JavaScript guide', 'HTML tutorial', 'CSS grid',
+            'Python programming'
+          ];
+          const coverage = coverageQueries.map(query => ({ query, count: rank(query, index.documents, false).length }));
+          const coverageHits = coverage.filter(result => result.count > 0);
+          assert.ok(coverageHits.length >= Math.ceil(coverageQueries.length * 0.6),
+            'Linden real-index query coverage regressed: ' + coverageHits.length + '/' + coverageQueries.length);
+          console.log('Representative query coverage:', coverageHits.length + '/' + coverageQueries.length,
+            'misses:', coverage.filter(result => result.count === 0).map(result => result.query).join(', '));
           const holaFixture = [{
             title: 'Hola, mundo',
             url: 'https://example.test/hola',
