@@ -158,8 +158,12 @@ jobs:
           ];
           const coverage = coverageQueries.map(query => ({ query, count: rank(query, index.documents, false).length }));
           const coverageHits = coverage.filter(result => result.count > 0);
-          assert.ok(coverageHits.length >= Math.ceil(coverageQueries.length * 0.6),
-            'Linden real-index query coverage regressed: ' + coverageHits.length + '/' + coverageQueries.length);
+          assert.ok(coverageHits.length >= Math.ceil(coverageQueries.length * 0.9),
+            'Linden real-index query coverage must remain at least 90%: ' + coverageHits.length + '/' + coverageQueries.length);
+          for (const requiredQuery of ['tourism', 'robotics', 'geography']) {
+            assert.ok(rank(requiredQuery, index.documents, false).length > 0,
+              'Linden should retrieve relevant pages for ' + requiredQuery);
+          }
           console.log('Representative query coverage:', coverageHits.length + '/' + coverageQueries.length,
             'misses:', coverage.filter(result => result.count === 0).map(result => result.query).join(', '));
           const holaFixture = [{
