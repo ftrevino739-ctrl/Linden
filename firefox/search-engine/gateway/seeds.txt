@@ -30,6 +30,9 @@ https://www.apple.com/newsroom/
 https://www.kaggle.com/learn
 https://www.datacamp.com/blog
 https://www.britannica.com/
+# Mobile devices and smartphone coverage
+https://www.androidauthority.com/
+https://www.theverge.com/tech
 # News & current events
 https://www.bbc.com/news
 https://www.bbc.com/mundo
