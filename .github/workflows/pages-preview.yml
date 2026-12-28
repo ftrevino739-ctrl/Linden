@@ -143,6 +143,9 @@ jobs:
             assert.equal(shortMatches[0].document.url, 'https://example.test/ai-javascript');
           }
           assert.equal(rank('en', shortTermFixture, false).length, 0, 'Common two-letter stop words must not become noisy queries');
+          const multiTermShortMatches = rank('JS development', shortTermFixture, false);
+          assert.equal(multiTermShortMatches.length, 1, 'JS abbreviation must also work in multi-term searches');
+          assert.equal(multiTermShortMatches[0].document.url, 'https://example.test/ai-javascript');
           const coverageQueries = [
             'JavaScript', 'CSS', 'HTML', 'Rust', 'Python', 'Linux', 'Debian', 'GitHub',
             'NASA', 'space exploration', 'climate change', 'renewable energy', 'Ukraine',
