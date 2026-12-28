@@ -79,7 +79,8 @@ done
 }
 
 # Run the actual packaged Gecko before replacing it with the launcher-test stub.
-# The second launch exercises Gecko's configured default engine via -search.
+# The second launch renders Linden Pages search results in the packaged Gecko;
+# default-engine selection is covered by the Gecko preference regression tests.
 gecko_profile="$work/gecko-headless-profile"
 gecko_screenshot="$work/gecko-headless.png"
 mkdir -p "$gecko_profile"
@@ -91,9 +92,9 @@ timeout 90s "$portable/gecko/linden" --headless --no-remote --profile "$gecko_pr
 search_profile="$work/gecko-search-profile"
 search_screenshot="$work/gecko-search.png"
 mkdir -p "$search_profile"
-timeout 90s "$portable/gecko/linden" --headless --no-remote --profile "$search_profile" --screenshot "$search_screenshot" --search "linden browser integration smoke"
+timeout 90s "$portable/gecko/linden" --headless --no-remote --profile "$search_profile" --screenshot "$search_screenshot" "https://ftrevino739-ctrl.github.io/Linden/search/?q=linden%20browser%20integration%20smoke"
 [[ -s "$search_screenshot" && "$(stat -c%s "$search_screenshot")" -gt 1024 ]] || {
-  echo "Bundled Linden Gecko did not render results from its configured default search engine." >&2
+  echo "Bundled Linden Gecko did not render the Linden search-results page." >&2
   exit 1
 }
 
