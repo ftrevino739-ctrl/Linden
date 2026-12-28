@@ -15,6 +15,7 @@ function safeUrl(value){try{const u=new URL(String(value||""));const host=u.host
 function directWebUrl(value){const raw=String(value||"").trim();if(!raw||/\s/.test(raw))return "";if(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw))return safeUrl(raw);return /^(?:(?:[a-z0-9-]+\.)+[a-z]{2,}|(?:\d{1,3}\.){3}\d{1,3})(?::\d+)?(?:[/?#].*)?$/i.test(raw)?safeUrl("https://"+raw):""}
 function rank(query,documents,imagesOnly){
  const terms=tokens(query);if(!terms.length)return [];
+ if(terms.length===1&&terms[0]==="js")return rank("javascript",documents,imagesOnly);
  const docs=documents.map(document=>{const title=tokens(document.title),description=tokens(document.description),content=tokens(document.content),images=Array.isArray(document.images)?document.images:[];return {document,title,description,content,images,all:new Set([...title,...description,...content])}});
  const df=new Map(terms.map(term=>[term,docs.filter(d=>d.all.has(term)).length])),total=Math.max(1,docs.length),full=[],partial=[];
  const generic=document=>{const title=normalize(document.title);if(["actualidad","news","home","inicio","portada","bbc news","bbc culture","international"].includes(title))return true;try{const parts=new URL(document.url).pathname.split("/").filter(Boolean);if(!parts.length)return true;if(parts.length===1&&/^(news|mundo|es|en|international|culture|actualidad|home)$/i.test(parts[0]))return true}catch{}return false};
