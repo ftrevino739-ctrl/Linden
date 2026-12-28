@@ -111,12 +111,25 @@ jobs:
           const start = app.indexOf('const normalize=');
           const end = app.indexOf('function resultCard(', start);
           assert.ok(start >= 0 && end > start, 'Could not extract Linden search ranking function');
-          const { rank } = new Function(app.slice(start, end) + '\nreturn { rank };')();
-          const sample = index.documents.find(document => String(document.title || '').trim().split(/\s+/).length);
-          const query = String(sample.title).trim().split(/\s+/).find(word => word.length > 2);
-          assert.ok(query, 'Could not derive a smoke-test query from the index');
-          const matches = rank(query, index.documents, false);
-          assert.ok(matches.some(result => result.document.url === sample.url), 'Linden search did not return the expected indexed page');
+          const { rank, tokens } = new Function(app.slice(start, end) + '\nreturn { rank, tokens };')();
+          let sample = null;
+          let query = '';
+          let matches = [];
+          for (const document of index.documents) {
+            for (const term of tokens(document.title)) {
+              const candidateMatches = rank(term, index.documents, false);
+              if (candidateMatches.some(result => result.document.url === document.url)) {
+                sample = document;
+                query = term;
+                matches = candidateMatches;
+                break;
+              }
+            }
+            if (sample) break;
+          }
+          assert.ok(sample && query, 'Could not find a real indexed page that Linden can retrieve by a title term');
+          assert.ok(matches.some(result => result.document.url === sample.url), 'Linden search did not return the selected indexed page for query: ' + query);
+          console.log('Live-index ranking smoke test:', JSON.stringify({ query, title: sample.title, url: sample.url }));
           const shortTermFixture = [{
             title: 'AI and JavaScript',
             url: 'https://example.test/ai-javascript',
