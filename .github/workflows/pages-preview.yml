@@ -157,6 +157,13 @@ jobs:
               'Phone query returned no Android/phone page: ' + phoneQuery);
           }
           console.log('Phone query normalization passed:', phoneQueries.join(', '));
+          const tourismMatches = rank('tourism', index.documents, false);
+          assert.ok(tourismMatches.length > 0, 'Tourism should resolve to first-party travel results');
+          assert.equal(tourismMatches[0].document.url, 'https://www.bbc.com/travel',
+            'Tourism should prioritize the BBC Travel section over sponsored campaign pages');
+          assert.ok(!tourismMatches.some(result => /\\/storyworks\\//i.test(result.document.url)),
+            'Sponsored BBC StoryWorks campaign pages must not rank as travel search results');
+          console.log('Tourism relevance check passed:', tourismMatches[0].document.url);
           const coverageQueries = [
             'JavaScript', 'CSS', 'HTML', 'Rust', 'Python', 'Linux', 'Debian', 'GitHub',
             'NASA', 'space exploration', 'climate change', 'renewable energy', 'Ukraine',
