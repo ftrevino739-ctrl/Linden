@@ -9,7 +9,7 @@ const searchRoute=location.pathname.endsWith("/search")||location.pathname.endsW
 const assetRoot=searchRoute?"../":"./";
 const normalize=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("es-MX").replace(/[^\p{L}\p{N}]+/gu," ").trim();
 const shortTerms=new Set(["ai","js","ts","go","ui","ux","vr","ar","os","db","ip","tv","pc","c","r","3d","4k","5g"]);
-const canonicalTerm=word=>/^(?:smart)?phones?$/.test(word)?"phones":word;
+const canonicalTerm=word=>/^(?:smart)?phones?$/.test(word)?"phones":word==="tourism"?"travel":word;
 const tokens=value=>[...new Set(normalize(value).split(/\s+/).map(canonicalTerm).filter(word=>(word.length>2||shortTerms.has(word))&&!["para","con","por","del","las","los","una","que","the","and","for","with","from"].includes(word)))];
 function loadIndex(){if(!indexPromise)indexPromise=fetch(assetRoot+"search-index.json",{headers:{Accept:"application/json"},cache:"no-cache"}).then(r=>{if(!r.ok)throw Error("El índice de Linden no está disponible.");return r.json()}).then(v=>{if(!Array.isArray(v.documents))throw Error("El índice de Linden no es válido.");return v.documents});return indexPromise}
 function safeUrl(value){try{const u=new URL(String(value||""));const host=u.hostname.toLowerCase();const local=host==="localhost"||host.endsWith(".localhost")||host==="127.0.0.1"||/^127\./.test(host)||host==="0.0.0.0"||host==="::1"||host==="[::1]";return ["https:","http:"].includes(u.protocol)&&u.hostname&&!local&&!u.username&&!u.password?u.href:""}catch{return ""}}
@@ -19,7 +19,7 @@ function rank(query,documents,imagesOnly){
  const docs=documents.map(document=>{const title=tokens(document.title),description=tokens(document.description),content=tokens(document.content),images=Array.isArray(document.images)?document.images:[];return {document,title,description,content,images,all:new Set([...title,...description,...content])}});
  const df=new Map(terms.map(term=>[term,docs.filter(d=>d.all.has(term)).length])),total=Math.max(1,docs.length),full=[],partial=[];
  const generic=document=>{const title=normalize(document.title);if(["actualidad","news","home","inicio","portada","bbc news","bbc culture","international"].includes(title))return true;try{const parts=new URL(document.url).pathname.split("/").filter(Boolean);if(!parts.length)return true;if(parts.length===1&&/^(news|mundo|es|en|international|culture|actualidad|home)$/i.test(parts[0]))return true}catch{}return false};
- for(const d of docs){if(imagesOnly&&!d.images.length)continue;const matched=terms.filter(t=>d.all.has(t));if(!matched.length)continue;
+ for(const d of docs){if(imagesOnly&&!d.images.length)continue;const lead=normalize(`${d.document.title} ${d.document.description} ${String(d.document.content||"").slice(0,1200)}`);if(["paid and presented by","sponsored content","partner content"].some(term=>lead.includes(term)))continue;const matched=terms.filter(t=>d.all.has(t));if(!matched.length)continue;
   const inTitle=terms.some(t=>d.title.includes(t));const contentHits=terms.reduce((n,t)=>n+d.content.filter(x=>x===t).length,0);const descriptionHits=terms.reduce((n,t)=>n+d.description.filter(x=>x===t).length,0);
   if(generic(d.document)&&!inTitle)continue;
   let score=0;for(const term of matched){const idf=Math.log(1+(total-(df.get(term)||0)+.5)/((df.get(term)||0)+.5));const count=list=>list.filter(x=>x===term).length;score+=idf*(7*count(d.title)+3.2*count(d.description)+.75*count(d.content))}
