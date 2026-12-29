@@ -24,6 +24,14 @@ test("real index resolves smartphone, smartphones, phone and phones", async ({ p
   }
 });
 
+test("tourism prioritizes relevant travel pages over sponsored campaigns", async ({ page }) => {
+  await page.goto("/search/?q=tourism");
+  await expect(page.locator("#results a").first()).toHaveText(
+    "BBC Travel | Food & drink, History, Destinations, Road trips"
+  );
+  await expect(page.locator("#results a[href*='/storyworks/']")).toHaveCount(0);
+});
+
 test("geography returns the National Geographic Education article first", async ({ page }) => {
   await page.goto("/search/?q=geography");
   await expect(page.locator("#search-status")).toContainText("2 resultados");
