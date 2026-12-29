@@ -41,7 +41,7 @@ test("geography returns the National Geographic Education article first", async 
 });
 
 test("missing searches show a truthful empty state instead of external results", async ({ page }) => {
-  await page.goto("/search/?q=linden-query-that-is-not-indexed-93817");
+  await page.goto("/search/?q=zzqxvlnp928374");
   await expect(page.locator("#search-status")).toContainText("0 resultados");
   await expect(page.locator("#results .empty-state h2")).toHaveText("Todavía no hay coincidencias");
   await expect(page.locator("#results a")).toHaveCount(0);
