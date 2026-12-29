@@ -55,7 +55,7 @@ test("search history restores the prior query", async ({ page }) => {
   await expect(page.locator("#results a").first()).toContainText("Android");
 });
 
-test("mobile search results do not overflow horizontally", async ({ page }) => {
+test("mobile search results do not overflow horizontally", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/search/?q=geography");
   await expect(page.locator("#results a").first()).toHaveText("Geography");
@@ -64,5 +64,5 @@ test("mobile search results do not overflow horizontally", async ({ page }) => {
     document: document.documentElement.scrollWidth
   }));
   expect(dimensions.document).toBeLessThanOrEqual(dimensions.viewport);
-  await page.screenshot({ path: "test-results-pages/linden-pages-mobile.png", fullPage: true });
+  await page.screenshot({ path: testInfo.outputPath("linden-pages-mobile.png"), fullPage: true });
 });
