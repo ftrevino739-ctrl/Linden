@@ -146,6 +146,16 @@ jobs:
           const multiTermShortMatches = rank('JS development', shortTermFixture, false);
           assert.equal(multiTermShortMatches.length, 1, 'JS abbreviation must also work in multi-term searches');
           assert.equal(multiTermShortMatches[0].document.url, 'https://example.test/ai-javascript');
+          const phoneQueries = ['smartphone', 'smartphones', 'phone', 'phones'];
+          for (const phoneQuery of phoneQueries) {
+            const phoneMatches = rank(phoneQuery, index.documents, false);
+            assert.ok(phoneMatches.length > 0,
+              'Linden should normalize singular, plural and compound phone terms: ' + phoneQuery);
+            assert.ok(phoneMatches.some(result =>
+              /android|phone/i.test(result.document.title + ' ' + result.document.url + ' ' + result.document.description)),
+              'Phone query returned no Android/phone page: ' + phoneQuery);
+          }
+          console.log('Phone query normalization passed:', phoneQueries.join(', '));
           const coverageQueries = [
             'JavaScript', 'CSS', 'HTML', 'Rust', 'Python', 'Linux', 'Debian', 'GitHub',
             'NASA', 'space exploration', 'climate change', 'renewable energy', 'Ukraine',
@@ -164,7 +174,7 @@ jobs:
             assert.ok(rank(requiredQuery, index.documents, false).length > 0,
               'Linden should retrieve relevant pages for ' + requiredQuery);
           }
-          console.log('Representative query coverage:', coverageHits.length + '/' + coverageQueries.length,
+          console.log('Representative query coverage (non-empty results only; not relevance):', coverageHits.length + '/' + coverageQueries.length,
             'misses:', coverage.filter(result => result.count === 0).map(result => result.query).join(', '));
           const holaFixture = [{
             title: 'Hola, mundo',
