@@ -104,6 +104,13 @@ jobs:
           const app = fs.readFileSync('web-demo/app.js', 'utf8');
           assert.ok(Array.isArray(index.documents), 'Linden index must contain a documents array');
           assert.ok(index.documents.length > 0, 'Search smoke test failed: crawler produced an empty Linden index');
+          const persistedQueue = JSON.parse(fs.readFileSync('firefox/search-engine/gateway/state/crawl-queue.json', 'utf8'));
+          assert.equal(index.crawl?.pending, persistedQueue.queue.length,
+            'Index crawl.pending must match the queue actually persisted after compaction');
+          assert.equal(index.crawl?.rememberedUrls, persistedQueue.seen.length,
+            'Index crawl.rememberedUrls must match the persisted seen set');
+          assert.equal(index.crawl?.pendingSitemaps, persistedQueue.sitemapQueue.length,
+            'Index crawl.pendingSitemaps must match the persisted sitemap queue');
           assert.ok(!index.documents.some(document => /(^|\.)wikipedia\.org$/i.test(new URL(document.url).hostname)), 'Wikipedia must never appear in Linden search results');
           for (const document of index.documents) {
             assert.ok(/^https:\/\//.test(document.url), 'Indexed URLs must use HTTPS');
