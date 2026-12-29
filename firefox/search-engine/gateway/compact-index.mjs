@@ -61,8 +61,6 @@ const index = {
   documents,
   crawl: raw.crawl || null
 };
-fs.writeFileSync(indexPath, JSON.stringify(index));
-
 if (queuePath && fs.existsSync(queuePath)) {
   const queue = JSON.parse(fs.readFileSync(queuePath, 'utf8'));
   const trimFront = (list, max) => {
@@ -83,8 +81,18 @@ if (queuePath && fs.existsSync(queuePath)) {
     sitemapQueue: trimFront(queue.sitemapQueue, 80),
     sitemaps: queue.sitemaps && typeof queue.sitemaps === 'object' ? queue.sitemaps : {}
   };
+  if (index.crawl && typeof index.crawl === 'object') {
+    index.crawl = {
+      ...index.crawl,
+      pending: compactQueue.queue.length,
+      rememberedUrls: compactQueue.seen.length,
+      pendingSitemaps: compactQueue.sitemapQueue.length
+    };
+  }
   fs.writeFileSync(queuePath, JSON.stringify(compactQueue));
 }
+
+fs.writeFileSync(indexPath, JSON.stringify(index));
 
 const hola = documents.filter(document => /hola/i.test(`${document.title} ${document.description} ${document.content}`));
 console.log(JSON.stringify({
