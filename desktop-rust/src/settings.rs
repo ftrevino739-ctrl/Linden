@@ -15,8 +15,8 @@ pub struct BrowserSettings {
 impl Default for BrowserSettings {
     fn default() -> Self {
         Self {
-            search_template: "https://ftrevino739-ctrl.github.io/Linden/search/?q={query}".into(),
-            homepage: "https://ftrevino739-ctrl.github.io/Linden/".into(),
+            search_template: "https://ftrevino739-ctrl.github.io/Linden/web-demo/search/?q={query}".into(),
+            homepage: "https://ftrevino739-ctrl.github.io/Linden/web-demo/".into(),
             restore_session: true,
             theme: "graphite".into(),
             hardware_acceleration: true,
@@ -37,11 +37,11 @@ mod tests {
         assert_eq!(settings.theme, "graphite");
         assert_eq!(
             settings.search_template,
-            "https://ftrevino739-ctrl.github.io/Linden/search/?q={query}"
+            "https://ftrevino739-ctrl.github.io/Linden/web-demo/search/?q={query}"
         );
         assert_eq!(
             settings.homepage,
-            "https://ftrevino739-ctrl.github.io/Linden/"
+            "https://ftrevino739-ctrl.github.io/Linden/web-demo/"
         );
         assert!(settings.restore_session);
         assert!(settings.hardware_acceleration);
@@ -71,7 +71,7 @@ mod tests {
 
         assert_eq!(
             settings.homepage,
-            "https://ftrevino739-ctrl.github.io/Linden/"
+            "https://ftrevino739-ctrl.github.io/Linden/web-demo/"
         );
         assert_eq!(
             settings.search_template,

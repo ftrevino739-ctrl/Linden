@@ -93,12 +93,14 @@ fn migrate_settings(settings: &mut BrowserSettings) {
         || settings.search_template == "http://127.0.0.1:8787/search?q={query}"
         || settings.search_template == "https://ftrevino739-ctrl.github.io/Linden/?q={query}"
         || settings.search_template == "https://ftrevino739-ctrl.github.io/Linden/search?q={query}"
+        || settings.search_template == "https://ftrevino739-ctrl.github.io/Linden/search/?q={query}"
     {
         settings.search_template = defaults.search_template.clone();
     }
     if settings.homepage == "about:home"
         || settings.homepage == "about:newtab"
         || settings.homepage == "http://127.0.0.1:8787/search"
+        || settings.homepage == "https://ftrevino739-ctrl.github.io/Linden/"
     {
         settings.homepage = defaults.homepage;
     }
@@ -223,7 +225,7 @@ mod tests {
     fn test_settings() -> BrowserSettings {
         BrowserSettings {
             search_template: "https://search.example/?q={query}".into(),
-            homepage: "https://ftrevino739-ctrl.github.io/Linden/".into(),
+            homepage: "https://ftrevino739-ctrl.github.io/Linden/web-demo/".into(),
             ..BrowserSettings::default()
         }
     }
@@ -240,7 +242,7 @@ mod tests {
 
         assert_eq!(
             settings.homepage,
-            "https://ftrevino739-ctrl.github.io/Linden/"
+            "https://ftrevino739-ctrl.github.io/Linden/web-demo/"
         );
         assert_eq!(
             settings.search_template,
@@ -270,7 +272,7 @@ mod tests {
         assert_eq!(
             parse_arguments(&[], &test_settings()),
             Ok(CliAction::Open(
-                "https://ftrevino739-ctrl.github.io/Linden/".into()
+                "https://ftrevino739-ctrl.github.io/Linden/web-demo/".into()
             ))
         );
     }

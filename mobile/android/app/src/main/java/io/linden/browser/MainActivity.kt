@@ -273,14 +273,14 @@ class MainActivity : Activity() {
         val query = input.trim().take(MAX_QUERY_LENGTH)
         address.setText(query)
         if (query.isEmpty()) {
-            activePageUrl = "https://$SEARCH_HOST$SEARCH_PATH?q="
+            activePageUrl = "https://$SEARCH_HOST$SEARCH_PATH/?q="
             activePageTitle = "Linden"
             val homeHtml = NativeBridge.renderHomeNative()
             session.load(GeckoSession.Loader().data(homeHtml, "text/html"))
             return
         }
 
-        val searchUrl = Uri.parse("https://ftrevino739-ctrl.github.io/Linden/search")
+        val searchUrl = Uri.parse("https://ftrevino739-ctrl.github.io/Linden/web-demo/search/")
             .buildUpon()
             .appendQueryParameter("q", query)
             .build()
@@ -487,7 +487,7 @@ class MainActivity : Activity() {
     private fun isSearchUri(uri: Uri): Boolean =
         uri.scheme.equals("https", ignoreCase = true) &&
             uri.host.equals(SEARCH_HOST, ignoreCase = true) &&
-            uri.path == SEARCH_PATH
+            (uri.path == SEARCH_PATH || uri.path == "$SEARCH_PATH/")
 
     private fun navigate() {
         loadInput(address.text.toString())
@@ -531,8 +531,8 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        private const val SEARCH_HOST = "example.org"
-        private const val SEARCH_PATH = "/search"
+        private const val SEARCH_HOST = "ftrevino739-ctrl.github.io"
+        private const val SEARCH_PATH = "/Linden/web-demo/search"
         private const val MAX_QUERY_LENGTH = 200
 
         @Volatile

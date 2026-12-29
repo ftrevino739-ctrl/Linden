@@ -54,7 +54,7 @@ test("GitHub Pages is a minimal Linden search home backed by its own index", () 
   const serviceWorker = fs.readFileSync(path.join(root, "web-demo", "sw.js"), "utf8");
   assert.match(serviceWorker, /CACHE_NAME = "linden-pages-shell-v11"/);
   const settings = fs.readFileSync(path.join(root, "desktop-rust", "src", "settings.rs"), "utf8");
-  assert.ok(settings.includes("Linden/search/?q={query}"));
+  assert.ok(settings.includes("Linden/web-demo/search/?q={query}"));
   assert.doesNotMatch(pages + script, /mojeek|qwant|searxng|search\.brave\.com|google\.com\/search|bing\.com\/search/i);
   assert.doesNotMatch(pages, /Firefox|Brave/);
 });
@@ -115,19 +115,19 @@ test("new tab exposes only the Linden logo and search field", () => {
 test("new-tab search sends text to Linden Pages, not a local service", () => {
   assert.doesNotThrow(() => new vm.Script(js, { filename: "app.js" }));
   assert.match(js, /searchBase/);
-  assert.match(js, /ftrevino739-ctrl\.github\.io\/Linden\/search\//);
+  assert.match(js, /ftrevino739-ctrl\.github\.io\/Linden\/web-demo\/search\//);
   assert.match(js, /searchParams\.set\("q"/);
   assert.match(js, /location\.assign/);
   assert.doesNotMatch(js, /127\.0\.0\.1|browser\.tabs|chatgpt|claude|gemini|perplexity/i);
   const start = js.indexOf("function searchUrl(");
   const end = js.indexOf("form.addEventListener", start);
   const buildSearchUrl = new Function(
-    'const searchBase = "https://ftrevino739-ctrl.github.io/Linden/search/";\n' +
+    'const searchBase = "https://ftrevino739-ctrl.github.io/Linden/web-demo/search/";\n' +
     js.slice(start, end) +
     "\nreturn searchUrl;"
   )();
   const result = new URL(buildSearchUrl("cómo instalar VS Code"));
-  assert.equal(result.pathname, "/Linden/search/");
+  assert.equal(result.pathname, "/Linden/web-demo/search/");
   assert.equal(result.searchParams.get("q"), "cómo instalar VS Code");
 });
 
@@ -170,7 +170,7 @@ test("bundled Gecko uses Linden Pages as its native default search engine", () =
   const gecko = fs.readFileSync(path.join(root, "desktop-rust", "src", "gecko.rs"), "utf8");
   const engine = policy.policies.SearchEngines.Add.find(item => item.Name === "Linden");
   assert.equal(policy.policies.SearchEngines.Default, "Linden");
-  assert.equal(engine.URLTemplate, "https://ftrevino739-ctrl.github.io/Linden/search/?q={searchTerms}");
+  assert.equal(engine.URLTemplate, "https://ftrevino739-ctrl.github.io/Linden/web-demo/search/?q={searchTerms}");
   assert.equal(engine.Method, "GET");
   assert.match(distribution, /browser\.search\.defaultenginename=Linden/);
   assert.match(autoconfig, /pref\("browser\.search\.defaultenginename", "Linden"\)/);
@@ -363,16 +363,16 @@ test("Mobile search opens Linden's own /search route in the platform browser eng
   const ios = fs.readFileSync(path.join(root, "mobile", "ios", "Linden", "BrowserScreen.swift"), "utf8");
   const rust = fs.readFileSync(path.join(root, "mobile", "rust", "src", "lib.rs"), "utf8");
   const mobileReadme = fs.readFileSync(path.join(root, "mobile", "README.md"), "utf8");
-  assert.match(android, /ftrevino739-ctrl\.github\.io\/Linden\/search/);
+  assert.match(android, /ftrevino739-ctrl\.github\.io\/Linden\/web-demo\/search/);
   assert.match(android, /session\.loadUri\(searchUrl\)/);
   assert.match(android, /SEARCH_PROVIDER=Linden/);
   assert.match(bridge, /external fun renderHomeNative\(\)/);
   assert.match(rust, /Java_io_linden_browser_NativeBridge_renderHomeNative/);
-  assert.match(ios, /ftrevino739-ctrl\.github\.io\/Linden\/search/);
+  assert.match(ios, /ftrevino739-ctrl\.github\.io\/Linden\/web-demo\/search/);
   assert.match(ios, /webView\.load\(URLRequest\(url: url/);
   assert.doesNotMatch(android + ios, /mojeek\.com|qwant|searxng/i);
   assert.doesNotMatch(android + ios + rust, /wikipedia\.org|es\.wikipedia/);
-  assert.match(mobileReadme, /Linden Pages at `\/search\?q=`/);
+  assert.match(mobileReadme, /Linden Pages at `\/web-demo\/search\/\?q=`/);
 });
 test("Linden Search uses only its first-party index", () => {
   const compose = fs.readFileSync(path.join(root, "firefox", "search-engine", "docker-compose.yml"), "utf8");
@@ -504,13 +504,13 @@ test("new-tab search URL encoding preserves spaces, accents and punctuation", ()
   const end = js.indexOf("form.addEventListener", start);
   assert.ok(start >= 0 && end > start);
   const buildSearchUrl = new Function(
-    'const searchBase = "https://ftrevino739-ctrl.github.io/Linden/search/";\n' +
+    'const searchBase = "https://ftrevino739-ctrl.github.io/Linden/web-demo/search/";\n' +
     js.slice(start, end) +
     "\nreturn searchUrl;"
   )();
   const result = new URL(buildSearchUrl("hola mundo & Linden"));
   assert.equal(result.origin, "https://ftrevino739-ctrl.github.io");
-  assert.equal(result.pathname, "/Linden/search/");
+  assert.equal(result.pathname, "/Linden/web-demo/search/");
   assert.equal(result.searchParams.get("q"), "hola mundo & Linden");
 });
 
@@ -961,7 +961,7 @@ test("Linden Pages uses its own /search route for every web query", () => {
   const ios = fs.readFileSync(path.join(root, "mobile", "ios", "Linden", "BrowserScreen.swift"), "utf8");
   assert.match(app, /new URL\(assetRoot\+"search\/"/);
   assert.match(app, /destination\.searchParams\.set\("q",query\)/);
-  assert.ok(settings.includes("Linden/search/?q={query}"));
+  assert.ok(settings.includes("Linden/web-demo/search/?q={query}"));
   assert.match(android, /Linden\/search/);
   assert.match(ios, /Linden\/search/);
 });
@@ -1018,9 +1018,9 @@ test("desktop packages smoke-test real Gecko navigation and Linden Pages search 
   const linuxPackageTest = fs.readFileSync(path.join(root, "desktop-rust", "packaging", "linux", "test-packages.sh"), "utf8");
   assert.match(workflow, /Bundled Linden Gecko failed to render the smoke-test page/);
   assert.match(workflow, /Bundled Linden Gecko did not render the Linden search-results page/);
-  assert.ok(workflow.includes("https://ftrevino739-ctrl.github.io/Linden/search/?q=linden%20browser%20integration%20smoke"));
+  assert.ok(workflow.includes("https://ftrevino739-ctrl.github.io/Linden/web-demo/search/?q=linden%20browser%20integration%20smoke"));
   assert.match(workflow, /Gecko\/MacOS\/linden.*--headless/);
   assert.match(linuxPackageTest, /ftrevino739-ctrl\.github\.io\/Linden\//);
-  assert.ok(linuxPackageTest.includes("https://ftrevino739-ctrl.github.io/Linden/search/?q=linden%20browser%20integration%20smoke"));
+  assert.ok(linuxPackageTest.includes("https://ftrevino739-ctrl.github.io/Linden/web-demo/search/?q=linden%20browser%20integration%20smoke"));
   assert.match(linuxPackageTest, /did not render the Linden search-results page/);
 });

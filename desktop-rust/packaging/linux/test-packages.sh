@@ -84,7 +84,7 @@ done
 gecko_profile="$work/gecko-headless-profile"
 gecko_screenshot="$work/gecko-headless.png"
 mkdir -p "$gecko_profile"
-timeout 90s "$portable/gecko/linden" --headless --no-remote --profile "$gecko_profile" --screenshot "$gecko_screenshot" "https://ftrevino739-ctrl.github.io/Linden/"
+timeout 90s "$portable/gecko/linden" --headless --no-remote --profile "$gecko_profile" --screenshot "$gecko_screenshot" "https://ftrevino739-ctrl.github.io/Linden/web-demo/"
 [[ -s "$gecko_screenshot" && "$(stat -c%s "$gecko_screenshot")" -gt 1024 ]] || {
   echo "Bundled Linden Gecko did not render Linden Pages in headless mode." >&2
   exit 1
@@ -92,7 +92,7 @@ timeout 90s "$portable/gecko/linden" --headless --no-remote --profile "$gecko_pr
 search_profile="$work/gecko-search-profile"
 search_screenshot="$work/gecko-search.png"
 mkdir -p "$search_profile"
-timeout 90s "$portable/gecko/linden" --headless --no-remote --profile "$search_profile" --screenshot "$search_screenshot" "https://ftrevino739-ctrl.github.io/Linden/search/?q=linden%20browser%20integration%20smoke"
+timeout 90s "$portable/gecko/linden" --headless --no-remote --profile "$search_profile" --screenshot "$search_screenshot" "https://ftrevino739-ctrl.github.io/Linden/web-demo/search/?q=linden%20browser%20integration%20smoke"
 [[ -s "$search_screenshot" && "$(stat -c%s "$search_screenshot")" -gt 1024 ]] || {
   echo "Bundled Linden Gecko did not render the Linden search-results page." >&2
   exit 1

@@ -1,7 +1,7 @@
 {
   "policies": {
     "Homepage": {
-      "URL": "https://ftrevino739-ctrl.github.io/Linden/",
+      "URL": "https://ftrevino739-ctrl.github.io/Linden/web-demo/",
       "Locked": false,
       "StartPage": "homepage"
     },
@@ -11,7 +11,7 @@
       "Add": [
         {
           "Name": "Linden",
-          "URLTemplate": "https://ftrevino739-ctrl.github.io/Linden/search/?q={searchTerms}",
+          "URLTemplate": "https://ftrevino739-ctrl.github.io/Linden/web-demo/search/?q={searchTerms}",
           "Method": "GET",
           "Alias": "linden",
           "Description": "Linden Search"

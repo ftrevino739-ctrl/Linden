@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const searchBase = "https://ftrevino739-ctrl.github.io/Linden/search/";
+  const searchBase = "https://ftrevino739-ctrl.github.io/Linden/web-demo/search/";
   const form = document.querySelector("#search-form");
   const input = document.querySelector("#query");
 

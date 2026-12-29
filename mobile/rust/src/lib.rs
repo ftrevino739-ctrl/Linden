@@ -8,7 +8,7 @@ use std::{
 };
 use url::Url;
 
-const SEARCH_ORIGIN: &str = "https://example.org";
+const SEARCH_ORIGIN: &str = "https://ftrevino739-ctrl.github.io/Linden/web-demo";
 
 const HISTORY_LIMIT: usize = 100;
 const BOOKMARK_LIMIT: usize = 200;
@@ -278,7 +278,7 @@ pub unsafe extern "C" fn linden_bookmark_remove(
 pub fn resolve_input(input: &str) -> String {
     let value = input.trim();
     if value.is_empty() {
-        return format!("{SEARCH_ORIGIN}/search?q=");
+        return format!("{SEARCH_ORIGIN}/search/?q=");
     }
 
     if let Ok(url) = Url::parse(value)
@@ -307,7 +307,7 @@ pub fn resolve_input(input: &str) -> String {
     }
 
     let encoded = url::form_urlencoded::byte_serialize(value.as_bytes()).collect::<String>();
-    format!("{SEARCH_ORIGIN}/search?q={encoded}")
+    format!("{SEARCH_ORIGIN}/search/?q={encoded}")
 }
 
 fn is_loopback(host: Option<&str>) -> bool {
@@ -334,7 +334,7 @@ pub fn render_search_html(query: &str, _provider_json: &str) -> String {
         let encoded_query =
             url::form_urlencoded::byte_serialize(query.as_bytes()).collect::<String>();
         format!(
-            r#"<article class="result"><a href="https://ftrevino739-ctrl.github.io/Linden/web-demo/search?q={}">Resultado de Linden: {}</a><p>La búsqueda usa solo el índice propio de Linden.</p></article>"#,
+            r#"<article class="result"><a href="https://ftrevino739-ctrl.github.io/Linden/web-demo/search/?q={}">Resultado de Linden: {}</a><p>La búsqueda usa solo el índice propio de Linden.</p></article>"#,
             escape_html(&encoded_query),
             escaped_query
         )
@@ -375,7 +375,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{{outline:2px solid #d3b
 <body>
 <main>
 <div class="logo">{LOGO}</div>
-<form id="search-form" action="https://example.org/search" method="get" role="search">
+<form id="search-form" action="https://ftrevino739-ctrl.github.io/Linden/web-demo/search/" method="get" role="search">
 <label class="visually-hidden" for="query">Buscar</label>
 <input id="query" name="q" type="search" value="{escaped_query}" placeholder="Buscar" autocomplete="off" aria-label="Buscar">
 <button type="submit" aria-label="Buscar"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></button>
@@ -386,7 +386,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{{outline:2px solid #d3b
 document.getElementById('search-form').addEventListener('submit',event=>{{
  event.preventDefault();
  const query=document.getElementById('query').value.trim();
- if(query)location.href='https://example.org/search?q='+encodeURIComponent(query);
+ if(query)location.href='https://ftrevino739-ctrl.github.io/Linden/web-demo/search/?q='+encodeURIComponent(query);
 }});
 </script>
 </body>
@@ -610,13 +610,13 @@ mod tests {
     fn words_search_and_hosts_navigate() {
         assert_eq!(
             resolve_input("youtube"),
-            "https://example.org/search?q=youtube"
+            "https://ftrevino739-ctrl.github.io/Linden/web-demo/search/?q=youtube"
         );
         assert_eq!(resolve_input("youtube.com"), "https://youtube.com/");
         assert_eq!(resolve_input("127.0.0.1:8080"), "http://127.0.0.1:8080/");
         assert_eq!(
             resolve_input("mejores navegadores"),
-            "https://example.org/search?q=mejores+navegadores"
+            "https://ftrevino739-ctrl.github.io/Linden/web-demo/search/?q=mejores+navegadores"
         );
     }
 
@@ -629,25 +629,25 @@ mod tests {
     fn ordinary_text_uses_lindens_search_route() {
         assert_eq!(
             resolve_input("linden browser"),
-            "https://example.org/search?q=linden+browser"
+            "https://ftrevino739-ctrl.github.io/Linden/web-demo/search/?q=linden+browser"
         );
     }
 
     #[test]
     fn hola_opens_search_instead_of_a_third_party_search_page() {
-        assert_eq!(resolve_input("hola"), "https://example.org/search?q=hola");
+        assert_eq!(resolve_input("hola"), "https://ftrevino739-ctrl.github.io/Linden/web-demo/search/?q=hola");
     }
 
     #[test]
     fn an_empty_address_opens_the_linden_search_home() {
-        assert_eq!(resolve_input(""), "https://example.org/search?q=");
+        assert_eq!(resolve_input(""), "https://ftrevino739-ctrl.github.io/Linden/web-demo/search/?q=");
     }
 
     #[test]
     fn unicode_and_reserved_characters_are_encoded() {
         assert_eq!(
             resolve_input("navegación & privacidad"),
-            "https://example.org/search?q=navegaci%C3%B3n+%26+privacidad"
+            "https://ftrevino739-ctrl.github.io/Linden/web-demo/search/?q=navegaci%C3%B3n+%26+privacidad"
         );
     }
 
@@ -667,7 +667,7 @@ mod tests {
     #[test]
     fn mobile_search_uses_general_web_results_and_escapes_query_text() {
         let html = render_search_html("<script>alert(1)</script>", "");
-        assert!(html.contains("https://ftrevino739-ctrl.github.io/Linden/web-demo/search?q="));
+        assert!(html.contains("https://ftrevino739-ctrl.github.io/Linden/web-demo/search/?q="));
         assert!(!html.to_ascii_lowercase().contains("mojeek"));
         assert!(html.contains("&lt;script&gt;"));
         assert!(!html.contains("<script>alert(1)</script>"));

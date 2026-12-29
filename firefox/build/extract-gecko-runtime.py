@@ -142,10 +142,10 @@ NEW_TAB_CONFIG = """// Linden defaults. Runs inside the packaged Gecko browser.
 pref("browser.newtabpage.enabled", true);
 pref("browser.search.defaultenginename", "Linden");
 pref("browser.search.order.1", "Linden");
-pref("browser.startup.homepage", "https://ftrevino739-ctrl.github.io/Linden/");
+pref("browser.startup.homepage", "https://ftrevino739-ctrl.github.io/Linden/web-demo/");
 try {
   const { AboutNewTab } = ChromeUtils.importESModule("resource:///modules/AboutNewTab.sys.mjs");
-  AboutNewTab.newTabURL = "https://ftrevino739-ctrl.github.io/Linden/";
+  AboutNewTab.newTabURL = "https://ftrevino739-ctrl.github.io/Linden/web-demo/";
 } catch (error) {}
 """
 

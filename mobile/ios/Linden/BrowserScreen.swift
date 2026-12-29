@@ -711,12 +711,12 @@ final class LindenBrowserController: UIViewController, UITextFieldDelegate {
             url.path == searchPath
     }
 
-    private static let searchHost = "example.org"
-    private static let searchPath = "/search"
-    private static let searchBaseURL = URL(string: "https://example.org/search?q=")!
+    private static let searchHost = "ftrevino739-ctrl.github.io"
+    private static let searchPath = "/Linden/web-demo/search/"
+    private static let searchBaseURL = URL(string: "https://ftrevino739-ctrl.github.io/Linden/web-demo/search/?q=")!
 
     private static func webSearchURL(query: String) -> URL? {
-        var components = URLComponents(string: "https://ftrevino739-ctrl.github.io/Linden/search")
+        var components = URLComponents(string: "https://ftrevino739-ctrl.github.io/Linden/web-demo/search/")
         components?.queryItems = [
             URLQueryItem(name: "q", value: query)
         ]

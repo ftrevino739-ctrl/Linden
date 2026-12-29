@@ -169,7 +169,6 @@ jobs:
           assert.ok(tourismMatches.length > 0, 'Tourism should resolve to first-party travel results');
           assert.ok(/travel/i.test(tourismMatches[0].document.title + ' ' + tourismMatches[0].document.url),
             'Tourism should prioritize a travel-specific result over a sponsored campaign page');
-            'Tourism should prioritize the BBC Travel section over sponsored campaign pages');
           assert.ok(!tourismMatches.some(result => /\/storyworks\//i.test(result.document.url)),
             'Sponsored BBC StoryWorks campaign pages must not rank as travel search results');
           console.log('Tourism relevance check passed:', tourismMatches[0].document.url);

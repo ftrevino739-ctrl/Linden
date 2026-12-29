@@ -89,7 +89,7 @@ mod tests {
         assert_eq!(
             resolve_input("Linden browser", &settings.search_template),
             AddressAction::Search(
-                "https://ftrevino739-ctrl.github.io/Linden/search/?q=Linden%20browser".into()
+                "https://ftrevino739-ctrl.github.io/Linden/web-demo/search/?q=Linden%20browser".into()
             )
         );
     }
