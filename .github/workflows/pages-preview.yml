@@ -12,6 +12,7 @@ on:
       - "firefox/search-engine/gateway/crawl-safety.mjs"
       - "firefox/search-engine/gateway/seeds.txt"
       - "firefox/search-engine/gateway/redirect-hosts.txt"
+      - "firefox/tests/ui/**"
       - ".github/workflows/pages-preview.yml"
   pull_request:
     branches:
@@ -250,6 +251,27 @@ jobs:
           parser.feed(Path("web-demo/index.html").read_text(encoding="utf-8"))
           print("Linden web preview HTML parsed successfully.")
           PY
+      - name: Set up Node for Pages browser tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Run Linden Pages Firefox end-to-end tests
+        working-directory: firefox/tests/ui
+        run: |
+          set -euo pipefail
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps firefox
+          npx playwright test --config=pages.config.mjs
+      - name: Save Linden Pages browser report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linden-pages-firefox-e2e
+          path: |
+            firefox/tests/ui/test-results-pages/
+            firefox/tests/ui/playwright-report-pages/
+          if-no-files-found: warn
+          retention-days: 14
       - name: Generate square PNG icons for browser installation
         run: |
           set -euo pipefail
