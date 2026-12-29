@@ -8,6 +8,7 @@ on:
     paths:
       - "web-demo/**"
       - "firefox/search-engine/gateway/crawler.mjs"
+      - "firefox/search-engine/gateway/compact-index.mjs"
       - "firefox/search-engine/gateway/crawl-discovery.mjs"
       - "firefox/search-engine/gateway/crawl-safety.mjs"
       - "firefox/search-engine/gateway/seeds.txt"
