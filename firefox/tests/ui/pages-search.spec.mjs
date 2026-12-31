@@ -375,38 +375,38 @@ test("search finds a dynamically selected unique term from the real index", asyn
   await expect(result).toHaveAttribute("href", candidate.url);
 });
 
-test("multiword searches keep useful partial matches from the real index", async ({ page }) => {
+test("multiword searches require two relevant terms from the real index", async ({ page }) => {
   await page.goto("./");
   const candidate = await page.evaluate(async () => {
     const response = await fetch("./search-index.json", { cache: "no-store" });
     if (!response.ok) throw new Error("Linden search index is unavailable");
     const index = await response.json();
-    const tokenize = value => String(value || "")
+    const stop = new Set(["about", "after", "again", "among", "because", "could", "first", "from", "have", "into", "more", "most", "other", "over", "their", "there", "these", "those", "through", "under", "were", "which", "while", "with", "would"]);
+    const tokenize = value => [...new Set(String(value || "")
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .toLowerCase()
       .split(/[^\p{L}\p{N}]+/u)
-      .filter(term => term.length >= 5);
-    const frequencies = new Map();
+      .filter(term => term.length >= 5 && !stop.has(term)))];
     for (const document of index.documents || []) {
-      for (const term of new Set(tokenize(document.title))) {
-        frequencies.set(term, (frequencies.get(term) || 0) + 1);
+      const terms = tokenize(document.title);
+      if (terms.length >= 2) {
+        return { terms: terms.slice(0, 2), title: document.title, url: document.url };
       }
     }
-    let best = null;
-    for (const document of index.documents || []) {
-      for (const term of new Set(tokenize(document.title))) {
-        const frequency = frequencies.get(term) || 0;
-        if (frequency && (!best || frequency < best.frequency)) {
-          best = { term, title: document.title, url: document.url, frequency };
-        }
-      }
-    }
-    return best;
+    return null;
   });
-  expect(candidate, "the live index should contain searchable title terms").not.toBeNull();
+  expect(candidate, "the live index should contain titles with two searchable terms").not.toBeNull();
 
-  const query = candidate.term + " qzxv-unindexed-term";
+  const weakQuery = candidate.terms[0] + " qzxv-unindexed-term";
+  await page.locator("#query").fill(weakQuery);
+  await page.locator("#search-form").evaluate(form => form.requestSubmit());
+  await expect(page).toHaveURL(url =>
+    url.pathname.endsWith("/search/") && url.searchParams.get("q") === weakQuery
+  );
+  await expect(page.locator(".partial-heading")).toHaveCount(0);
+
+  const query = candidate.terms.join(" ") + " qzxv-unindexed-term";
   await page.locator("#query").fill(query);
   await page.locator("#search-form").evaluate(form => form.requestSubmit());
   await expect(page).toHaveURL(url =>
