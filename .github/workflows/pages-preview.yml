@@ -189,11 +189,26 @@ jobs:
             description: 'A guide for software developers',
             content: 'A practical introduction to the JavaScript language.',
             images: []
-          }];
+          }, ...Array.from({ length: 99 }, (_, index) => ({
+            title: 'Unrelated Reference ' + index,
+            url: 'https://example.test/reference/' + index,
+            description: 'General reference material',
+            content: 'A separate reference page without the target term.',
+            images: []
+          }))];
           const titleFallbackMatches = rank('javascript tutorial', titleFallbackFixture, false);
-          assert.equal(titleFallbackMatches.length, 1,
-            'A strong single-token title match must remain discoverable as a partial result');
-          assert.equal(titleFallbackMatches[0].partial, true);
+          assert.ok(titleFallbackMatches.some(result =>
+            result.document.url === 'https://example.test/guides/javascript/developer' && result.partial
+          ), 'A rare strong title match must remain discoverable as a partial result');
+          const commonTitleFixture = Array.from({ length: 100 }, (_, index) => ({
+            title: index < 20 ? 'Food Reference ' + index : 'Unrelated Reference ' + index,
+            url: 'https://example.test/common/' + index,
+            description: 'General reference material',
+            content: 'A separate reference page.',
+            images: []
+          }));
+          assert.equal(rank('food tutorial', commonTitleFixture, false).length, 0,
+            'A common title term must not create a partial result when the other query term is absent');
           const scatteredTermsFixture = [{
             title: 'Unrelated math puzzle',
             url: 'https://example.test/research/math/puzzle',
