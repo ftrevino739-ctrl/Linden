@@ -113,7 +113,7 @@ jobs:
           const app = fs.readFileSync('web-demo/app.js', 'utf8');
           assert.ok(Array.isArray(index.documents), 'Linden index must contain a documents array');
           assert.ok(index.documents.length > 0, 'Search smoke test failed: crawler produced an empty Linden index');
-          assert.equal(index.contentExtractorVersion, 2, 'Linden index must record the current readable-content extractor version');
+          assert.equal(index.contentExtractorVersion, 3, 'Linden index must record the current readable-content extractor version');
           const persistedQueue = JSON.parse(fs.readFileSync('firefox/search-engine/gateway/state/crawl-queue.json', 'utf8'));
           assert.equal(index.crawl?.pending, persistedQueue.queue.length,
             'Index crawl.pending must match the queue actually persisted after compaction');

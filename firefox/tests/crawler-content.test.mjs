@@ -32,3 +32,10 @@ test('leaves malformed marked containers untouched rather than deleting the rest
   assert.match(content, /Navigation label/);
   assert.match(content, /Article body remains/);
 });
+
+test('preserves meaningful social-science sections instead of treating them as social widgets', () => {
+  const html = '<section class="social-science"><h1>Social science</h1><p>Researchers study human behavior and institutions.</p></section>';
+  const content = stripNonContentContainers(html);
+  assert.match(content, /Social science/);
+  assert.match(content, /human behavior and institutions/);
+});

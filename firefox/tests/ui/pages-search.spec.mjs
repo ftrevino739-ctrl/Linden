@@ -101,6 +101,11 @@ test("links inside the embedded page continue navigating inside Linden Pages", a
   await expect(page).toHaveURL(url =>
     url.pathname.endsWith("/search/") && url.searchParams.get("url") === destination
   );
+
+  await page.locator("#browser-back").click();
+  await expect(frame.locator("#next")).toBeVisible();
+  await page.locator("#browser-forward").click();
+  await expect(frame.locator("h1")).toHaveText("Second page inside frame");
 });
 
 test("indexed results expose a truthful text view inside Pages", async ({ page }) => {
@@ -321,4 +326,51 @@ test("browser toolbar back returns to Linden search and browser forward restores
   await expect(page).toHaveURL(url => url.searchParams.get("url") === destination);
   await expect(page.locator("#browser")).toBeVisible();
   await expect(frame.locator("h1")).toHaveText("Geography page");
+});
+
+test("search finds a dynamically selected unique term from the real index", async ({ page }) => {
+  await page.goto("./");
+  const candidate = await page.evaluate(async () => {
+    const response = await fetch("./search-index.json", { cache: "no-store" });
+    if (!response.ok) throw new Error("Linden search index is unavailable");
+    const index = await response.json();
+    const tokens = value => String(value || "")
+      .normalize("NFD")
+      .replace(/[\\u0300-\\u036f]/g, "")
+      .toLowerCase()
+      .split(/[^\\p{L}\\p{N}]+/u)
+      .filter(Boolean);
+    const excluded = new Set([
+      "smartphone", "smartphones", "phone", "phones", "tourism",
+      "geography", "javascript", "technology", "robotics", "python",
+      "linux", "debian", "github", "travel", "science"
+    ]);
+    const documents = index.documents || [];
+    const frequencies = new Map();
+    for (const document of documents) {
+      const terms = new Set([
+        ...tokens(document.title),
+        ...tokens(document.description),
+        ...tokens(document.content)
+      ]);
+      for (const term of terms) frequencies.set(term, (frequencies.get(term) || 0) + 1);
+    }
+    for (const document of documents) {
+      for (const term of new Set(tokens(document.title))) {
+        if (term.length >= 7 && frequencies.get(term) === 1 && !excluded.has(term)) {
+          return { term, title: document.title, url: document.url };
+        }
+      }
+    }
+    return null;
+  });
+  expect(candidate, "the live index should contain at least one unique title term").not.toBeNull();
+
+  await page.locator("#query").fill(candidate.term);
+  await page.locator("#search-form").evaluate(form => form.requestSubmit());
+  await expect(page).toHaveURL(url =>
+    url.pathname.endsWith("/search/") && url.searchParams.get("q") === candidate.term
+  );
+  const result = page.locator("#results a").filter({ hasText: candidate.title }).first();
+  await expect(result).toHaveAttribute("href", candidate.url);
 });
