@@ -158,7 +158,7 @@ jobs:
           assert.equal(multiTermShortMatches[0].document.url, 'https://example.test/ai-javascript');
           const broadSearchFixture = [{
             title: 'Research report',
-            url: 'https://example.test/research/coastal-climate',
+            url: 'https://example.test/research/climate/coastal-climate',
             description: 'Coastal data and marine systems',
             content: 'Climate patterns and ocean observations.',
             images: []
