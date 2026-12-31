@@ -16,6 +16,31 @@
 <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg>
 <input id="query" name="q" type="search" placeholder="Buscar en la web" spellcheck="false" autocomplete="off" enterkeyhint="search">
 <button type="submit" aria-label="Buscar"><span>Buscar</span><kbd>↵</kbd></button></form>
+<section id="browser" class="browser" aria-label="Navegador de Linden" hidden>
+<div class="browser-toolbar">
+<button id="browser-back" type="button" aria-label="Atrás" title="Atrás">←</button>
+<button id="browser-forward" type="button" aria-label="Adelante" title="Adelante">→</button>
+<button id="browser-reload" type="button" aria-label="Recargar" title="Recargar">↻</button>
+<button id="browser-home" type="button" aria-label="Inicio" title="Inicio">⌂</button>
+<form id="address-form" autocomplete="off">
+<label class="visually-hidden" for="address-query">Buscar o escribir dirección</label>
+<input id="address-query" type="search" placeholder="Buscar o escribir dirección" spellcheck="false" autocomplete="off" enterkeyhint="go">
+<button type="submit" aria-label="Ir a la dirección">Ir</button>
+</form>
+<button id="browser-open-external" type="button" aria-label="Abrir fuera de Linden" title="Abrir fuera de Linden">↗</button>
+</div>
+<div class="browser-note">
+<p id="browser-status" role="status" aria-live="polite">Los sitios compatibles se muestran aquí. Algunos bloquean la inserción por seguridad.</p>
+<button id="browser-reader" type="button" hidden>Leer texto indexado</button>
+</div>
+<div id="browser-viewport" class="browser-viewport">
+<iframe id="browser-frame" title="Página web abierta dentro de Linden" referrerpolicy="no-referrer" sandbox="allow-forms allow-scripts allow-popups allow-downloads"></iframe>
+</div>
+<section id="reader-view" class="reader-view" aria-label="Texto guardado por Linden" hidden>
+<div class="reader-head"><button id="reader-live" type="button">Volver a intentar la página en vivo</button></div>
+<article id="reader-content"></article>
+</section>
+</section>
 <div id="search-tools" class="search-tools" hidden><nav class="result-tabs" aria-label="Tipo de resultados">
 <button type="button" data-category="general" aria-pressed="true">Web</button>
 <button type="button" data-category="images" aria-pressed="false">Imágenes</button></nav>
