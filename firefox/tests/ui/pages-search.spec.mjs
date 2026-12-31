@@ -375,7 +375,7 @@ test("search finds a dynamically selected unique term from the real index", asyn
   await expect(result).toHaveAttribute("href", candidate.url);
 });
 
-test("multiword searches require two relevant terms from the real index", async ({ page }) => {
+test("multiword searches require relevant title or nearby body terms from the real index", async ({ page }) => {
   await page.goto("./");
   const candidate = await page.evaluate(async () => {
     const response = await fetch("./search-index.json", { cache: "no-store" });
@@ -388,23 +388,41 @@ test("multiword searches require two relevant terms from the real index", async 
       .toLowerCase()
       .split(/[^\p{L}\p{N}]+/u)
       .filter(term => term.length >= 5 && !stop.has(term)))];
+    const titleFrequency = new Map();
     for (const document of index.documents || []) {
-      const terms = tokenize(document.title);
-      if (terms.length >= 2) {
-        return { terms: terms.slice(0, 2), title: document.title, url: document.url };
+      for (const term of tokenize(document.title)) {
+        titleFrequency.set(term, (titleFrequency.get(term) || 0) + 1);
+      }
+    }
+    for (const document of index.documents || []) {
+      const titleTerms = tokenize(document.title);
+      const bodyTerm = tokenize((document.description || "") + " " + (document.content || ""))
+        .find(term => !titleTerms.includes(term) && !titleFrequency.has(term));
+      if (titleTerms.length >= 2 && bodyTerm) {
+        return { terms: titleTerms.slice(0, 2), bodyTerm, title: document.title, url: document.url };
       }
     }
     return null;
   });
-  expect(candidate, "the live index should contain titles with two searchable terms").not.toBeNull();
+  expect(candidate, "the live index should contain searchable title and body terms").not.toBeNull();
 
-  const weakQuery = candidate.terms[0] + " qzxvunindexedterm";
+  const weakQuery = candidate.bodyTerm + " qzxvunindexedterm";
   await page.locator("#query").fill(weakQuery);
   await page.locator("#search-form").evaluate(form => form.requestSubmit());
   await expect(page).toHaveURL(url =>
     url.pathname.endsWith("/search/") && url.searchParams.get("q") === weakQuery
   );
   await expect(page.locator(".partial-heading")).toHaveCount(0);
+
+  const titleFallbackQuery = candidate.terms[0] + " qzxvunindexedterm";
+  await page.locator("#query").fill(titleFallbackQuery);
+  await page.locator("#search-form").evaluate(form => form.requestSubmit());
+  await expect(page).toHaveURL(url =>
+    url.pathname.endsWith("/search/") && url.searchParams.get("q") === titleFallbackQuery
+  );
+  await expect(page.locator(".partial-heading")).toBeVisible();
+  const titleResult = page.locator("#results a").filter({ hasText: candidate.title }).first();
+  await expect(titleResult).toHaveAttribute("href", candidate.url);
 
   const query = candidate.terms.join(" ") + " qzxvunindexedterm";
   await page.locator("#query").fill(query);

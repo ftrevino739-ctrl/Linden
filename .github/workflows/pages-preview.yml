@@ -183,6 +183,26 @@ jobs:
             'Incomplete multi-word matches must remain clearly marked as partial results');
           assert.equal(rank('coastal astronomy adaptation', broadSearchFixture, false).length, 0,
             'A single weak token must not create noisy partial results for a multi-word query');
+          const titleFallbackFixture = [{
+            title: 'JavaScript Developer Guide',
+            url: 'https://example.test/guides/javascript/developer',
+            description: 'A guide for software developers',
+            content: 'A practical introduction to the JavaScript language.',
+            images: []
+          }];
+          const titleFallbackMatches = rank('javascript tutorial', titleFallbackFixture, false);
+          assert.equal(titleFallbackMatches.length, 1,
+            'A strong single-token title match must remain discoverable as a partial result');
+          assert.equal(titleFallbackMatches[0].partial, true);
+          const scatteredTermsFixture = [{
+            title: 'Unrelated math puzzle',
+            url: 'https://example.test/research/math/puzzle',
+            description: 'Mathematical finger trick',
+            content: 'Privacy is important. ' + Array(100).fill('mathematics').join(' ') + ' Browser details.',
+            images: []
+          }];
+          assert.equal(rank('browser privacy', scatteredTermsFixture, false).length, 0,
+            'Two body-only terms far apart must not create a false partial result');
           const phoneQueries = ['smartphone', 'smartphones', 'phone', 'phones'];
           for (const phoneQuery of phoneQueries) {
             const phoneMatches = rank(phoneQuery, index.documents, false);
