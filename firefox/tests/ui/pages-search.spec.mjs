@@ -71,7 +71,7 @@ test("clicking a search result opens its destination inside the Pages browser", 
     url.pathname.endsWith("/search/") && url.searchParams.get("url") === destination
   );
   await expect(page.locator("#browser")).toBeVisible();
-  await expect(page.frameLocator("#browser-frame").locator("title")).toHaveText("External destination");
+  await expect(page.frameLocator("#browser-frame").locator("h1")).toHaveText("Geography opened in frame");
 });
 
 test("links inside the embedded page continue navigating inside Linden Pages", async ({ page }) => {
@@ -145,7 +145,7 @@ test("the embedded browser address bar opens a second destination", async ({ pag
     url.searchParams.get("url") === destination
   );
   await expect(page.locator("#address-query")).toHaveValue(destination);
-  await expect(page.frameLocator("#browser-frame").locator("title")).toHaveText("Address bar destination");
+  await expect(page.frameLocator("#browser-frame").locator("h1")).toHaveText("Address bar navigation");
 });
 
 test("typing a web address opens it in the Pages browser frame", async ({ page }) => {
@@ -163,32 +163,47 @@ test("typing a web address opens it in the Pages browser frame", async ({ page }
   await expect(page).toHaveURL(url =>
     url.pathname.endsWith("/") && url.searchParams.get("url") === destination
   );
-  await expect(page.frameLocator("#browser-frame").locator("title")).toHaveText("Direct address opened");
+  await expect(page.frameLocator("#browser-frame").locator("h1")).toHaveText("Direct address");
 });
 
-test("embedded sites retain their own origin without inheriting Linden's origin", async ({ page }) => {
+test("embedded sites send an opaque origin and do not inherit Linden's origin", async ({ page }) => {
   await page.route("https://example.com/**", route =>
     route.fulfill({
       status: 200,
       contentType: "text/html",
-      body: '<!doctype html><html><head><title>Origin test</title></head><body><script>document.documentElement.dataset.origin=location.origin</script><h1>Isolated origin</h1></body></html>'
+      body: '<!doctype html><html><head><title>Origin test</title></head><body><script>parent.postMessage({type:"linden-opaque-origin-test"}, "*")</script><h1>Isolated origin</h1></body></html>'
     })
   );
   await page.goto("./");
+  const messageOrigin = page.evaluate(() => new Promise(resolve => {
+    const listener = event => {
+      if (event.data?.type !== "linden-opaque-origin-test") return;
+      window.removeEventListener("message", listener);
+      resolve(event.origin);
+    };
+    window.addEventListener("message", listener);
+  }));
   await page.locator("#query").fill("https://example.com/origin-test");
   await page.locator("#search-form").evaluate(form => form.requestSubmit());
   const frame = page.frameLocator("#browser-frame");
   await expect(frame.locator("h1")).toHaveText("Isolated origin");
-  await expect(frame.locator("html")).toHaveAttribute("data-origin", "null");
+  expect(await messageOrigin).toBe("null");
   await expect(page).toHaveTitle("Linden");
 });
 
-test("a live embeddable website renders inside Linden without leaving Pages", async ({ page }) => {
+test("an external HTTP site renders inside Linden without leaving Pages", async ({ page }) => {
+  await page.route("https://example.com/**", route =>
+    route.fulfill({
+      status: 200,
+      contentType: "text/html",
+      body: "<!doctype html><title>Example test site</title><h1>External site rendered inside Linden</h1><a href='https://example.com/next'>Next</a>"
+    })
+  );
   await page.goto("./");
   await page.locator("#query").fill("https://example.com/");
   await page.locator("#search-form").evaluate(form => form.requestSubmit());
   await expect(page).toHaveURL(url => url.searchParams.get("url") === "https://example.com/");
-  await expect(page.frameLocator("#browser-frame").locator("h1")).toHaveText("Example Domain", { timeout: 20_000 });
+  await expect(page.frameLocator("#browser-frame").locator("h1")).toHaveText("External site rendered inside Linden");
   await expect(page).toHaveTitle("Linden");
 });
 
