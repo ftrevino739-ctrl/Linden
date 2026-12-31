@@ -80,7 +80,7 @@ function rank(query,documents,imagesOnly){
   if(!inTitle&&descriptionHits<1&&contentHits<2)continue;
   const phraseInField=d.title.join(" ").includes(phrase)||d.description.join(" ").includes(phrase)||d.content.join(" ").includes(phrase);
   const focused=terms.length<2||terms.every(t=>d.title.includes(t))||terms.every(t=>d.description.includes(t))||(phraseInField&&inTitle);
-  const complete=matched.length===terms.length&&focused;if(!complete){if(generic(d.document)||score<2.4||!inTitle)continue;partial.push({document:d.document,score,terms,partial:true});continue}
+  const complete=matched.length===terms.length&&focused;const enoughPartial=matched.length>=Math.min(2,terms.length);if(!complete){if(generic(d.document)||score<2.4||!enoughPartial)continue;partial.push({document:d.document,score,terms,partial:true});continue}
   if(generic(d.document))score-=6;if(score<.9)continue;full.push({document:d.document,score,terms,partial:false})}
  const byScore=(a,b)=>b.score-a.score||String(a.document.title).localeCompare(String(b.document.title));
  return [...full.sort(byScore),...partial.sort(byScore)].slice(0,30)
