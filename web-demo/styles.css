@@ -39,3 +39,50 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #d3bd
 @media(max-width:650px){.linden{width:calc(100% - 28px);padding-top:max(9vh,54px)}.brand{margin-bottom:23px}#search-form{min-height:57px;padding-left:16px}#search-form button{min-height:42px;padding:0 12px}kbd{display:none}.search-tools{margin-top:26px}.news{margin-top:34px}.news-list{grid-template-columns:1fr;gap:10px}.news-card a{display:grid;grid-template-columns:112px minmax(0,1fr);min-height:112px}.news-image{height:100%;min-height:112px;aspect-ratio:auto}.news-copy{padding:11px 12px}.news-card h3{font-size:13px}.news-card p{font-size:11px}.result-image{grid-template-columns:96px minmax(0,1fr);column-gap:12px}.result-image img{width:96px;height:76px}}
 @media(max-width:650px){.searching .linden{width:calc(100% - 28px);padding-top:18px}.searching .brand{margin-bottom:14px}.searching .brand h1{font-size:25px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+
+/* Linden Pages embedded browser */
+.browser[hidden],.reader-view[hidden],.browser-reader[hidden]{display:none}
+.browser{display:flex;flex-direction:column;gap:10px;margin:22px 0 0}
+.browser-toolbar{display:flex;align-items:center;gap:6px;min-width:0}
+.browser-toolbar>button,.browser-toolbar form>button,.reader-head button{display:grid;place-items:center;flex:0 0 38px;min-width:38px;height:38px;padding:0 10px;border:1px solid var(--line);border-radius:11px;background:#1b1c1e;color:#d9d4c8;font-size:17px;cursor:pointer}
+.browser-toolbar button:hover,.reader-head button:hover{border-color:#c8aa7270;background:#242427}
+.browser-toolbar button:disabled{opacity:.35;cursor:default}
+#address-form{display:flex;align-items:center;flex:1;gap:6px;min-width:0;padding:4px;border:1px solid rgba(255,255,255,.11);border-radius:14px;background:#1b1c1e}
+#address-query{flex:1;min-width:0;height:36px;padding:0 10px;border:0;outline:0;background:transparent;color:#f1eee7;font-size:13px}
+#address-query::placeholder{color:#85858a}
+#address-form>button{height:34px;min-width:42px;flex-basis:42px;border-color:#c8aa723b;background:#c8aa721a;color:#e1c894;font-size:12px}
+.browser-note{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:26px}
+#browser-status{margin:0;color:#929295;font-size:11px;line-height:1.45}
+#browser-reader{flex:0 0 auto;padding:6px 10px;border:1px solid #c8aa7244;border-radius:9px;background:#c8aa7212;color:#ddc18b;font-size:11px;cursor:pointer}
+.browser-viewport{height:calc(100vh - 190px);min-height:380px;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:#fff;box-shadow:0 14px 38px #0003}
+#browser-frame{display:block;width:100%;height:100%;border:0;background:#fff}
+.reader-view{min-height:380px;max-height:calc(100vh - 190px);overflow:auto;padding:clamp(18px,4vw,38px);border:1px solid var(--line);border-radius:14px;background:#191a1c}
+.reader-head{display:flex;justify-content:flex-end;margin:0 0 18px}
+.reader-head button{display:block;flex:auto;width:auto;height:auto;padding:9px 12px;color:#dfc493;font-size:12px}
+#reader-content{max-width:820px;margin:0 auto;color:#d9d8d2}
+#reader-content h1{margin:0 0 9px;color:#f1eee7;font-size:clamp(24px,4vw,34px);font-weight:560;letter-spacing:-.04em;line-height:1.2}
+#reader-content p{color:#c2c0ba;font-size:14px;line-height:1.75;overflow-wrap:anywhere}
+#reader-content .reader-domain{color:#9caa93;font-size:12px}
+#reader-content .reader-description{color:#e0d2b5;font-size:15px}
+#reader-content a{display:inline-block;margin-top:14px;color:#e2c58d;font-size:13px;text-decoration:none}
+#reader-content a:hover{text-decoration:underline}
+body.browsing .linden{width:min(1440px,calc(100% - 36px));padding-top:20px}
+body.browsing .brand{justify-content:flex-start;margin:0 0 12px}
+body.browsing .brand .mark{width:23px;height:27px}
+body.browsing .brand h1{font-size:27px}
+@media(max-width:650px){
+ body.browsing .linden{width:calc(100% - 20px);padding-top:12px}
+ body.browsing .brand{margin-bottom:9px}
+ .browser{gap:8px;margin-top:14px}
+ .browser-toolbar{gap:4px}
+ .browser-toolbar>button{flex-basis:33px;min-width:33px;height:36px;padding:0 6px;border-radius:9px;font-size:15px}
+ #address-form{gap:3px;padding:3px;border-radius:11px}
+ #address-query{height:34px;padding:0 6px;font-size:12px}
+ #address-form>button{height:32px;min-width:34px;flex-basis:34px;padding:0 5px}
+ .browser-note{align-items:flex-start}
+ #browser-status{font-size:10px}
+ #browser-reader{padding:6px 7px;font-size:10px}
+ .browser-viewport{height:calc(100dvh - 160px);min-height:340px;border-radius:10px}
+ .reader-view{max-height:calc(100dvh - 160px);min-height:340px;padding:17px}
+}
