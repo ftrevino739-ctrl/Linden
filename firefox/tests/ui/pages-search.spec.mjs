@@ -191,7 +191,7 @@ test("embedded sites send an opaque origin and do not inherit Linden's origin", 
   await expect(page).toHaveTitle("Linden");
 });
 
-test("an external HTTP site renders inside Linden without leaving Pages", async ({ page }) => {
+test("a mocked external-origin page renders inside Linden without leaving Pages", async ({ page }) => {
   await page.route("https://example.com/**", route =>
     route.fulfill({
       status: 200,
@@ -204,6 +204,16 @@ test("an external HTTP site renders inside Linden without leaving Pages", async 
   await page.locator("#search-form").evaluate(form => form.requestSubmit());
   await expect(page).toHaveURL(url => url.searchParams.get("url") === "https://example.com/");
   await expect(page.frameLocator("#browser-frame").locator("h1")).toHaveText("External site rendered inside Linden");
+  await expect(page).toHaveTitle("Linden");
+});
+
+test("a live public website renders inside the Linden browser frame", async ({ page }) => {
+  await page.goto("./");
+  await page.locator("#query").fill("https://example.com/");
+  await page.locator("#search-form").evaluate(form => form.requestSubmit());
+  await expect(page).toHaveURL(url => url.searchParams.get("url") === "https://example.com/");
+  await expect(page.frameLocator("#browser-frame").locator("body"))
+    .toContainText("This domain is for use in documentation examples");
   await expect(page).toHaveTitle("Linden");
 });
 
