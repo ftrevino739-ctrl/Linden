@@ -1,6 +1,6 @@
 const CONTAINER_TAGS = new Set(['div', 'section', 'aside', 'nav', 'header', 'footer', 'ul', 'form']);
 const DROP_ROLES = new Set(['navigation', 'menubar', 'complementary', 'search', 'banner', 'contentinfo']);
-const DROP_MARKER = /(?:^|[\\s_-])(?:nav(?:igation|bar)?|menu|breadcrumbs?|sidebar|cookie(?:[-_ ]?(?:notice|banner|consent|settings))?|social[-_ ]?(?:share|sharing|buttons?|links|media)|related(?:[-_ ]?(?:content|stories|links))?|toolbar|modal|overlay|site[-_ ]header|global[-_ ]header|site[-_ ]footer|masthead|topbar|utility[-_ ]bar)(?:$|[\\s_-])/i;
+const DROP_MARKER = /(?:^|[\s_-])(?:nav(?:igation|bar)?|menu|breadcrumbs?|sidebar|cookie(?:[-_ ]?(?:notice|banner|consent|settings))?|social[-_ ]?(?:share|sharing|buttons?|links|media)|related(?:[-_ ]?(?:content|stories|links))?|toolbar|modal|overlay|site[-_ ]header|global[-_ ]header|site[-_ ]footer|masthead|topbar|utility[-_ ]bar)(?:$|[\s_-])/i;
 
 function attribute(tag, name) {
   const source = String(tag);
