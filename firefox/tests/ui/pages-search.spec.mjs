@@ -398,7 +398,7 @@ test("multiword searches require two relevant terms from the real index", async 
   });
   expect(candidate, "the live index should contain titles with two searchable terms").not.toBeNull();
 
-  const weakQuery = candidate.terms[0] + " qzxv-unindexed-term";
+  const weakQuery = candidate.terms[0] + " qzxvunindexedterm";
   await page.locator("#query").fill(weakQuery);
   await page.locator("#search-form").evaluate(form => form.requestSubmit());
   await expect(page).toHaveURL(url =>
@@ -406,7 +406,7 @@ test("multiword searches require two relevant terms from the real index", async 
   );
   await expect(page.locator(".partial-heading")).toHaveCount(0);
 
-  const query = candidate.terms.join(" ") + " qzxv-unindexed-term";
+  const query = candidate.terms.join(" ") + " qzxvunindexedterm";
   await page.locator("#query").fill(query);
   await page.locator("#search-form").evaluate(form => form.requestSubmit());
   await expect(page).toHaveURL(url =>
