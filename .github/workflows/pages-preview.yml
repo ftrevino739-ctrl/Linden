@@ -239,6 +239,11 @@ jobs:
           grep -Fq 'rel="manifest"' web-demo/index.html
           grep -Fq 'serviceWorker.register' web-demo/app.js
           grep -Fq 'id="search-form"' web-demo/index.html
+          grep -Fq 'id="browser"' web-demo/index.html
+          grep -Fq 'id="browser-frame"' web-demo/index.html
+          grep -Fq 'sandbox="allow-forms allow-scripts allow-popups allow-downloads"' web-demo/index.html
+          grep -Fq 'function openBrowser(' web-demo/app.js
+          grep -Fq 'results.addEventListener("click",openPageLink)' web-demo/app.js
           grep -Fq 'src="../app.js"' web-demo/search/index.html
           grep -Fq 'href="../styles.css"' web-demo/search/index.html
           grep -Fq 'id="query"' web-demo/index.html
