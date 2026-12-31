@@ -336,9 +336,9 @@ test("search finds a dynamically selected unique term from the real index", asyn
     const index = await response.json();
     const tokens = value => String(value || "")
       .normalize("NFD")
-      .replace(/[\\u0300-\\u036f]/g, "")
+      .replace(/[\u0300-\u036f]/g, "")
       .toLowerCase()
-      .split(/[^\\p{L}\\p{N}]+/u)
+      .split(/[^\p{L}\p{N}]+/u)
       .filter(Boolean);
     const excluded = new Set([
       "smartphone", "smartphones", "phone", "phones", "tourism",
