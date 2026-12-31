@@ -74,3 +74,10 @@ https://support.mozilla.org/en-US/products/firefox
 # Sports and transport technology
 https://www.fiba.basketball/es
 https://afdc.energy.gov/vehicles/electric-basics-ev
+
+# Economics, renewable energy and global affairs
+https://www.energy.gov/oe/renewable-energy-integration
+https://datatopics.worldbank.org/world-development-indicators/themes/economy.html
+https://www.cfr.org/global-conflict-tracker/dashboard
+# Physics learning resources
+https://www.khanacademy.org/science/physics
