@@ -379,6 +379,7 @@ jobs:
           test "$(curl -fsSL -o /dev/null -w '%{http_code}' "$live/search/?q=technology")" = "200"
           curl -fsSL "$live/search-index.json" -o "$tmp/search-index.json"
           python3 -c 'import json,sys; index=json.load(open(sys.argv[1])); docs=index.get("documents") or []; assert docs and all("wikipedia.org" not in doc["url"] for doc in docs); print(len(docs), index.get("updatedAt"))' "$tmp/search-index.json"
+          echo "base_url=${live}/" >> "$GITHUB_OUTPUT"
       - name: Check out Linden Pages browser tests
         uses: actions/checkout@v4
         with:
@@ -410,4 +411,3 @@ jobs:
             firefox/tests/ui/playwright-report-pages/
           if-no-files-found: warn
           retention-days: 14
-          echo "base_url=${live}/" >> "$GITHUB_OUTPUT"
