@@ -58,10 +58,10 @@ jobs:
           LINDEN_INDEX_PATH: ${{ github.workspace }}/.linden-data/index.json
           LINDEN_QUEUE_PATH: ${{ github.workspace }}/.linden-data/crawl-queue.json
           LINDEN_SEEDS_PATH: ${{ github.workspace }}/firefox/search-engine/gateway/seeds.txt
-          LINDEN_CRAWL_MAX_PAGES: 80
+          LINDEN_CRAWL_MAX_PAGES: 100
           LINDEN_CRAWL_MAX_PER_HOST: 6
           LINDEN_CRAWL_BUDGET_MS: 720000
-          LINDEN_INDEX_MAX_DOCS: 500
+          LINDEN_INDEX_MAX_DOCS: 650
           LINDEN_EXCLUDED_HOSTS: wikipedia.org,fundeu.es
         run: |
           set -euo pipefail

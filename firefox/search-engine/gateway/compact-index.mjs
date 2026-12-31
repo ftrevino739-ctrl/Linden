@@ -2,7 +2,7 @@ import fs from 'node:fs';
 
 const indexPath = process.env.LINDEN_INDEX_PATH;
 const queuePath = process.env.LINDEN_QUEUE_PATH;
-const maxDocs = Math.max(20, Math.min(800, Number(process.env.LINDEN_INDEX_MAX_DOCS || 500)));
+const maxDocs = Math.max(20, Math.min(800, Number(process.env.LINDEN_INDEX_MAX_DOCS || 650)));
 const maxAgeDays = Math.max(7, Number(process.env.LINDEN_INDEX_MAX_AGE_DAYS || 120));
 const excluded = new Set(
   String(process.env.LINDEN_EXCLUDED_HOSTS || 'wikipedia.org,fundeu.es')
