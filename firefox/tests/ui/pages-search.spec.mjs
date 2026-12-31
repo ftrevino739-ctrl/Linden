@@ -57,6 +57,26 @@ test("clicking a search result opens its external destination", async ({ page })
   await expect(page).toHaveTitle("External destination");
 });
 
+test("home search finds a first-party result and opens its destination", async ({ page }) => {
+  const destination = "https://www.android.com/phones/";
+  await page.route("https://www.android.com/**", route =>
+    route.fulfill({
+      status: 200,
+      contentType: "text/html",
+      body: "<!doctype html><title>Android Phones destination</title>"
+    })
+  );
+  await page.goto("./");
+  await page.locator("#query").fill("smartphones");
+  await page.getByRole("button", { name: "Buscar" }).click();
+  await expect(page).toHaveURL(url => url.pathname.endsWith("/search/") && url.searchParams.get("q") === "smartphones");
+  const result = page.locator("#results a").first();
+  await expect(result).toHaveAttribute("href", destination);
+  await result.click();
+  await expect(page).toHaveURL(destination);
+  await expect(page).toHaveTitle("Android Phones destination");
+});
+
 test("typing a web address opens the address instead of searching it", async ({ page }) => {
   const destination = "https://example.com/linden-test?source=search";
   await page.route("https://example.com/**", route =>
