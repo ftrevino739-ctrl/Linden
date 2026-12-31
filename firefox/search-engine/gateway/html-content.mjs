@@ -3,20 +3,20 @@ const DROP_ROLES = new Set(['navigation', 'menubar', 'complementary', 'search', 
 const DROP_MARKER = /nav(?:igation)?|menu|breadcrumbs?|sidebar|cookie|social|related|toolbar|modal|overlay|site[-_ ]header|global[-_ ]header|site[-_ ]footer|masthead|topbar|utility[-_ ]bar/i;
 
 function attribute(tag, name) {
-  const match = String(tag).match(new RegExp('\\\\b' + name + '\\\\s*=\\\\s*(?:"([^"]*)"|\\x27([^\\x27]*)\\x27|([^\\\\s>]+))', 'i'));
+  const pattern = new RegExp("\\\\b" + name + "\\\\s*=\\\\s*(?:\\"([^\\"]*)\\"|'([^']*)'|([^\\\\s>]+))", 'i');
+  const match = String(tag).match(pattern);
   return match ? (match[1] ?? match[2] ?? match[3] ?? '') : '';
 }
 
 function matchingElementEnd(html, tagName, offset) {
-  const pattern = new RegExp('<\\\\/?' + tagName + '\\\\b[^>]*>', 'gi');
+  const pattern = new RegExp('<(/?)' + tagName + '(?=[\\\\s>])[^>]*>', 'gi');
   pattern.lastIndex = offset;
   let depth = 1;
   let match;
   while ((match = pattern.exec(html))) {
-    const token = match[0];
-    if (/^<\\//.test(token)) {
+    if (match[1] === '/') {
       depth -= 1;
-    } else if (!/\\/\\s*>$/.test(token)) {
+    } else if (!match[0].trimEnd().endsWith('/>')) {
       depth += 1;
     }
     if (depth === 0) return pattern.lastIndex;
