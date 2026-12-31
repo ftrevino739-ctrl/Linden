@@ -434,3 +434,32 @@ test("multiword searches require relevant title or nearby body terms from the re
   const result = page.locator("#results a").filter({ hasText: candidate.title }).first();
   await expect(result).toHaveAttribute("href", candidate.url);
 });
+
+
+test("mobile browser viewer fits the viewport when opening a typed website", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("./");
+
+  await page.locator("#query").fill("example.com");
+  await page.locator("#search-form").evaluate(form => form.requestSubmit());
+  await expect(page.locator(".browser")).toBeVisible();
+  await expect(page.locator("#browser-frame")).toHaveAttribute("src", /https:\/\/example\.com/);
+
+  const dimensions = await page.evaluate(() => {
+    const toolbar = document.querySelector(".browser-toolbar").getBoundingClientRect();
+    const address = document.querySelector("#address-query").getBoundingClientRect();
+    const viewport = document.querySelector("#browser-viewport").getBoundingClientRect();
+    return {
+      documentWidth: document.documentElement.scrollWidth,
+      viewportWidth: document.documentElement.clientWidth,
+      toolbarRight: toolbar.right,
+      addressWidth: address.width,
+      browserHeight: viewport.height
+    };
+  });
+
+  expect(dimensions.documentWidth).toBeLessThanOrEqual(dimensions.viewportWidth);
+  expect(dimensions.toolbarRight).toBeLessThanOrEqual(dimensions.viewportWidth + 1);
+  expect(dimensions.addressWidth).toBeGreaterThan(80);
+  expect(dimensions.browserHeight).toBeGreaterThan(300);
+});
