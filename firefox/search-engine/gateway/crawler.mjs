@@ -5,6 +5,7 @@ import https from 'node:https';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { createPinnedLookup, isPrivateAddress, parseRedirectRules, resolveSafeRedirect } from './crawl-safety.mjs';
+import { stripNonContentContainers } from './html-content.mjs';
 import { createCrawlState, enqueueCrawlUrl, enqueueSitemapUrl, isSitemapDue, markCrawlVisited, markSitemapChecked, MAX_SITEMAP_QUEUE, normalizeCrawlUrl, parseSitemapBatch, takeNextCrawlItem, takeNextSitemapUrl } from './crawl-discovery.mjs';
 
 const INDEX_PATH = process.env.LINDEN_INDEX_PATH || '/data/index.json';
@@ -286,9 +287,9 @@ function extractPage(html, pageUrl) {
     html.match(/"dateModified"\s*:\s*"([^"]+)"/i)?.[1]
   ]);
   const author = cleanText(metaValue('author') || metaValue('article:author')).slice(0, 80);
-  const stripped = html
-    .replace(/<(script|style|noscript|svg|canvas|template|nav|footer|header)\b[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/<!--[\s\S]*?-->/g, ' ');
+  const stripped = stripNonContentContainers(html
+    .replace(/<(script|style|noscript|svg|canvas|template)\b[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<!--[\s\S]*?-->/g, ' '));
   const content = cleanText(stripped).slice(0, MAX_TEXT);
   const images = [];
   for (const match of html.matchAll(/<img\b[^>]*>/gi)) {

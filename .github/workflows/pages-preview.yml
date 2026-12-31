@@ -14,6 +14,8 @@ on:
       - "firefox/search-engine/gateway/seeds.txt"
       - "firefox/search-engine/gateway/redirect-hosts.txt"
       - "firefox/tests/ui/**"
+      - "firefox/search-engine/gateway/html-content.mjs"
+      - "firefox/tests/crawler-content.test.mjs"
       - ".github/workflows/pages-preview.yml"
   pull_request:
     branches:
@@ -43,6 +45,8 @@ jobs:
         with:
           ref: feature/rust-os-integration
           token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Test readable HTML content extraction
+        run: node --test firefox/tests/crawler-content.test.mjs
       - name: Restore the index stored in the repository
         run: |
           set -euo pipefail
