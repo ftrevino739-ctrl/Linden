@@ -65,6 +65,25 @@ function attr(tag, name) {
   return match ? (match[1] ?? match[2] ?? match[3] ?? '') : '';
 }
 
+const DNS_LOOKUP_TIMEOUT_MS = 5000;
+
+async function lookupWithTimeout(hostname) {
+  let timer;
+  try {
+    return await Promise.race([
+      lookup(hostname, { all: true, verbatim: true }),
+      new Promise((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error('La resolución DNS superó el límite de 5 segundos.')),
+          DNS_LOOKUP_TIMEOUT_MS
+        );
+      })
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 async function resolvePublicAddress(url) {
   if (url.protocol !== 'https:' || url.username || url.password ||
       !url.hostname || (url.port && url.port !== '443')) {
@@ -74,7 +93,7 @@ async function resolvePublicAddress(url) {
   const literal = isIP(hostname);
   const addresses = literal
     ? [{ address: hostname }]
-    : await lookup(hostname, { all: true, verbatim: true });
+    : await lookupWithTimeout(hostname);
   if (!addresses.length || addresses.some(item => isPrivateAddress(item.address))) {
     throw new Error('El destino no es una dirección pública permitida.');
   }
