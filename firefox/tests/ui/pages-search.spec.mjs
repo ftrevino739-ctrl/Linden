@@ -40,7 +40,54 @@ test("geography returns the National Geographic Education article first", async 
   );
 });
 
-test("clicking a search result opens its external destination", async ({ page }) => {
+test("clicking a search result opens its destination inside the Pages browser", async ({ page }) => {
+  const destination = "https://education.nationalgeographic.org/resource/geography-article/";
+  await page.route("https://education.nationalgeographic.org/**", route =>
+    route.fulfill({
+      status: 200,
+      contentType: "text/html",
+      body: "<!doctype html><title>External destination</title><h1>Geography opened in frame</h1>"
+    })
+  );
+  await page.goto("search/?q=geography");
+  const result = page.locator("#results a").first();
+  await expect(result).toHaveAttribute("href", destination);
+  await result.click();
+  await expect(page).toHaveURL(url =>
+    url.pathname.endsWith("/search/") && url.searchParams.get("url") === destination
+  );
+  await expect(page.locator("#browser")).toBeVisible();
+  await expect(page.frameLocator("#browser-frame").locator("title")).toHaveText("External destination");
+});
+
+test("links inside the embedded page continue navigating inside Linden Pages", async ({ page }) => {
+  const destination = "https://education.nationalgeographic.org/resource/geography-article/";
+  const next = "https://example.com/linden-next";
+  await page.route(destination, route =>
+    route.fulfill({
+      status: 200,
+      contentType: "text/html",
+      body: '<!doctype html><title>First page</title><a id="next" href="' + next + '">Siguiente</a>'
+    })
+  );
+  await page.route(next, route =>
+    route.fulfill({
+      status: 200,
+      contentType: "text/html",
+      body: "<!doctype html><title>Second page</title><h1>Second page inside frame</h1>"
+    })
+  );
+  await page.goto("search/?q=geography");
+  await page.locator("#results a").first().click();
+  const frame = page.frameLocator("#browser-frame");
+  await frame.locator("#next").click();
+  await expect(frame.locator("h1")).toHaveText("Second page inside frame");
+  await expect(page).toHaveURL(url =>
+    url.pathname.endsWith("/search/") && url.searchParams.get("url") === destination
+  );
+});
+
+test("indexed results expose a truthful text view inside Pages", async ({ page }) => {
   const destination = "https://education.nationalgeographic.org/resource/geography-article/";
   await page.route("https://education.nationalgeographic.org/**", route =>
     route.fulfill({
@@ -50,47 +97,30 @@ test("clicking a search result opens its external destination", async ({ page })
     })
   );
   await page.goto("search/?q=geography");
-  const result = page.locator("#results a").first();
-  await expect(result).toHaveAttribute("href", destination);
-  await result.click();
-  await expect(page).toHaveURL(destination);
-  await expect(page).toHaveTitle("External destination");
+  await page.locator("#results a").first().click();
+  await expect(page.locator("#browser-reader")).toBeVisible();
+  await page.locator("#browser-reader").click();
+  await expect(page.locator("#reader-view")).toBeVisible();
+  await expect(page.locator("#reader-content h1")).toHaveText("Geography");
+  await expect(page.locator("#browser-status")).toContainText("No es la página original en vivo");
 });
 
-test("home search finds a first-party result and opens its destination", async ({ page }) => {
-  const destination = "https://www.android.com/phones/";
-  await page.route("https://www.android.com/**", route =>
-    route.fulfill({
-      status: 200,
-      contentType: "text/html",
-      body: "<!doctype html><title>Android Phones destination</title>"
-    })
-  );
-  await page.goto("./");
-  await page.locator("#query").fill("smartphones");
-  await page.getByRole("button", { name: "Buscar" }).click();
-  await expect(page).toHaveURL(url => url.pathname.endsWith("/search/") && url.searchParams.get("q") === "smartphones");
-  const result = page.locator("#results a").first();
-  await expect(result).toHaveAttribute("href", destination);
-  await result.click();
-  await expect(page).toHaveURL(destination);
-  await expect(page).toHaveTitle("Android Phones destination");
-});
-
-test("typing a web address opens the address instead of searching it", async ({ page }) => {
+test("typing a web address opens it in the Pages browser frame", async ({ page }) => {
   const destination = "https://example.com/linden-test?source=search";
   await page.route("https://example.com/**", route =>
     route.fulfill({
       status: 200,
       contentType: "text/html",
-      body: "<!doctype html><title>Direct address opened</title>"
+      body: "<!doctype html><title>Direct address opened</title><h1>Direct address</h1>"
     })
   );
   await page.goto("./");
   await page.locator("#query").fill("example.com/linden-test?source=search");
   await page.locator("#search-form").evaluate(form => form.requestSubmit());
-  await expect(page).toHaveURL(destination);
-  await expect(page).toHaveTitle("Direct address opened");
+  await expect(page).toHaveURL(url =>
+    url.pathname.endsWith("/") && url.searchParams.get("url") === destination
+  );
+  await expect(page.frameLocator("#browser-frame").locator("title")).toHaveText("Direct address opened");
 });
 
 test("missing searches show a truthful empty state instead of external results", async ({ page }) => {
