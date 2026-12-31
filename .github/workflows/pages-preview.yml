@@ -156,6 +156,20 @@ jobs:
           const multiTermShortMatches = rank('JS development', shortTermFixture, false);
           assert.equal(multiTermShortMatches.length, 1, 'JS abbreviation must also work in multi-term searches');
           assert.equal(multiTermShortMatches[0].document.url, 'https://example.test/ai-javascript');
+          const broadSearchFixture = [{
+            title: 'Research report',
+            url: 'https://example.test/research/coastal-climate',
+            description: 'Coastal data and marine systems',
+            content: 'Climate patterns and ocean observations.',
+            images: []
+          }];
+          const broadSearchMatches = rank('coastal climate adaptation', broadSearchFixture, false);
+          assert.equal(broadSearchMatches.length, 1,
+            'General multi-word queries must return relevant partial matches from descriptions and content');
+          assert.equal(broadSearchMatches[0].partial, true,
+            'Incomplete multi-word matches must remain clearly marked as partial results');
+          assert.equal(rank('coastal astronomy adaptation', broadSearchFixture, false).length, 0,
+            'A single weak token must not create noisy partial results for a multi-word query');
           const phoneQueries = ['smartphone', 'smartphones', 'phone', 'phones'];
           for (const phoneQuery of phoneQueries) {
             const phoneMatches = rank(phoneQuery, index.documents, false);
