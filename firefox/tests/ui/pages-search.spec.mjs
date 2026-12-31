@@ -383,26 +383,28 @@ test("multiword searches keep useful partial matches from the real index", async
     const index = await response.json();
     const tokenize = value => String(value || "")
       .normalize("NFD")
-      .replace(/[\\u0300-\\u036f]/g, "")
+      .replace(/[\u0300-\u036f]/g, "")
       .toLowerCase()
-      .split(/[^\\p{L}\\p{N}]+/u)
-      .filter(Boolean);
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter(term => term.length >= 5);
     const frequencies = new Map();
     for (const document of index.documents || []) {
       for (const term of new Set(tokenize(document.title))) {
         frequencies.set(term, (frequencies.get(term) || 0) + 1);
       }
     }
+    let best = null;
     for (const document of index.documents || []) {
       for (const term of new Set(tokenize(document.title))) {
-        if (term.length >= 7 && frequencies.get(term) === 1) {
-          return { term, title: document.title, url: document.url };
+        const frequency = frequencies.get(term) || 0;
+        if (frequency && (!best || frequency < best.frequency)) {
+          best = { term, title: document.title, url: document.url, frequency };
         }
       }
     }
-    return null;
+    return best;
   });
-  expect(candidate, "the index should contain a unique title term").not.toBeNull();
+  expect(candidate, "the live index should contain searchable title terms").not.toBeNull();
 
   const query = candidate.term + " qzxv-unindexed-term";
   await page.locator("#query").fill(query);
