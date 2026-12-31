@@ -6,7 +6,7 @@ import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { createPinnedLookup, isPrivateAddress, parseRedirectRules, resolveSafeRedirect } from './crawl-safety.mjs';
 import { stripNonContentContainers } from './html-content.mjs';
-import { createCrawlState, enqueueCrawlUrl, enqueueSitemapUrl, isSitemapDue, markCrawlVisited, markSitemapChecked, MAX_SITEMAP_QUEUE, normalizeCrawlUrl, enqueueIndexRefresh, parseSitemapBatch, takeNextCrawlItem, takeNextSitemapUrl } from './crawl-discovery.mjs';
+import { createCrawlState, enqueueCrawlUrl, enqueueSitemapUrl, isSitemapDue, markCrawlVisited, markSitemapChecked, MAX_SITEMAP_QUEUE, normalizeCrawlUrl, enqueueIndexRefresh, markIndexedPagesVisited, parseSitemapBatch, takeNextCrawlItem, takeNextSitemapUrl } from './crawl-discovery.mjs';
 
 const INDEX_PATH = process.env.LINDEN_INDEX_PATH || '/data/index.json';
 const SEEDS_PATH = process.env.LINDEN_SEEDS_PATH || '/app/seeds.txt';
@@ -368,9 +368,7 @@ async function loadQueueState(index) {
       documents: (index.documents || []).length
     });
   } else {
-    for (const doc of index.documents || []) {
-      if (doc.url) markCrawlVisited(state, doc.url);
-    }
+    markIndexedPagesVisited(state, index.documents);
   }
   return state;
 }

@@ -4,6 +4,7 @@ import {
   createCrawlState,
   enqueueIndexRefresh,
   markCrawlVisited,
+  markIndexedPagesVisited,
   takeNextCrawlItem
 } from '../search-engine/gateway/crawl-discovery.mjs';
 
@@ -69,4 +70,30 @@ test('ignores invalid and non-HTTPS documents during index refresh', () => {
   ]);
   assert.equal(queued, 0);
   assert.deepEqual(state.queue, []);
+});
+
+test('preserves outstanding refresh pages across crawler restarts', () => {
+  const pending = 'https://docs.example.org/pending-refresh';
+  const finished = 'https://docs.example.org/already-refreshed';
+  const state = createCrawlState({
+    seen: [finished],
+    queue: [{
+      url: pending,
+      origin: 'https://docs.example.org',
+      depth: 0,
+      source: 'refresh'
+    }]
+  });
+
+  const result = markIndexedPagesVisited(state, [
+    { url: pending },
+    { url: finished }
+  ]);
+
+  assert.deepEqual(result, { marked: 0, pendingRefresh: 1 });
+  assert.equal(state.queue.length, 1);
+  assert.equal(state.queue[0].url, pending);
+  assert.equal(state.seen.includes(pending), false);
+  assert.equal(state.seen.includes(finished), true);
+  assert.equal(takeNextCrawlItem(state).source, 'refresh');
 });

@@ -266,6 +266,31 @@ export function enqueueIndexRefresh(state, documents, { maxQueue = 50000 } = {})
   return refreshUrls.size;
 }
 
+export function markIndexedPagesVisited(state, documents) {
+  if (!state || !Array.isArray(state.queue) || !Array.isArray(state.seen) ||
+      !(state._seen instanceof Set)) return { marked: 0, pendingRefresh: 0 };
+
+  const pendingRefresh = new Set(
+    state.queue.filter(item => item.source === 'refresh').map(item => item.url)
+  );
+  let marked = 0;
+
+  for (const document of Array.isArray(documents) ? documents : []) {
+    const url = normalizeCrawlUrl(document?.url);
+    if (!url) continue;
+    if (pendingRefresh.has(url)) {
+      if (state._seen.has(url)) {
+        state._seen.delete(url);
+        state.seen = state.seen.filter(value => value !== url);
+      }
+      continue;
+    }
+    if (markCrawlVisited(state, url)) marked += 1;
+  }
+
+  return { marked, pendingRefresh: pendingRefresh.size };
+}
+
 export function takeNextCrawlItem(state) {
   const item = state.queue.shift() || null;
   if (item) state._queued.delete(item.url);
