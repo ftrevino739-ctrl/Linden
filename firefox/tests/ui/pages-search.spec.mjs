@@ -198,3 +198,43 @@ test("mobile search results do not overflow horizontally", async ({ page }, test
   expect(dimensions.document).toBeLessThanOrEqual(dimensions.viewport);
   await page.screenshot({ path: testInfo.outputPath("linden-pages-mobile.png"), fullPage: true });
 });
+
+
+test("the browser address bar accepts general search terms, not only URLs", async ({ page }) => {
+  const destination = "https://education.nationalgeographic.org/resource/geography-article/";
+  await page.route("https://education.nationalgeographic.org/**", route =>
+    route.fulfill({
+      status: 200,
+      contentType: "text/html",
+      body: "<!doctype html><title>Geography</title><body>Geography page in the embedded browser.</body>"
+    })
+  );
+  await page.goto("search/?q=geography");
+  await page.locator("#results a").first().click();
+  await expect(page.locator("#browser")).toBeVisible();
+  await page.locator("#address-query").fill("smartphones");
+  await page.locator("#address-form").evaluate(form => form.requestSubmit());
+  await expect(page).toHaveURL(url =>
+    url.pathname.endsWith("/search/") && url.searchParams.get("q") === "smartphones"
+  );
+  await expect(page.locator("#browser")).toBeHidden();
+  await expect(page.locator("#results a").first()).toContainText("Android");
+  await expect(page.locator("#results a").first()).toContainText("Phones");
+});
+
+test("browser back returns from an opened result to Linden search results", async ({ page }) => {
+  const destination = "https://education.nationalgeographic.org/resource/geography-article/";
+  await page.route("https://education.nationalgeographic.org/**", route =>
+    route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>Geography</title>" })
+  );
+  await page.goto("search/?q=geography");
+  await page.locator("#results a").first().click();
+  await expect(page.locator("#browser")).toBeVisible();
+  await expect(page).toHaveURL(url => url.searchParams.get("url") === destination);
+  await page.locator("#browser-back").click();
+  await expect(page).toHaveURL(url =>
+    url.pathname.endsWith("/search/") && url.searchParams.get("q") === "geography"
+  );
+  await expect(page.locator("#browser")).toBeHidden();
+  await expect(page.locator("#results a").first()).toHaveText("Geography");
+});
