@@ -3,13 +3,27 @@ const DROP_ROLES = new Set(['navigation', 'menubar', 'complementary', 'search', 
 const DROP_MARKER = /nav(?:igation)?|menu|breadcrumbs?|sidebar|cookie|social|related|toolbar|modal|overlay|site[-_ ]header|global[-_ ]header|site[-_ ]footer|masthead|topbar|utility[-_ ]bar/i;
 
 function attribute(tag, name) {
-  const pattern = new RegExp("\\\\b" + name + "\\\\s*=\\\\s*(?:\\"([^\\"]*)\\"|'([^']*)'|([^\\\\s>]+))", 'i');
-  const match = String(tag).match(pattern);
-  return match ? (match[1] ?? match[2] ?? match[3] ?? '') : '';
+  const source = String(tag);
+  const lower = source.toLowerCase();
+  const start = lower.search(new RegExp('(?:^|\\\\s)' + name.toLowerCase() + '\\\\s*='));
+  if (start < 0) return '';
+  let cursor = start;
+  while (cursor < source.length && source[cursor] !== '=') cursor += 1;
+  if (source[cursor] !== '=') return '';
+  cursor += 1;
+  while (/\\s/.test(source[cursor] || '')) cursor += 1;
+  const quote = source[cursor] === '"' || source[cursor] === "'" ? source[cursor++] : '';
+  const valueStart = cursor;
+  if (quote) {
+    const end = source.indexOf(quote, valueStart);
+    return end < 0 ? source.slice(valueStart) : source.slice(valueStart, end);
+  }
+  while (cursor < source.length && !/[\\s>]/.test(source[cursor])) cursor += 1;
+  return source.slice(valueStart, cursor);
 }
 
 function matchingElementEnd(html, tagName, offset) {
-  const pattern = new RegExp('<(/?)' + tagName + '(?=[\\\\s>])[^>]*>', 'gi');
+  const pattern = new RegExp('<(/?)' + tagName + '(?=[\\s>])[^>]*>', 'gi');
   pattern.lastIndex = offset;
   let depth = 1;
   let match;
@@ -31,7 +45,7 @@ function matchingElementEnd(html, tagName, offset) {
  */
 export function stripNonContentContainers(value) {
   const html = String(value || '');
-  const opener = /<(div|section|aside|nav|header|footer|ul|form)\\b[^>]*>/gi;
+  const opener = /<(div|section|aside|nav|header|footer|ul|form)\b[^>]*>/gi;
   let output = '';
   let cursor = 0;
   let match;
