@@ -48,8 +48,6 @@ jobs:
           # Resolve the latest branch head when a queued crawl begins; a previous run may
           # have committed a refreshed index after this workflow event was created.
           ref: ${{ github.event_name == 'pull_request' && github.head_ref || github.ref_name }}
-        with:
-          ref: feature/rust-os-integration
           token: ${{ secrets.GITHUB_TOKEN }}
       - name: Test readable HTML content extraction
         run: node --test firefox/tests/crawler-content.test.mjs
