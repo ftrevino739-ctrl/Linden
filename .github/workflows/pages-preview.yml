@@ -17,6 +17,7 @@ on:
       - "firefox/search-engine/gateway/html-content.mjs"
       - "firefox/tests/crawler-content.test.mjs"
       - "firefox/tests/index-refresh.test.mjs"
+      - "firefox/tests/compact-index.test.mjs"
       - ".github/workflows/pages-preview.yml"
   pull_request:
     branches:
@@ -50,6 +51,8 @@ jobs:
         run: node --test firefox/tests/crawler-content.test.mjs
       - name: Test indexed-content refresh scheduling
         run: node --test firefox/tests/index-refresh.test.mjs
+      - name: Test Linden index capacity
+        run: node --test firefox/tests/compact-index.test.mjs
       - name: Restore the index stored in the repository
         run: |
           set -euo pipefail
@@ -65,10 +68,10 @@ jobs:
           LINDEN_INDEX_PATH: ${{ github.workspace }}/.linden-data/index.json
           LINDEN_QUEUE_PATH: ${{ github.workspace }}/.linden-data/crawl-queue.json
           LINDEN_SEEDS_PATH: ${{ github.workspace }}/firefox/search-engine/gateway/seeds.txt
-          LINDEN_CRAWL_MAX_PAGES: 100
+          LINDEN_CRAWL_MAX_PAGES: 140
           LINDEN_CRAWL_MAX_PER_HOST: 6
-          LINDEN_CRAWL_BUDGET_MS: 720000
-          LINDEN_INDEX_MAX_DOCS: 800
+          LINDEN_CRAWL_BUDGET_MS: 900000
+          LINDEN_INDEX_MAX_DOCS: 1000
           LINDEN_EXCLUDED_HOSTS: wikipedia.org,fundeu.es
         run: |
           set -euo pipefail
