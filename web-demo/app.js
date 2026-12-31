@@ -24,6 +24,7 @@ function appRootUrl(){const root=new URL(assetRoot,location.href);root.search=""
 function normalizedPageUrl(value){try{const url=new URL(value);url.hash="";if(url.pathname!=="/")url.pathname=url.pathname.replace(/\/+$/,"");return url.href}catch{return ""}}
 function openBrowser(value,push=true){
  const href=safeUrl(value);if(!href)return;
+ if(new URL(href).origin===location.origin){location.assign(href);return}
  currentBrowserUrl=href;
  if(push){const destination=new URL(location.href);destination.search="";destination.hash="";destination.searchParams.set("url",href);history.pushState({mode:"browser",url:href},"",destination.pathname+destination.search);browserBackButton.disabled=false}
  document.body.classList.remove("searching");document.body.classList.add("browsing");
