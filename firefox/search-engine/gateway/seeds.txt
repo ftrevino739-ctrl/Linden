@@ -59,3 +59,18 @@ https://www.npr.org/
 https://www.gnu.org/philosophy/free-sw.html
 https://www.ietf.org/about/
 https://www.linuxfoundation.org/
+
+# General science and learning coverage
+https://www.khanacademy.org/math
+https://es.khanacademy.org/science/biology
+https://www.khanacademy.org/science/chemistry
+https://www.noaa.gov/education/resource-collections
+https://www.weather.gov/
+https://www.usgs.gov/vhp
+https://www.worldwildlife.org/species/
+# Software and browser documentation
+https://www.postgresql.org/docs/current/bookindex.html
+https://support.mozilla.org/en-US/products/firefox
+# Sports and transport technology
+https://www.fiba.basketball/es
+https://afdc.energy.gov/vehicles/electric-basics-ev
