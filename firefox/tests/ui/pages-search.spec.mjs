@@ -166,6 +166,15 @@ test("typing a web address opens it in the Pages browser frame", async ({ page }
   await expect(page.frameLocator("#browser-frame").locator("title")).toHaveText("Direct address opened");
 });
 
+test("a live embeddable website renders inside Linden without leaving Pages", async ({ page }) => {
+  await page.goto("./");
+  await page.locator("#query").fill("https://example.com/");
+  await page.locator("#search-form").evaluate(form => form.requestSubmit());
+  await expect(page).toHaveURL(url => url.searchParams.get("url") === "https://example.com/");
+  await expect(page.frameLocator("#browser-frame").locator("h1")).toHaveText("Example Domain", { timeout: 20_000 });
+  await expect(page).toHaveTitle("Linden");
+});
+
 test("missing searches show a truthful empty state instead of external results", async ({ page }) => {
   await page.goto("search/?q=zzqxvlnp928374");
   await expect(page.locator("#search-status")).toContainText("0 resultados");
