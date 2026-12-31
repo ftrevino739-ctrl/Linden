@@ -86,3 +86,4 @@ body.browsing .brand h1{font-size:27px}
  .browser-viewport{height:calc(100dvh - 160px);min-height:340px;border-radius:10px}
  .reader-view{max-height:calc(100dvh - 160px);min-height:340px;padding:17px}
 }
+[hidden]{display:none!important}
