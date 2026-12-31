@@ -5,21 +5,38 @@ const DROP_MARKER = /nav(?:igation)?|menu|breadcrumbs?|sidebar|cookie|social|rel
 function attribute(tag, name) {
   const source = String(tag);
   const lower = source.toLowerCase();
-  const start = lower.search(new RegExp('(?:^|\\\\s)' + name.toLowerCase() + '\\\\s*='));
-  if (start < 0) return '';
-  let cursor = start;
-  while (cursor < source.length && source[cursor] !== '=') cursor += 1;
-  if (source[cursor] !== '=') return '';
-  cursor += 1;
-  while (/\s/.test(source[cursor] || '')) cursor += 1;
-  const quote = source[cursor] === '"' || source[cursor] === "'" ? source[cursor++] : '';
-  const valueStart = cursor;
-  if (quote) {
-    const end = source.indexOf(quote, valueStart);
-    return end < 0 ? source.slice(valueStart) : source.slice(valueStart, end);
+  const target = String(name).toLowerCase();
+  let searchFrom = 0;
+
+  while (searchFrom < source.length) {
+    const found = lower.indexOf(target, searchFrom);
+    if (found < 0) return '';
+    const before = found === 0 ? '' : source[found - 1];
+    if (before && /[a-z0-9_-]/i.test(before)) {
+      searchFrom = found + target.length;
+      continue;
+    }
+
+    let cursor = found + target.length;
+    while (cursor < source.length && /\s/.test(source[cursor])) cursor += 1;
+    if (source[cursor] !== '=') {
+      searchFrom = cursor + 1;
+      continue;
+    }
+
+    cursor += 1;
+    while (cursor < source.length && /\s/.test(source[cursor])) cursor += 1;
+    const quote = source[cursor] === '"' || source[cursor] === "'" ? source[cursor++] : '';
+    const valueStart = cursor;
+    if (quote) {
+      const valueEnd = source.indexOf(quote, valueStart);
+      return valueEnd < 0 ? source.slice(valueStart) : source.slice(valueStart, valueEnd);
+    }
+    while (cursor < source.length && !/[\s>]/.test(source[cursor])) cursor += 1;
+    return source.slice(valueStart, cursor);
   }
-  while (cursor < source.length && !/[\s>]/.test(source[cursor])) cursor += 1;
-  return source.slice(valueStart, cursor);
+
+  return '';
 }
 
 function matchingElementEnd(html, tagName, offset) {
