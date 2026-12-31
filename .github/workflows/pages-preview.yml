@@ -347,6 +347,7 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v4
       - name: Check the published Linden Pages files
+        id: verify
         run: |
           set -euo pipefail
           base="https://ftrevino739-ctrl.github.io/Linden"
@@ -378,3 +379,35 @@ jobs:
           test "$(curl -fsSL -o /dev/null -w '%{http_code}' "$live/search/?q=technology")" = "200"
           curl -fsSL "$live/search-index.json" -o "$tmp/search-index.json"
           python3 -c 'import json,sys; index=json.load(open(sys.argv[1])); docs=index.get("documents") or []; assert docs and all("wikipedia.org" not in doc["url"] for doc in docs); print(len(docs), index.get("updatedAt"))' "$tmp/search-index.json"
+      - name: Check out Linden Pages browser tests
+        uses: actions/checkout@v4
+        with:
+          ref: feature/rust-os-integration
+      - name: Set up Node for published Pages browser tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Install Playwright Firefox for published Pages
+        working-directory: firefox/tests/ui
+        run: |
+          set -euo pipefail
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps firefox
+      - name: Run Firefox tests against published Linden Pages
+        working-directory: firefox/tests/ui
+        env:
+          LINDEN_PAGES_BASE_URL: ${{ steps.verify.outputs.base_url }}
+        run: |
+          set -euo pipefail
+          npx playwright test --config=pages.config.mjs
+      - name: Save published Pages browser report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linden-pages-live-firefox-e2e
+          path: |
+            firefox/tests/ui/test-results-pages/
+            firefox/tests/ui/playwright-report-pages/
+          if-no-files-found: warn
+          retention-days: 14
+          echo "base_url=${live}/" >> "$GITHUB_OUTPUT"
