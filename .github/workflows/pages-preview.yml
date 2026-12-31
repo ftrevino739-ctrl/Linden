@@ -242,7 +242,7 @@ jobs:
           grep -Fq 'id="search-form"' web-demo/index.html
           grep -Fq 'id="browser"' web-demo/index.html
           grep -Fq 'id="browser-frame"' web-demo/index.html
-          grep -Fq 'sandbox="allow-forms allow-scripts allow-popups allow-downloads"' web-demo/index.html
+          grep -Fq 'sandbox="allow-forms allow-scripts allow-same-origin allow-popups allow-downloads"' web-demo/index.html
           grep -Fq 'function openBrowser(' web-demo/app.js
           grep -Fq 'results.addEventListener("click",openPageLink)' web-demo/app.js
           grep -Fq 'src="../app.js"' web-demo/search/index.html
