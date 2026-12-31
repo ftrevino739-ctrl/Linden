@@ -9,6 +9,20 @@ test("Linden Pages home loads its local interface and news", async ({ page }) =>
   await expect(page.locator("#news-list .news-card").first()).toBeVisible();
 });
 
+test("homepage search submits a query to the first-party index", async ({ page }) => {
+  await page.goto("./");
+  await page.locator("#query").fill("smartphones");
+  await page.getByRole("button", { name: "Buscar" }).click();
+  await expect(page).toHaveURL(url =>
+    url.pathname.endsWith("/search/") && url.searchParams.get("q") === "smartphones"
+  );
+  const first = page.locator("#results a").first();
+  await expect(first).toContainText("Android");
+  await expect(first).toContainText("Phones");
+  await expect(first).toHaveAttribute("href", "https://www.android.com/phones/");
+  await expect(page.locator("#browser")).toBeHidden();
+});
+
 test("real index resolves smartphone, smartphones, phone and phones", async ({ page }) => {
   await page.goto("search/?q=smartphones");
   const first = page.locator("#results a").first();
@@ -103,6 +117,35 @@ test("indexed results expose a truthful text view inside Pages", async ({ page }
   await expect(page.locator("#reader-view")).toBeVisible();
   await expect(page.locator("#reader-content h1")).toHaveText("Geography");
   await expect(page.locator("#browser-status")).toContainText("No es la página original en vivo");
+});
+
+test("the embedded browser address bar opens a second destination", async ({ page }) => {
+  const first = "https://education.nationalgeographic.org/resource/geography-article/";
+  const destination = "https://example.com/linden-address";
+  await page.route(first, route =>
+    route.fulfill({
+      status: 200,
+      contentType: "text/html",
+      body: "<!doctype html><title>First embedded page</title>"
+    })
+  );
+  await page.route(destination, route =>
+    route.fulfill({
+      status: 200,
+      contentType: "text/html",
+      body: "<!doctype html><title>Address bar destination</title><h1>Address bar navigation</h1>"
+    })
+  );
+  await page.goto("search/?q=geography");
+  await page.locator("#results a").first().click();
+  await expect(page.locator("#browser")).toBeVisible();
+  await page.locator("#address-query").fill("example.com/linden-address");
+  await page.getByRole("button", { name: "Ir a la dirección" }).click();
+  await expect(page).toHaveURL(url =>
+    url.searchParams.get("url") === destination
+  );
+  await expect(page.locator("#address-query")).toHaveValue(destination);
+  await expect(page.frameLocator("#browser-frame").locator("title")).toHaveText("Address bar destination");
 });
 
 test("typing a web address opens it in the Pages browser frame", async ({ page }) => {
