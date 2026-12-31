@@ -61,7 +61,7 @@ jobs:
           LINDEN_CRAWL_MAX_PAGES: 100
           LINDEN_CRAWL_MAX_PER_HOST: 6
           LINDEN_CRAWL_BUDGET_MS: 720000
-          LINDEN_INDEX_MAX_DOCS: 650
+          LINDEN_INDEX_MAX_DOCS: 800
           LINDEN_EXCLUDED_HOSTS: wikipedia.org,fundeu.es
         run: |
           set -euo pipefail
