@@ -25,7 +25,7 @@ function normalizedPageUrl(value){try{const url=new URL(value);url.hash="";if(ur
 function openBrowser(value,push=true){
  const href=safeUrl(value);if(!href)return;
  currentBrowserUrl=href;
- if(push){const destination=appRootUrl();destination.searchParams.set("url",href);history.pushState({mode:"browser",url:href},"",destination.pathname+destination.search)}
+ if(push){const destination=new URL(location.href);destination.search="";destination.hash="";destination.searchParams.set("url",href);history.pushState({mode:"browser",url:href},"",destination.pathname+destination.search);browserBackButton.disabled=false}
  document.body.classList.remove("searching");document.body.classList.add("browsing");
  form.hidden=true;tools.hidden=true;results.hidden=true;newsSection.hidden=true;browser.hidden=false;
  readerView.hidden=true;browserFrame.hidden=false;addressInput.value=href;browserReaderButton.hidden=true;browserReaderButton.dataset.url="";
