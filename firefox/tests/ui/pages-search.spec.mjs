@@ -166,6 +166,23 @@ test("typing a web address opens it in the Pages browser frame", async ({ page }
   await expect(page.frameLocator("#browser-frame").locator("title")).toHaveText("Direct address opened");
 });
 
+test("embedded sites retain their own origin without inheriting Linden's origin", async ({ page }) => {
+  await page.route("https://example.com/**", route =>
+    route.fulfill({
+      status: 200,
+      contentType: "text/html",
+      body: '<!doctype html><html><head><title>Origin test</title></head><body><script>document.documentElement.dataset.origin=location.origin</script><h1>Isolated origin</h1></body></html>'
+    })
+  );
+  await page.goto("./");
+  await page.locator("#query").fill("https://example.com/origin-test");
+  await page.locator("#search-form").evaluate(form => form.requestSubmit());
+  const frame = page.frameLocator("#browser-frame");
+  await expect(frame.locator("h1")).toHaveText("Isolated origin");
+  await expect(frame.locator("html")).toHaveAttribute("data-origin", "https://example.com");
+  await expect(page).toHaveTitle("Linden");
+});
+
 test("a live embeddable website renders inside Linden without leaving Pages", async ({ page }) => {
   await page.goto("./");
   await page.locator("#query").fill("https://example.com/");
