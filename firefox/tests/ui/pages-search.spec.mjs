@@ -72,6 +72,8 @@ test("clicking a search result opens its destination inside the Pages browser", 
   );
   await expect(page.locator("#browser")).toBeVisible();
   await expect(page.frameLocator("#browser-frame").locator("h1")).toHaveText("Geography opened in frame");
+  await expect(page.locator("#search-form")).toBeHidden();
+  await expect(page.locator("#search-tools")).toBeHidden();
 });
 
 test("links inside the embedded page continue navigating inside Linden Pages", async ({ page }) => {
@@ -140,6 +142,7 @@ test("the embedded browser address bar opens a second destination", async ({ pag
   await page.locator("#results a").first().click();
   await expect(page.locator("#browser")).toBeVisible();
   await page.locator("#address-query").fill("example.com/linden-address");
+  await expect(page.locator("#search-form")).toBeHidden();
   await page.getByRole("button", { name: "Ir a la dirección" }).click();
   await expect(page).toHaveURL(url =>
     url.searchParams.get("url") === destination
