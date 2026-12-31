@@ -9,7 +9,7 @@ const browserFrame=document.querySelector("#browser-frame"),browserStatus=docume
 const browserReaderButton=document.querySelector("#browser-reader"),readerView=document.querySelector("#reader-view"),readerContent=document.querySelector("#reader-content");
 const readerLiveButton=document.querySelector("#reader-live"),browserBackButton=document.querySelector("#browser-back"),browserForwardButton=document.querySelector("#browser-forward");
 const browserReloadButton=document.querySelector("#browser-reload"),browserHomeButton=document.querySelector("#browser-home"),browserExternalButton=document.querySelector("#browser-open-external");
-let category="general",indexPromise,currentBrowserUrl="",frameHistoryLength=0,frameHistoryIndex=0,frameHistoryMax=0,frameHistoryReady=false;
+let category="general",indexPromise,currentBrowserUrl="";
 const searchRoute=location.pathname.endsWith("/search")||location.pathname.endsWith("/search/");
 const assetRoot=searchRoute?"../":"./";
 const normalize=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("es-MX").replace(/[^\p{L}\p{N}]+/gu," ").trim();
@@ -26,7 +26,6 @@ function openBrowser(value,push=true){
  const href=safeUrl(value);if(!href)return;
  if(new URL(href).origin===location.origin){location.assign(href);return}
  currentBrowserUrl=href;
- frameHistoryLength=0;frameHistoryIndex=0;frameHistoryMax=0;frameHistoryReady=false;
  if(push){const destination=new URL(location.href);destination.search="";destination.hash="";destination.searchParams.set("url",href);history.pushState({mode:"browser",url:href},"",destination.pathname+destination.search);browserBackButton.disabled=false}
  document.body.classList.remove("searching");document.body.classList.add("browsing");
  form.hidden=true;tools.hidden=true;results.hidden=true;newsSection.hidden=true;browser.hidden=false;
@@ -155,14 +154,14 @@ form.addEventListener("submit",e=>{e.preventDefault();runSearch()});
 tabs.forEach(tab=>tab.addEventListener("click",()=>{category=tab.dataset.category;runSearch()}));
 results.addEventListener("click",openPageLink);newsList.addEventListener("click",openPageLink);
 addressForm.addEventListener("submit",e=>{e.preventDefault();openAddressOrSearch(addressInput.value)});
-browserBackButton.addEventListener("click",()=>{if(frameHistoryIndex>0){frameHistoryIndex--;try{browserFrame.contentWindow.history.back()}catch{history.back()}}else history.back()});
-browserForwardButton.addEventListener("click",()=>{if(frameHistoryIndex<frameHistoryMax){frameHistoryIndex++;try{browserFrame.contentWindow.history.forward()}catch{history.forward()}}else history.forward()});
+browserBackButton.addEventListener("click",()=>history.back());
+browserForwardButton.addEventListener("click",()=>history.forward());
 browserReloadButton.addEventListener("click",()=>{if(currentBrowserUrl){browserFrame.hidden=false;readerView.hidden=true;browserFrame.src=currentBrowserUrl}});
 browserHomeButton.addEventListener("click",()=>location.assign(appRootUrl().toString()));
 browserExternalButton.addEventListener("click",()=>{if(currentBrowserUrl)window.open(currentBrowserUrl,"_blank","noopener,noreferrer")});
 browserReaderButton.addEventListener("click",showIndexedText);
 readerLiveButton.addEventListener("click",()=>{if(!currentBrowserUrl)return;readerView.hidden=true;browserFrame.hidden=false;browserFrame.src=currentBrowserUrl});
-browserFrame.addEventListener("load",()=>{if(!currentBrowserUrl)return;try{const length=browserFrame.contentWindow.history.length;if(!frameHistoryReady){frameHistoryReady=true;frameHistoryLength=length;frameHistoryIndex=0;frameHistoryMax=0}else{if(length>frameHistoryLength){frameHistoryIndex++;frameHistoryMax=frameHistoryIndex}frameHistoryLength=length}}catch{}browserStatus.textContent="La vista interna depende de que el sitio permita marcos externos. Si ves una pantalla vacía, usa el texto indexado o abre el sitio fuera de Linden."});
+browserFrame.addEventListener("load",()=>{if(currentBrowserUrl)browserStatus.textContent="La vista interna depende de que el sitio permita marcos externos. El historial del visor controla las páginas abiertas desde Linden; no puede inspeccionar el historial privado de cada sitio externo. Si ves una pantalla vacía, usa el texto indexado o abre el sitio fuera de Linden."});
 window.addEventListener("popstate",()=>{const p=new URLSearchParams(location.search),url=safeUrl(p.get("url"));if(url){openBrowser(url,false);return}closeBrowserView();input.value=p.get("q")||"";category=p.get("category")==="images"?"images":"general";if(input.value)runSearch(false);else{tools.hidden=true;results.hidden=true;results.replaceChildren();newsSection.hidden=false;document.body.classList.remove("searching")}});
 const params=new URLSearchParams(location.search);input.value=params.get("q")||"";category=params.get("category")==="images"?"images":"general";
 tabs.forEach(t=>t.setAttribute("aria-pressed",String(t.dataset.category===category)));
