@@ -57,6 +57,7 @@ const documents = [...byUrl.values()]
 
 const index = {
   version: 1,
+  contentExtractorVersion: Math.max(0, Math.floor(Number(raw.contentExtractorVersion) || 0)),
   updatedAt: new Date().toISOString(),
   documents,
   crawl: raw.crawl || null

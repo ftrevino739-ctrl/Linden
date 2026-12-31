@@ -219,6 +219,53 @@ export function enqueueCrawlUrl(state, item, { maxQueue = 50000, maxDepth = 1 } 
   return true;
 }
 
+export function enqueueIndexRefresh(state, documents, { maxQueue = 50000 } = {}) {
+  if (!state || !Array.isArray(state.queue) || !Array.isArray(state.seen) ||
+      !(state._seen instanceof Set)) return 0;
+
+  const refreshUrls = new Set();
+  for (const document of Array.isArray(documents) ? documents : []) {
+    const url = normalizeCrawlUrl(document?.url);
+    if (!url) continue;
+
+    if (state._seen.has(url)) {
+      state._seen.delete(url);
+      state.seen = state.seen.filter(value => value !== url);
+    }
+
+    const queued = state.queue.find(item => item.url === url);
+    if (queued) {
+      queued.source = 'refresh';
+      refreshUrls.add(url);
+      continue;
+    }
+
+    let origin;
+    try {
+      origin = new URL(url).origin;
+    } catch {
+      continue;
+    }
+
+    if (enqueueCrawlUrl(state, {
+      url,
+      origin,
+      depth: 0,
+      source: 'refresh'
+    }, { maxQueue, maxDepth: 0 })) {
+      refreshUrls.add(url);
+    }
+  }
+
+  if (refreshUrls.size) {
+    state.queue = [
+      ...state.queue.filter(item => refreshUrls.has(item.url)),
+      ...state.queue.filter(item => !refreshUrls.has(item.url))
+    ];
+  }
+  return refreshUrls.size;
+}
+
 export function takeNextCrawlItem(state) {
   const item = state.queue.shift() || null;
   if (item) state._queued.delete(item.url);

@@ -6,13 +6,14 @@ import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { createPinnedLookup, isPrivateAddress, parseRedirectRules, resolveSafeRedirect } from './crawl-safety.mjs';
 import { stripNonContentContainers } from './html-content.mjs';
-import { createCrawlState, enqueueCrawlUrl, enqueueSitemapUrl, isSitemapDue, markCrawlVisited, markSitemapChecked, MAX_SITEMAP_QUEUE, normalizeCrawlUrl, parseSitemapBatch, takeNextCrawlItem, takeNextSitemapUrl } from './crawl-discovery.mjs';
+import { createCrawlState, enqueueCrawlUrl, enqueueSitemapUrl, isSitemapDue, markCrawlVisited, markSitemapChecked, MAX_SITEMAP_QUEUE, normalizeCrawlUrl, enqueueIndexRefresh, parseSitemapBatch, takeNextCrawlItem, takeNextSitemapUrl } from './crawl-discovery.mjs';
 
 const INDEX_PATH = process.env.LINDEN_INDEX_PATH || '/data/index.json';
 const SEEDS_PATH = process.env.LINDEN_SEEDS_PATH || '/app/seeds.txt';
 const REDIRECTS_PATH = process.env.LINDEN_REDIRECTS_PATH || '/app/redirect-hosts.txt';
 const QUEUE_PATH = process.env.LINDEN_QUEUE_PATH || '/data/crawl-queue.json';
 const USER_AGENT = 'LindenBot/0.1';
+const CONTENT_EXTRACTOR_VERSION = 2;
 const MAX_PAGES = Math.max(1, Math.min(100, Number(process.env.LINDEN_CRAWL_MAX_PAGES || 40)));
 const MAX_PER_HOST = Math.max(1, Math.min(20, Number(process.env.LINDEN_CRAWL_MAX_PER_HOST || 8)));
 const BUDGET_MS = Math.max(30_000, Math.min(20 * 60_000, Number(process.env.LINDEN_CRAWL_BUDGET_MS || 8 * 60_000)));
@@ -358,8 +359,18 @@ async function loadQueueState(index) {
   if (Array.isArray(saved.sitemapQueue)) saved.sitemapQueue = saved.sitemapQueue.filter(item => !isExcludedUrl(item?.url));
   if (saved.sitemaps && typeof saved.sitemaps === 'object') saved.sitemaps = Object.fromEntries(Object.entries(saved.sitemaps).filter(([url]) => !isExcludedUrl(url)));
   const state = createCrawlState(saved);
-  for (const doc of index.documents || []) {
-    if (doc.url) markCrawlVisited(state, doc.url);
+  const previousExtractorVersion = Number(index.contentExtractorVersion || 0);
+  if (previousExtractorVersion < CONTENT_EXTRACTOR_VERSION) {
+    const queuedForRefresh = enqueueIndexRefresh(state, index.documents);
+    index.contentExtractorVersion = CONTENT_EXTRACTOR_VERSION;
+    console.log('Refreshing existing indexed pages for content extractor version', CONTENT_EXTRACTOR_VERSION, {
+      queued: queuedForRefresh,
+      documents: (index.documents || []).length
+    });
+  } else {
+    for (const doc of index.documents || []) {
+      if (doc.url) markCrawlVisited(state, doc.url);
+    }
   }
   return state;
 }
@@ -572,11 +583,12 @@ async function crawl() {
     }
   }
 
-  // Give configured seed pages priority over the saved discovery queue. This keeps
-  // newly added language-specific sources from waiting behind stale crawl links.
+  // New seeds come first, followed by one-time refresh work for existing
+  // indexed pages, then the saved discovery queue.
   queueState.queue = [
     ...queueState.queue.filter(item => item.source === 'seed'),
-    ...queueState.queue.filter(item => item.source !== 'seed')
+    ...queueState.queue.filter(item => item.source === 'refresh'),
+    ...queueState.queue.filter(item => item.source !== 'seed' && item.source !== 'refresh')
   ];
 
   // Discover new URLs from robots.txt Sitemap directives and conventional
