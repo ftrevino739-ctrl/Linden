@@ -264,3 +264,41 @@ test("browser back returns from an opened result to Linden search results", asyn
   await expect(page.locator("#browser")).toBeHidden();
   await expect(page.locator("#results a").first()).toHaveText("Geography");
 });
+
+test("browser back and forward traverse the embedded site's history before leaving search", async ({ page }) => {
+  const first = "https://education.nationalgeographic.org/resource/geography-article/";
+  const second = "https://example.com/linden-next";
+  await page.route(first, route =>
+    route.fulfill({
+      status: 200,
+      contentType: "text/html",
+      body: '<!doctype html><title>First embedded page</title><h1>First embedded page</h1><a id="next" href="' + second + '">Next page</a>'
+    })
+  );
+  await page.route(second, route =>
+    route.fulfill({
+      status: 200,
+      contentType: "text/html",
+      body: "<!doctype html><title>Second embedded page</title><h1>Second embedded page</h1>"
+    })
+  );
+  await page.goto("search/?q=geography");
+  await page.locator("#results a").first().click();
+  const frame = page.frameLocator("#browser-frame");
+  await expect(frame.locator("h1")).toHaveText("First embedded page");
+  await frame.locator("#next").click();
+  await expect(frame.locator("h1")).toHaveText("Second embedded page");
+
+  await page.locator("#browser-back").click();
+  await expect(frame.locator("h1")).toHaveText("First embedded page");
+  await page.locator("#browser-forward").click();
+  await expect(frame.locator("h1")).toHaveText("Second embedded page");
+
+  await page.locator("#browser-back").click();
+  await expect(frame.locator("h1")).toHaveText("First embedded page");
+  await page.locator("#browser-back").click();
+  await expect(page).toHaveURL(url =>
+    url.pathname.endsWith("/search/") && url.searchParams.get("q") === "geography"
+  );
+  await expect(page.locator("#browser")).toBeHidden();
+});
