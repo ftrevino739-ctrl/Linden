@@ -85,11 +85,11 @@ test("search history restores the prior query", async ({ page }) => {
   await expect(page.locator("#results a").first()).toContainText("Android");
   await page.locator("#query").fill("geography");
   await page.locator("#search-form").evaluate(form => form.requestSubmit());
-  await expect(page).toHaveURL(/\\/search\\/\\?q=geography$/);
+  await expect(page).toHaveURL(url => url.pathname === "/search/" && url.searchParams.get("q") === "geography");
   await expect(page.locator("#results a").first()).toHaveText("Geography");
 
   await page.goBack();
-  await expect(page).toHaveURL(/\\/search\\/\\?q=smartphones$/);
+  await expect(page).toHaveURL(url => url.pathname === "/search/" && url.searchParams.get("q") === "smartphones");
   await expect(page.locator("#query")).toHaveValue("smartphones");
   await expect(page.locator("#results a").first()).toContainText("Android");
 });
