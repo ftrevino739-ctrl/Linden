@@ -11,14 +11,14 @@ function attribute(tag, name) {
   while (cursor < source.length && source[cursor] !== '=') cursor += 1;
   if (source[cursor] !== '=') return '';
   cursor += 1;
-  while (/\\s/.test(source[cursor] || '')) cursor += 1;
+  while (/\s/.test(source[cursor] || '')) cursor += 1;
   const quote = source[cursor] === '"' || source[cursor] === "'" ? source[cursor++] : '';
   const valueStart = cursor;
   if (quote) {
     const end = source.indexOf(quote, valueStart);
     return end < 0 ? source.slice(valueStart) : source.slice(valueStart, end);
   }
-  while (cursor < source.length && !/[\\s>]/.test(source[cursor])) cursor += 1;
+  while (cursor < source.length && !/[\s>]/.test(source[cursor])) cursor += 1;
   return source.slice(valueStart, cursor);
 }
 
