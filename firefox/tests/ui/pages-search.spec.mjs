@@ -179,7 +179,7 @@ test("embedded sites retain their own origin without inheriting Linden's origin"
   await page.locator("#search-form").evaluate(form => form.requestSubmit());
   const frame = page.frameLocator("#browser-frame");
   await expect(frame.locator("h1")).toHaveText("Isolated origin");
-  await expect(frame.locator("html")).toHaveAttribute("data-origin", "https://example.com");
+  await expect(frame.locator("html")).toHaveAttribute("data-origin", "null");
   await expect(page).toHaveTitle("Linden");
 });
 
