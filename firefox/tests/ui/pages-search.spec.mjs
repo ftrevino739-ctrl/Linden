@@ -374,3 +374,43 @@ test("search finds a dynamically selected unique term from the real index", asyn
   const result = page.locator("#results a").filter({ hasText: candidate.title }).first();
   await expect(result).toHaveAttribute("href", candidate.url);
 });
+
+test("multiword searches keep useful partial matches from the real index", async ({ page }) => {
+  await page.goto("./");
+  const candidate = await page.evaluate(async () => {
+    const response = await fetch("./search-index.json", { cache: "no-store" });
+    if (!response.ok) throw new Error("Linden search index is unavailable");
+    const index = await response.json();
+    const tokenize = value => String(value || "")
+      .normalize("NFD")
+      .replace(/[\\u0300-\\u036f]/g, "")
+      .toLowerCase()
+      .split(/[^\\p{L}\\p{N}]+/u)
+      .filter(Boolean);
+    const frequencies = new Map();
+    for (const document of index.documents || []) {
+      for (const term of new Set(tokenize(document.title))) {
+        frequencies.set(term, (frequencies.get(term) || 0) + 1);
+      }
+    }
+    for (const document of index.documents || []) {
+      for (const term of new Set(tokenize(document.title))) {
+        if (term.length >= 7 && frequencies.get(term) === 1) {
+          return { term, title: document.title, url: document.url };
+        }
+      }
+    }
+    return null;
+  });
+  expect(candidate, "the index should contain a unique title term").not.toBeNull();
+
+  const query = candidate.term + " qzxv-unindexed-term";
+  await page.locator("#query").fill(query);
+  await page.locator("#search-form").evaluate(form => form.requestSubmit());
+  await expect(page).toHaveURL(url =>
+    url.pathname.endsWith("/search/") && url.searchParams.get("q") === query
+  );
+  await expect(page.locator(".partial-heading")).toBeVisible();
+  const result = page.locator("#results a").filter({ hasText: candidate.title }).first();
+  await expect(result).toHaveAttribute("href", candidate.url);
+});
