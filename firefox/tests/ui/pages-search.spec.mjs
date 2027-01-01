@@ -463,3 +463,47 @@ test("mobile browser viewer fits the viewport when opening a typed website", asy
   expect(dimensions.addressWidth).toBeGreaterThan(80);
   expect(dimensions.browserHeight).toBeGreaterThan(300);
 });
+
+
+test("general searches recover title terms from prefixes and one-character typos", async ({ page }) => {
+  const candidate = await page.evaluate(async () => {
+    const response = await fetch("./search-index.json", { cache: "no-store" });
+    if (!response.ok) throw new Error("Linden search index is unavailable");
+    const index = await response.json();
+    const tokens = value => String(value || "")
+      .normalize("NFD")
+      .replace(/[\\u0300-\\u036f]/g, "")
+      .toLowerCase()
+      .split(/[^\\p{L}\\p{N}]+/u)
+      .filter(Boolean);
+    const titleFrequency = new Map();
+    for (const document of index.documents || []) {
+      for (const term of new Set(tokens(document.title))) {
+        titleFrequency.set(term, (titleFrequency.get(term) || 0) + 1);
+      }
+    }
+    for (const document of index.documents || []) {
+      for (const term of new Set(tokens(document.title))) {
+        if (term.length >= 8 && titleFrequency.get(term) === 1) {
+          return { term, url: document.url };
+        }
+      }
+    }
+    return null;
+  });
+  expect(candidate, "the live index should contain a distinctive title token").not.toBeNull();
+
+  const prefix = candidate.term.slice(0, candidate.term.length - 2);
+  const typo = candidate.term[0] === "x"
+    ? "z" + candidate.term.slice(1)
+    : "x" + candidate.term.slice(1);
+
+  for (const query of [prefix, typo]) {
+    await page.goto("search/?q=" + encodeURIComponent(query));
+    const found = await page.locator("#results a").evaluateAll(
+      (links, expectedUrl) => links.some(link => link.href === expectedUrl),
+      candidate.url
+    );
+    expect(found, "Linden should recover " + candidate.term + " from query " + query).toBeTruthy();
+  }
+});
