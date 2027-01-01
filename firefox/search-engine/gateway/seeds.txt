@@ -81,3 +81,22 @@ https://datatopics.worldbank.org/world-development-indicators/themes/economy.htm
 https://www.cfr.org/global-conflict-tracker/dashboard
 # Physics learning resources
 https://www.khanacademy.org/science/physics
+
+# Expanded coverage: browser engines, operating systems, weather, energy, math, security and Canada
+https://www.mozilla.org/en-US/firefox/
+https://firefox-source-docs.mozilla.org/
+https://www.fedoraproject.org/
+https://docs.fedoraproject.org/en-US/
+https://learn.microsoft.com/en-us/windows/
+https://www.microsoft.com/en-us/windows/
+https://developer.apple.com/documentation/
+https://support.apple.com/guide/iphone/welcome/ios
+https://www.weather.gov/documentation/services-web-api
+https://www.nrel.gov/research/
+https://www.eia.gov/energyexplained/solar/
+https://www.cisa.gov/secure-our-world/recognize-and-report-phishing
+https://www.openstax.org/subjects/math
+https://www.canada.ca/en.html
+https://www150.statcan.gc.ca/n1/en/subjects-start/economy
+https://www.esa.int/Science_Exploration/Space_Science
+https://www.faa.gov/air_traffic/publications/atpubs/aim_html/
