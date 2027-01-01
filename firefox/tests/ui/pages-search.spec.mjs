@@ -472,9 +472,9 @@ test("general searches recover title terms from prefixes and one-character typos
     const index = await response.json();
     const tokens = value => String(value || "")
       .normalize("NFD")
-      .replace(/[\\u0300-\\u036f]/g, "")
+      .replace(/[\u0300-\u036f]/g, "")
       .toLowerCase()
-      .split(/[^\\p{L}\\p{N}]+/u)
+      .split(/[^\p{L}\p{N}]+/u)
       .filter(Boolean);
     const titleFrequency = new Map();
     for (const document of index.documents || []) {
