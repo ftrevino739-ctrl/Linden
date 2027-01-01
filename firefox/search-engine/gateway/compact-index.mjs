@@ -79,7 +79,7 @@ if (queuePath && fs.existsSync(queuePath)) {
     updatedAt: new Date().toISOString(),
     queue: trimFront(queue.queue, 4000),
     seen: (Array.isArray(queue.seen) ? queue.seen.filter(item => item && !excludedHost(item)).slice(-8000) : []),
-    sitemapQueue: trimFront(queue.sitemapQueue, 80),
+    sitemapQueue: trimFront(queue.sitemapQueue, 5000),
     sitemaps: queue.sitemaps && typeof queue.sitemaps === 'object' ? queue.sitemaps : {}
   };
   if (index.crawl && typeof index.crawl === 'object') {
