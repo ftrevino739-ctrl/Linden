@@ -412,7 +412,7 @@ test("multiword searches require relevant title or nearby body terms from the re
   await expect(page).toHaveURL(url =>
     url.pathname.endsWith("/search/") && url.searchParams.get("q") === weakQuery
   );
-  await expect(page.locator(".partial-heading")).toHaveCount(0);
+  await expect(page.locator(".result:not(.result-partial)")).toHaveCount(0);
 
   const titleFallbackQuery = candidate.terms[0] + " qzxvunindexedterm";
   await page.locator("#query").fill(titleFallbackQuery);
@@ -544,6 +544,7 @@ test("single-word search finds a term used once only in indexed page content", a
 });
 
 test("general searches recover title terms from prefixes and one-character typos", async ({ page }) => {
+  await page.goto("./");
   const candidate = await page.evaluate(async () => {
     const response = await fetch("./search-index.json", { cache: "no-store" });
     if (!response.ok) throw new Error("Linden search index is unavailable");
