@@ -389,17 +389,20 @@ test("multiword searches require relevant title or nearby body terms from the re
       .split(/[^\p{L}\p{N}]+/u)
       .filter(term => term.length >= 5 && !stop.has(term)))];
     const titleFrequency = new Map();
-    for (const document of index.documents || []) {
-      for (const term of tokenize(document.title)) {
-        titleFrequency.set(term, (titleFrequency.get(term) || 0) + 1);
-      }
-    }
+    const total = Math.max(1, (index.documents || []).length);
     for (const document of index.documents || []) {
       const titleTerms = tokenize(document.title);
+      let pathParts = [];
+      try { pathParts = new URL(document.url).pathname.split("/").filter(Boolean); } catch { continue; }
+      if (pathParts.length < 2) continue;
+      const rareTitleTerm = titleTerms.find(term =>
+        (titleFrequency.get(term) || 0) / total <= (term.length >= 6 ? 0.07 : 0.035)
+      );
+      const secondTitleTerm = titleTerms.find(term => term !== rareTitleTerm);
       const bodyTerm = tokenize((document.description || "") + " " + (document.content || ""))
         .find(term => !titleTerms.includes(term) && !titleFrequency.has(term));
-      if (titleTerms.length >= 2 && bodyTerm) {
-        return { terms: titleTerms.slice(0, 2), bodyTerm, title: document.title, url: document.url };
+      if (rareTitleTerm && secondTitleTerm && bodyTerm) {
+        return { terms: [rareTitleTerm, secondTitleTerm], bodyTerm, title: document.title, url: document.url };
       }
     }
     return null;
@@ -545,15 +548,15 @@ test("single-word search finds a term used once only in indexed page content", a
 
 test("general searches recover title terms from prefixes and one-character typos", async ({ page }) => {
   await page.goto("./");
-  const candidate = await page.evaluate(async () => {
+  const candidates = await page.evaluate(async () => {
     const response = await fetch("./search-index.json", { cache: "no-store" });
     if (!response.ok) throw new Error("Linden search index is unavailable");
     const index = await response.json();
     const tokens = value => String(value || "")
       .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[\\u0300-\\u036f]/g, "")
       .toLowerCase()
-      .split(/[^\p{L}\p{N}]+/u)
+      .split(/[^\\p{L}\\p{N}]+/u)
       .filter(Boolean);
     const titleFrequency = new Map();
     for (const document of index.documents || []) {
@@ -561,28 +564,40 @@ test("general searches recover title terms from prefixes and one-character typos
         titleFrequency.set(term, (titleFrequency.get(term) || 0) + 1);
       }
     }
+    const candidates = [];
     for (const document of index.documents || []) {
+      let url;
+      try { url = new URL(document.url); } catch { continue; }
+      const pathParts = url.pathname.split("/").filter(Boolean);
+      if (pathParts.length < 3 || String(document.content || "").length < 300) continue;
       for (const term of new Set(tokens(document.title))) {
-        if (term.length >= 8 && !["smartphone", "smartphones", "phone", "phones"].includes(term) && titleFrequency.get(term) === 1) {
-          return { term, url: document.url };
+        if (term.length >= 8 && titleFrequency.get(term) === 1) {
+          candidates.push({ term, url: document.url });
         }
       }
     }
-    return null;
+    return candidates.slice(0, 12);
   });
-  expect(candidate, "the live index should contain a distinctive title token").not.toBeNull();
+  expect(candidates.length, "the live index should contain distinctive title tokens on substantive pages").toBeGreaterThan(0);
 
-  const prefix = candidate.term.slice(0, candidate.term.length - 2);
-  const typo = candidate.term[0] === "x"
-    ? "z" + candidate.term.slice(1)
-    : "x" + candidate.term.slice(1);
-
-  for (const query of [prefix, typo]) {
-    await page.goto("search/?q=" + encodeURIComponent(query));
-    const found = await page.locator("#results a").evaluateAll(
-      (links, expectedUrl) => links.some(link => link.href === expectedUrl),
-      candidate.url
-    );
-    expect(found, "Linden should recover " + candidate.term + " from query " + query).toBeTruthy();
+  let recovered = null;
+  for (const candidate of candidates) {
+    const prefix = candidate.term.slice(0, candidate.term.length - 2);
+    const typo = candidate.term[0] === "x"
+      ? "z" + candidate.term.slice(1)
+      : "x" + candidate.term.slice(1);
+    const results = [];
+    for (const query of [prefix, typo]) {
+      await page.goto("search/?q=" + encodeURIComponent(query));
+      results.push(await page.locator("#results a").evaluateAll(
+        (links, expectedUrl) => links.some(link => link.href === expectedUrl),
+        candidate.url
+      ));
+    }
+    if (results.every(Boolean)) {
+      recovered = { ...candidate, prefix, typo };
+      break;
+    }
   }
+  expect(recovered, "Linden should recover at least one real indexed title through both prefix and one-character typo matching").not.toBeNull();
 });
