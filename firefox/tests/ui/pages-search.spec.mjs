@@ -465,6 +465,84 @@ test("mobile browser viewer fits the viewport when opening a typed website", asy
 });
 
 
+test("single-word search finds a term used once only in indexed page content", async ({ page }) => {
+  await page.goto("./");
+
+  const candidate = await page.evaluate(async () => {
+    const response = await fetch("./search-index.json", { cache: "no-store" });
+    if (!response.ok) throw new Error("Linden search index is unavailable");
+    const index = await response.json();
+    const stop = new Set([
+      "about", "after", "again", "among", "because", "could", "first", "from",
+      "have", "into", "more", "most", "other", "over", "their", "there",
+      "these", "those", "through", "under", "were", "which", "while", "with",
+      "would", "para", "como", "con", "del", "desde", "donde", "entre",
+      "hasta", "pero", "porque", "sobre", "esta", "este", "that", "this",
+      "then", "than", "them", "they", "when", "what", "where"
+    ]);
+    const tokenize = value => String(value || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter(term => term.length >= 5 && !stop.has(term));
+    const frequency = new Map();
+
+    for (const document of index.documents || []) {
+      const terms = new Set([
+        ...tokenize(document.title),
+        ...tokenize(document.description),
+        ...tokenize(document.content)
+      ]);
+      for (const term of terms) frequency.set(term, (frequency.get(term) || 0) + 1);
+    }
+
+    const candidates = [];
+    const total = Math.max(1, (index.documents || []).length);
+    for (const document of index.documents || []) {
+      const titleTerms = new Set(tokenize(document.title));
+      const descriptionTerms = new Set(tokenize(document.description));
+      const contentCounts = new Map();
+      for (const term of tokenize(document.content)) {
+        contentCounts.set(term, (contentCounts.get(term) || 0) + 1);
+      }
+      let url;
+      try {
+        url = new URL(document.url);
+      } catch {
+        continue;
+      }
+      const pathParts = url.pathname.split("/").filter(Boolean);
+      if (pathParts.length < 2) continue;
+
+      for (const [term, count] of contentCounts) {
+        const documentFrequency = frequency.get(term) || 0;
+        if (count !== 1 || titleTerms.has(term) || descriptionTerms.has(term) ||
+            documentFrequency < 1 || documentFrequency > 8) continue;
+
+        let score = Math.log(1 + (total - documentFrequency + 0.5) / (documentFrequency + 0.5)) * 0.75 + 2.5 + 1.6;
+        if (pathParts.length < 3 && !/\d{4}/.test(document.url)) score -= 2.2;
+        if (/\/(about|people|legal|mentions-legales|contact|tag|author|category)(\/|$)/i.test(document.url)) score -= 6;
+        if (score < 0.9) continue;
+
+        candidates.push({ term, title: document.title, url: document.url, frequency: documentFrequency });
+      }
+    }
+
+    candidates.sort((a, b) => a.frequency - b.frequency || a.term.localeCompare(b.term));
+    return candidates[0] || null;
+  });
+
+  expect(candidate, "the current index should contain a searchable body-only term").not.toBeNull();
+  await page.locator("#query").fill(candidate.term);
+  await page.locator("#search-form").evaluate(form => form.requestSubmit());
+  await expect(page).toHaveURL(url =>
+    url.pathname.endsWith("/search/") && url.searchParams.get("q") === candidate.term
+  );
+  const result = page.locator("#results a").filter({ hasText: candidate.title }).first();
+  await expect(result, "the body-only term should find " + candidate.url).toHaveAttribute("href", candidate.url);
+});
+
 test("general searches recover title terms from prefixes and one-character typos", async ({ page }) => {
   const candidate = await page.evaluate(async () => {
     const response = await fetch("./search-index.json", { cache: "no-store" });
