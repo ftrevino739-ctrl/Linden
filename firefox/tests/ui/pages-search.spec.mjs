@@ -389,7 +389,6 @@ test("multiword searches require relevant title or nearby body terms from the re
       .split(/[^\p{L}\p{N}]+/u)
       .filter(term => term.length >= 5 && !stop.has(term)))];
     const titleFrequency = new Map();
-    const titleFrequency = new Map();
     for (const document of index.documents || []) {
       for (const term of tokenize(document.title)) {
         titleFrequency.set(term, (titleFrequency.get(term) || 0) + 1);
@@ -560,9 +559,9 @@ test("general searches recover title terms from prefixes and one-character typos
     const index = await response.json();
     const tokens = value => String(value || "")
       .normalize("NFD")
-      .replace(/[\\u0300-\\u036f]/g, "")
+      .replace(/[\u0300-\\u036f]/g, "")
       .toLowerCase()
-      .split(/[^\\p{L}\\p{N}]+/u)
+      .split(/[^\p{L}\p{N}]+/u)
       .filter(Boolean);
     const titleFrequency = new Map();
     for (const document of index.documents || []) {
