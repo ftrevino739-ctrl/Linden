@@ -563,46 +563,129 @@ test("general searches recover title terms from prefixes and one-character typos
       .toLowerCase()
       .split(/[^\p{L}\p{N}]+/u)
       .filter(Boolean);
-    const titleFrequency = new Map();
-    for (const document of index.documents || []) {
-      for (const term of new Set(tokens(document.title))) {
-        titleFrequency.set(term, (titleFrequency.get(term) || 0) + 1);
-      }
-    }
-    const candidates = [];
-    for (const document of index.documents || []) {
-      let url;
-      try { url = new URL(document.url); } catch { continue; }
-      const pathParts = url.pathname.split("/").filter(Boolean);
-      if (pathParts.length < 3 || String(document.content || "").length < 300) continue;
-      for (const term of new Set(tokens(document.title))) {
-        if (term.length >= 8 && titleFrequency.get(term) === 1) {
-          candidates.push({ term, url: document.url });
+    const oneEditApart = (left, right) => {
+      if (Math.abs(left.length - right.length) > 1) return false;
+      let i = 0;
+      let j = 0;
+      let edits = 0;
+      while (i < left.length && j < right.length) {
+        if (left[i] === right[j]) {
+          i++;
+          j++;
+          continue;
+        }
+        if (++edits > 1) return false;
+        if (left.length > right.length) i++;
+        else if (right.length > left.length) j++;
+        else {
+          i++;
+          j++;
         }
       }
+      if (i < left.length || j < right.length) edits++;
+      return edits <= 1;
+    };
+
+    const titleFrequency = new Map();
+    const documentFrequency = new Map();
+    const vocabulary = new Set();
+    for (const document of index.documents || []) {
+      const titleTerms = new Set(tokens(document.title));
+      for (const term of titleTerms) {
+        titleFrequency.set(term, (titleFrequency.get(term) || 0) + 1);
+      }
+      const documentTerms = new Set([
+        ...titleTerms,
+        ...tokens(document.description),
+        ...tokens(document.content)
+      ]);
+      for (const term of documentTerms) {
+        vocabulary.add(term);
+        documentFrequency.set(term, (documentFrequency.get(term) || 0) + 1);
+      }
     }
-    return candidates.slice(0, 12);
+
+    const candidates = [];
+    for (const document of index.documents || []) {
+      if (String(document.content || "").length < 300) continue;
+      let url;
+      try {
+        url = new URL(document.url);
+      } catch {
+        continue;
+      }
+      if (!["http:", "https:"].includes(url.protocol)) continue;
+
+      for (const term of new Set(tokens(document.title))) {
+        if (term.length < 8 || titleFrequency.get(term) !== 1) continue;
+        if (documentFrequency.get(term) > 8) continue;
+        // These are deliberate search aliases in app.js, not independent typo fixtures.
+        if (term === "tourism" || /^(?:smart)?phones?$/.test(term)) continue;
+
+        const prefix = term.slice(0, -2);
+        const typo = term[0] === "x"
+          ? "z" + term.slice(1)
+          : "x" + term.slice(1);
+        const prefixMatches = [...vocabulary].filter(word => word.startsWith(prefix));
+        const typoMatches = [...vocabulary].filter(word =>
+          Math.min(word.length, typo.length) >= 6 && oneEditApart(typo, word)
+        );
+        // Avoid ambiguous fixtures that can be pushed out of the visible result window.
+        if (prefixMatches.length !== 1 || prefixMatches[0] !== term) continue;
+        if (typoMatches.length !== 1 || typoMatches[0] !== term) continue;
+
+        candidates.push({
+          term,
+          url: new URL(document.url).href,
+          documentFrequency: documentFrequency.get(term) || 0
+        });
+      }
+    }
+
+    candidates.sort((a, b) =>
+      a.documentFrequency - b.documentFrequency ||
+      b.term.length - a.term.length ||
+      a.url.localeCompare(b.url)
+    );
+    return candidates.slice(0, 24);
   });
-  expect(candidates.length, "the live index should contain distinctive title tokens on substantive pages").toBeGreaterThan(0);
+
+  expect(
+    candidates.length,
+    "the live index should contain an unambiguous real title term for prefix and typo recovery"
+  ).toBeGreaterThan(0);
+  console.log("Dynamically selected prefix/typo fixtures:", JSON.stringify(candidates));
 
   let recovered = null;
   for (const candidate of candidates) {
-    const prefix = candidate.term.slice(0, candidate.term.length - 2);
+    const prefix = candidate.term.slice(0, -2);
     const typo = candidate.term[0] === "x"
       ? "z" + candidate.term.slice(1)
       : "x" + candidate.term.slice(1);
-    const results = [];
-    for (const query of [prefix, typo]) {
+    const queries = [prefix, typo];
+    const matches = [];
+
+    for (const query of queries) {
       await page.goto("search/?q=" + encodeURIComponent(query));
-      results.push(await page.locator("#results a").evaluateAll(
-        (links, expectedUrl) => links.some(link => link.href === expectedUrl),
+      const found = await page.locator("#results a").evaluateAll(
+        (links, expectedUrl) => {
+          const expected = new URL(expectedUrl).href;
+          return links.some(link => new URL(link.href).href === expected);
+        },
         candidate.url
-      ));
+      );
+      matches.push(found);
     }
-    if (results.every(Boolean)) {
-      recovered = { ...candidate, prefix, typo };
+
+    if (matches.every(Boolean)) {
+      recovered = { term: candidate.term, prefix, typo, url: candidate.url };
       break;
     }
   }
-  expect(recovered, "Linden should recover at least one real indexed title through both prefix and one-character typo matching").not.toBeNull();
+
+  expect(
+    recovered,
+    "Linden should recover one real indexed title through both prefix and one-character typo matching"
+  ).not.toBeNull();
+  console.log("Prefix and typo recovery passed:", JSON.stringify(recovered));
 });
