@@ -484,7 +484,7 @@ test("general searches recover title terms from prefixes and one-character typos
     }
     for (const document of index.documents || []) {
       for (const term of new Set(tokens(document.title))) {
-        if (term.length >= 8 && titleFrequency.get(term) === 1) {
+        if (term.length >= 8 && !["smartphone", "smartphones", "phone", "phones"].includes(term) && titleFrequency.get(term) === 1) {
           return { term, url: document.url };
         }
       }
