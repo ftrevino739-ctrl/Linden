@@ -1,0 +1,7 @@
+{
+  "repository": "https://github.com/mozilla-firefox/firefox.git",
+  "track": "release",
+  "revision": "cfabd7d1dce32dfd3e36eb09027f2d5d311e852f",
+  "version": "162.0",
+  "verified_at": "2026-12-07"
+}

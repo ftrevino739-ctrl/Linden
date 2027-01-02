@@ -1,0 +1,481 @@
+name: Linden Web Preview (GitHub Pages) # Excludes Wikipedia from all indexed results
+
+on:
+  push:
+    branches:
+      - main
+      - feature/rust-os-integration
+    paths:
+      - "web-demo/**"
+      - "firefox/search-engine/gateway/crawler.mjs"
+      - "firefox/search-engine/gateway/compact-index.mjs"
+      - "firefox/search-engine/gateway/crawl-discovery.mjs"
+      - "firefox/search-engine/gateway/crawl-safety.mjs"
+      - "firefox/search-engine/gateway/seeds.txt"
+      - "firefox/search-engine/gateway/redirect-hosts.txt"
+      - "firefox/tests/ui/**"
+      - "firefox/search-engine/gateway/html-content.mjs"
+      - "firefox/tests/crawler-content.test.mjs"
+      - "firefox/tests/index-refresh.test.mjs"
+      - "firefox/tests/compact-index.test.mjs"
+      - ".github/workflows/pages-preview.yml"
+  pull_request:
+    branches:
+      - feature/rust-os-integration
+  workflow_dispatch:
+  schedule:
+    - cron: '17 7 * * *'
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: linden-pages-${{ github.head_ref || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Validate static web preview
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[linden-index]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out Linden
+        uses: actions/checkout@v4
+        with:
+          # Resolve the latest branch head when a queued crawl begins; a previous run may
+          # have committed a refreshed index after this workflow event was created.
+          ref: ${{ github.event_name == 'pull_request' && github.head_ref || github.ref_name }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Test readable HTML content extraction
+        run: node --test firefox/tests/crawler-content.test.mjs
+      - name: Test indexed-content refresh scheduling
+        run: node --test firefox/tests/index-refresh.test.mjs
+      - name: Test Linden index capacity
+        run: node --test firefox/tests/compact-index.test.mjs
+      - name: Restore the index stored in the repository
+        run: |
+          set -euo pipefail
+          mkdir -p .linden-data firefox/search-engine/gateway/state
+          if [ -s web-demo/search-index.json ]; then
+            cp web-demo/search-index.json .linden-data/index.json
+          fi
+          if [ -s firefox/search-engine/gateway/state/crawl-queue.json ]; then
+            cp firefox/search-engine/gateway/state/crawl-queue.json .linden-data/crawl-queue.json
+          fi
+      - name: Crawl pages into Linden's own index
+        env:
+          LINDEN_INDEX_PATH: ${{ github.workspace }}/.linden-data/index.json
+          LINDEN_QUEUE_PATH: ${{ github.workspace }}/.linden-data/crawl-queue.json
+          LINDEN_SEEDS_PATH: ${{ github.workspace }}/firefox/search-engine/gateway/seeds.txt
+          LINDEN_CRAWL_MAX_PAGES: 140
+          LINDEN_CRAWL_MAX_PER_HOST: 6
+          LINDEN_CRAWL_BUDGET_MS: 900000
+          LINDEN_INDEX_MAX_DOCS: 1200
+          LINDEN_EXCLUDED_HOSTS: wikipedia.org,fundeu.es
+        run: |
+          set -euo pipefail
+          mkdir -p .linden-data web-demo
+          if [ -s web-demo/search-index.json ]; then
+            cp web-demo/search-index.json .linden-data/previous-index.json
+          fi
+          set +e
+          node firefox/search-engine/gateway/crawler.mjs
+          crawl_status=$?
+          set -e
+          if [ "$crawl_status" -ne 0 ]; then
+            echo "Crawler exited $crawl_status. A valid previous index will be kept."
+          fi
+          node --input-type=module - <<'KEEP'
+          import fs from 'node:fs';
+          const currentPath = process.env.LINDEN_INDEX_PATH;
+          const previousPath = '.linden-data/previous-index.json';
+          const readDocs = (file) => {
+            try { return JSON.parse(fs.readFileSync(file, 'utf8')).documents || []; }
+            catch { return null; }
+          };
+          const current = readDocs(currentPath);
+          if (current && current.length) process.exit(0);
+          const previous = readDocs(previousPath);
+          if (!previous || !previous.length) {
+            console.error('Linden index is empty and there is no previous index to keep.');
+            process.exit(1);
+          }
+          fs.copyFileSync(previousPath, currentPath);
+          console.log('Kept previous Linden index:', previous.length);
+          KEEP
+          node firefox/search-engine/gateway/compact-index.mjs
+          cp "$LINDEN_INDEX_PATH" web-demo/search-index.json
+          mkdir -p firefox/search-engine/gateway/state
+          cp "$LINDEN_QUEUE_PATH" firefox/search-engine/gateway/state/crawl-queue.json
+          python3 -m json.tool web-demo/search-index.json > /dev/null
+          node --input-type=module - <<'NODE'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const index = JSON.parse(fs.readFileSync('web-demo/search-index.json', 'utf8'));
+          const app = fs.readFileSync('web-demo/app.js', 'utf8');
+          assert.ok(Array.isArray(index.documents), 'Linden index must contain a documents array');
+          assert.ok(index.documents.length > 0, 'Search smoke test failed: crawler produced an empty Linden index');
+          assert.equal(index.contentExtractorVersion, 4, 'Linden index must record the current readable-content extractor version');
+          const persistedQueue = JSON.parse(fs.readFileSync('firefox/search-engine/gateway/state/crawl-queue.json', 'utf8'));
+          assert.equal(index.crawl?.pending, persistedQueue.queue.length,
+            'Index crawl.pending must match the queue actually persisted after compaction');
+          assert.equal(index.crawl?.rememberedUrls, persistedQueue.seen.length,
+            'Index crawl.rememberedUrls must match the persisted seen set');
+          assert.equal(index.crawl?.pendingSitemaps, persistedQueue.sitemapQueue.length,
+            'Index crawl.pendingSitemaps must match the persisted sitemap queue');
+          assert.ok(!index.documents.some(document => /(^|\.)wikipedia\.org$/i.test(new URL(document.url).hostname)), 'Wikipedia must never appear in Linden search results');
+          for (const document of index.documents) {
+            assert.ok(/^https:\/\//.test(document.url), 'Indexed URLs must use HTTPS');
+            assert.ok(document.title && document.content, 'Indexed documents need a title and searchable content');
+          }
+          const start = app.indexOf('const normalize=');
+          const end = app.indexOf('function resultCard(', start);
+          assert.ok(start >= 0 && end > start, 'Could not extract Linden search ranking function');
+          const { rank, tokens } = new Function(app.slice(start, end) + '\nreturn { rank, tokens };')();
+          let sample = null;
+          let query = '';
+          let matches = [];
+          for (const document of index.documents) {
+            for (const term of tokens(document.title)) {
+              const candidateMatches = rank(term, index.documents, false);
+              if (candidateMatches.some(result => result.document.url === document.url)) {
+                sample = document;
+                query = term;
+                matches = candidateMatches;
+                break;
+              }
+            }
+            if (sample) break;
+          }
+          assert.ok(sample && query, 'Could not find a real indexed page that Linden can retrieve by a title term');
+          assert.ok(matches.some(result => result.document.url === sample.url), 'Linden search did not return the selected indexed page for query: ' + query);
+          console.log('Live-index ranking smoke test:', JSON.stringify({ query, title: sample.title, url: sample.url }));
+          const shortTermFixture = [{
+            title: 'AI and JavaScript',
+            url: 'https://example.test/ai-javascript',
+            description: 'AI tools and JS development',
+            content: 'Artificial intelligence and JavaScript development.',
+            images: []
+          }];
+          for (const shortQuery of ['AI', 'JS']) {
+            const shortMatches = rank(shortQuery, shortTermFixture, false);
+            assert.equal(shortMatches.length, 1, 'Linden must preserve useful short technical terms: ' + shortQuery);
+            assert.equal(shortMatches[0].document.url, 'https://example.test/ai-javascript');
+          }
+          assert.equal(rank('en', shortTermFixture, false).length, 0, 'Common two-letter stop words must not become noisy queries');
+          const multiTermShortMatches = rank('JS development', shortTermFixture, false);
+          assert.equal(multiTermShortMatches.length, 1, 'JS abbreviation must also work in multi-term searches');
+          assert.equal(multiTermShortMatches[0].document.url, 'https://example.test/ai-javascript');
+          const broadSearchFixture = [{
+            title: 'Research report',
+            url: 'https://example.test/research/climate/coastal-climate',
+            description: 'Coastal data and marine systems',
+            content: 'Climate patterns and ocean observations.',
+            images: []
+          }];
+          const broadSearchMatches = rank('coastal climate adaptation', broadSearchFixture, false);
+          assert.equal(broadSearchMatches.length, 1,
+            'General multi-word queries must return relevant partial matches from descriptions and content');
+          assert.equal(broadSearchMatches[0].partial, true,
+            'Incomplete multi-word matches must remain clearly marked as partial results');
+          assert.equal(rank('coastal astronomy adaptation', broadSearchFixture, false).length, 0,
+            'A single weak token must not create noisy partial results for a multi-word query');
+          const titleFallbackFixture = [{
+            title: 'JavaScript Developer Guide',
+            url: 'https://example.test/guides/javascript/developer',
+            description: 'A guide for software developers',
+            content: 'A practical introduction to the JavaScript language.',
+            images: []
+          }, ...Array.from({ length: 99 }, (_, index) => ({
+            title: 'Unrelated Reference ' + index,
+            url: 'https://example.test/reference/' + index,
+            description: 'General reference material',
+            content: 'A separate reference page without the target term.',
+            images: []
+          }))];
+          const titleFallbackMatches = rank('javascript tutorial', titleFallbackFixture, false);
+          assert.ok(titleFallbackMatches.some(result =>
+            result.document.url === 'https://example.test/guides/javascript/developer' && result.partial
+          ), 'A rare strong title match must remain discoverable as a partial result');
+          const commonTitleFixture = Array.from({ length: 100 }, (_, index) => ({
+            title: index < 20 ? 'Food Reference ' + index : 'Unrelated Reference ' + index,
+            url: 'https://example.test/common/' + index,
+            description: 'General reference material',
+            content: 'A separate reference page.',
+            images: []
+          }));
+          assert.equal(rank('food tutorial', commonTitleFixture, false).length, 0,
+            'A common title term must not create a partial result when the other query term is absent');
+          const scatteredTermsFixture = [{
+            title: 'Unrelated math puzzle',
+            url: 'https://example.test/research/math/puzzle',
+            description: 'Mathematical finger trick',
+            content: 'Privacy is important. ' + Array(100).fill('mathematics').join(' ') + ' Browser details.',
+            images: []
+          }];
+          assert.equal(rank('browser privacy', scatteredTermsFixture, false).length, 0,
+            'Two body-only terms far apart must not create a false partial result');
+          const phoneQueries = ['smartphone', 'smartphones', 'phone', 'phones'];
+          for (const phoneQuery of phoneQueries) {
+            const phoneMatches = rank(phoneQuery, index.documents, false);
+            assert.ok(phoneMatches.length > 0,
+              'Linden should normalize singular, plural and compound phone terms: ' + phoneQuery);
+            assert.ok(phoneMatches.some(result =>
+              /android|phone/i.test(result.document.title + ' ' + result.document.url + ' ' + result.document.description)),
+              'Phone query returned no Android/phone page: ' + phoneQuery);
+          }
+          console.log('Phone query normalization passed:', phoneQueries.join(', '));
+          const tourismMatches = rank('tourism', index.documents, false);
+          assert.ok(tourismMatches.length > 0, 'Tourism should resolve to first-party travel results');
+          assert.ok(/travel/i.test(tourismMatches[0].document.title + ' ' + tourismMatches[0].document.url),
+            'Tourism should prioritize a travel-specific result over a sponsored campaign page');
+          assert.ok(!tourismMatches.some(result => /\/storyworks\//i.test(result.document.url)),
+            'Sponsored BBC StoryWorks campaign pages must not rank as travel search results');
+          console.log('Tourism relevance check passed:', tourismMatches[0].document.url);
+          const coverageQueries = [
+            'JavaScript', 'CSS', 'HTML', 'Rust', 'Python', 'Linux', 'Debian', 'GitHub',
+            'NASA', 'space exploration', 'climate change', 'renewable energy', 'Ukraine',
+            'Mexico', 'tourism', 'culture', 'science', 'AI', 'JS', 'machine learning',
+            'robotics', 'privacy policy', 'Disney', 'France 24', 'web development',
+            'open source', 'Internet protocol', 'artificial intelligence', 'education',
+            'history', 'health', 'travel', 'technology', 'smartphones', 'cybersecurity',
+            'data science', 'geography', 'JavaScript guide', 'HTML tutorial', 'CSS grid',
+            'Python programming'
+          ];
+          const coverage = coverageQueries.map(query => ({ query, count: rank(query, index.documents, false).length }));
+          const coverageHits = coverage.filter(result => result.count > 0);
+          assert.ok(coverageHits.length >= Math.ceil(coverageQueries.length * 0.9),
+            'Linden real-index query coverage must remain at least 90%: ' + coverageHits.length + '/' + coverageQueries.length);
+          for (const requiredQuery of ['tourism', 'robotics', 'geography']) {
+            assert.ok(rank(requiredQuery, index.documents, false).length > 0,
+              'Linden should retrieve relevant pages for ' + requiredQuery);
+          }
+          console.log('Representative query coverage (non-empty results only; not relevance):', coverageHits.length + '/' + coverageQueries.length,
+            'misses:', coverage.filter(result => result.count === 0).map(result => result.query).join(', '));
+          const holaFixture = [{
+            title: 'Hola, mundo',
+            url: 'https://example.test/hola',
+            description: 'Página de prueba del índice propio de Linden',
+            content: 'Hola desde el índice local de Linden.',
+            images: []
+          }];
+          const holaMatches = rank('hola', holaFixture, false);
+          assert.equal(holaMatches.length, 1, 'Linden Pages ranking failed the deterministic hola query');
+          assert.equal(holaMatches[0].document.url, 'https://example.test/hola');
+          const liveHolaMatches = rank('hola', index.documents, false);
+          if (liveHolaMatches.length === 0) {
+            console.warn('No live results for hola yet; index still valid with real crawled pages.');
+          } else {
+            console.log('hola matches:', liveHolaMatches.length);
+          }
+          const imageDocument = index.documents.find(document => Array.isArray(document.images) && document.images.length);
+          if (imageDocument) {
+            const imageQuery = String(imageDocument.title).trim().split(/\s+/).find(word => word.length > 2);
+            assert.ok(rank(imageQuery, index.documents, true).some(result => result.document.url === imageDocument.url), 'Linden Images vertical failed its smoke test');
+          }
+          console.log(JSON.stringify({ indexedPages: index.documents.length, sampleQuery: query, sampleResult: sample.url, holaResults: liveHolaMatches.length, imageDocuments: index.documents.filter(document => document.images?.length).length }));
+          NODE
+      - name: Validate web assets
+        run: |
+          set -euo pipefail
+          test -s web-demo/index.html
+          test -s web-demo/search/index.html
+          test -s web-demo/styles.css
+          test -s web-demo/app.js
+          test -s web-demo/sw.js
+          test -s web-demo/search-index.json
+          test -s web-demo/news.json
+          test -s web-demo/manifest.webmanifest
+          test -s web-demo/assets/linden-drop.svg
+          node --check web-demo/app.js
+          node --check web-demo/sw.js
+          grep -Fq 'caches.match(request)' web-demo/sw.js
+          grep -Fq 'requestUrl.pathname.endsWith("/search-index.json")' web-demo/sw.js
+          python3 -m json.tool web-demo/manifest.webmanifest > /dev/null
+          grep -Fq 'linden-icon-192.png' web-demo/manifest.webmanifest
+          grep -Fq 'linden-icon-512.png' web-demo/manifest.webmanifest
+          grep -Fq 'linden-icon-180.png' web-demo/index.html
+          grep -Fq '?q=' web-demo/README.md
+          grep -Fq 'rel="manifest"' web-demo/index.html
+          grep -Fq 'serviceWorker.register' web-demo/app.js
+          grep -Fq 'id="search-form"' web-demo/index.html
+          grep -Fq 'id="browser"' web-demo/index.html
+          grep -Fq 'id="browser-frame"' web-demo/index.html
+          grep -Fq 'sandbox="allow-forms allow-scripts allow-popups allow-downloads"' web-demo/index.html
+          grep -Fq 'function openBrowser(' web-demo/app.js
+          grep -Fq 'results.addEventListener("click",openPageLink)' web-demo/app.js
+          grep -Fq 'src="../app.js"' web-demo/search/index.html
+          grep -Fq 'href="../styles.css"' web-demo/search/index.html
+          grep -Fq 'id="query"' web-demo/index.html
+          grep -Fq 'id="search-tools"' web-demo/index.html
+          grep -Fq 'data-category="images"' web-demo/index.html
+          grep -Fq 'fetch(assetRoot+"search-index.json"' web-demo/app.js
+          grep -Fq 'rank(query,documents' web-demo/app.js
+          ! grep -Eqi 'mojeek|qwant|searxng|brave\\.com/search|google\\.com/search|bing\\.com/search' web-demo/index.html web-demo/app.js
+          grep -Fq 'Linden' web-demo/index.html
+          ! grep -Eqi 'wikipedia' firefox/search-engine/gateway/seeds.txt firefox/search-engine/gateway/redirect-hosts.txt
+          grep -Fq '"documents"' web-demo/search-index.json
+          python3 -m json.tool web-demo/news.json > /dev/null
+          grep -Fq 'id="news-list"' web-demo/index.html
+          grep -Fq 'id="news-heading"' web-demo/index.html
+          grep -Fq 'fetch(assetRoot+"news.json"' web-demo/app.js
+          grep -Fq '"stories"' web-demo/news.json
+          ! grep -Eqi 'recent|shortcut|UN NUEVO PUNTO|punto de partida|Búsqueda disponible' web-demo/index.html
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          class Check(HTMLParser):
+              def error(self, message):
+                  raise RuntimeError(message)
+          parser = Check()
+          parser.feed(Path("web-demo/index.html").read_text(encoding="utf-8"))
+          print("Linden web preview HTML parsed successfully.")
+          PY
+      - name: Generate square PNG icons for browser installation
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
+          convert -background '#0d0e10' -density 600 web-demo/assets/linden-drop.svg -resize '60%x70%' -gravity center -extent 512x512 PNG32:web-demo/assets/linden-icon-512.png
+          convert web-demo/assets/linden-icon-512.png -resize 192x192 PNG32:web-demo/assets/linden-icon-192.png
+          convert web-demo/assets/linden-icon-512.png -resize 180x180 PNG32:web-demo/assets/linden-icon-180.png
+          test -s web-demo/assets/linden-icon-180.png
+          test -s web-demo/assets/linden-icon-192.png
+          test -s web-demo/assets/linden-icon-512.png
+          test "$(identify -format '%wx%h' web-demo/assets/linden-icon-180.png)" = "180x180"
+          test "$(identify -format '%wx%h' web-demo/assets/linden-icon-192.png)" = "192x192"
+          test "$(identify -format '%wx%h' web-demo/assets/linden-icon-512.png)" = "512x512"
+
+      - name: Set up Node for Pages browser tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Run Linden Pages Firefox end-to-end tests
+        working-directory: firefox/tests/ui
+        run: |
+          set -euo pipefail
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps firefox
+          npx playwright test --config=pages.config.mjs
+      - name: Save Linden Pages browser report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linden-pages-firefox-e2e
+          path: |
+            firefox/tests/ui/test-results-pages/
+            firefox/tests/ui/playwright-report-pages/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Save the index back into the repository
+        if: github.event_name != 'pull_request'
+        run: |
+          set -euo pipefail
+          git config user.name "linden-bot"
+          git config user.email "41898282+linden-bot@users.noreply.github.com"
+          git add web-demo/search-index.json firefox/search-engine/gateway/state/crawl-queue.json
+          if git diff --cached --quiet; then
+            echo "Index unchanged."
+            exit 0
+          fi
+          git commit -m "Update Linden search index [linden-index]"
+
+          # Crawl time is longer than a normal source edit. Rebase the generated
+          # index commit on the newest branch tip before pushing; never force-push.
+          branch="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
+          pushed=0
+          for attempt in 1 2 3; do
+            git fetch origin "$branch"
+            git rebase "origin/$branch"
+            if git push origin "HEAD:$branch"; then
+              pushed=1
+              break
+            fi
+            echo "Branch advanced during index publication (attempt $attempt); retrying after rebase."
+            sleep 2
+          done
+          test "$pushed" = "1"
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: web-demo
+
+  deploy:
+    name: Publish Linden Web Preview
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Check the published Linden Pages files
+        id: verify
+        run: |
+          set -euo pipefail
+          base="https://ftrevino739-ctrl.github.io/Linden"
+          root_code="$(curl -s -o /dev/null -w '%{http_code}' "$base/app.js")"
+          if [ "$root_code" = "200" ]; then
+            live="$base"
+          else
+            echo "Pages source is still the branch root, so /Linden/app.js is ${root_code}."
+            echo "The files that are actually published are under /Linden/web-demo/."
+            live="$base/web-demo"
+          fi
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          for _ in 1 2 3 4 5 6 7 8; do
+            if curl -fsSL "$live/sw.js" -o "$tmp/sw.js" && grep -Fq 'linden-pages-shell-v12' "$tmp/sw.js"; then
+              break
+            fi
+            sleep 15
+          done
+          grep -Fq 'linden-pages-shell-v12' "$tmp/sw.js"
+          curl -fsSL "$live/app.js" -o "$tmp/app.js"
+          grep -Fq 'function rank(' "$tmp/app.js"
+          grep -Fq 'function loadNews(' "$tmp/app.js"
+          curl -fsSL "$live/news.json" -o "$tmp/news.json"
+          python3 -c 'import json,sys; data=json.load(open(sys.argv[1])); assert data.get("stories")' "$tmp/news.json"
+          curl -fsSL "$live/styles.css" -o "$tmp/styles.css"
+          grep -Fq 'partial-heading' "$tmp/styles.css"
+          test "$(curl -fsSL -o /dev/null -w '%{http_code}' "$live/")" = "200"
+          test "$(curl -fsSL -o /dev/null -w '%{http_code}' "$live/search/?q=technology")" = "200"
+          curl -fsSL "$live/search-index.json" -o "$tmp/search-index.json"
+          python3 -c 'import json,sys; index=json.load(open(sys.argv[1])); docs=index.get("documents") or []; assert docs and all("wikipedia.org" not in doc["url"] for doc in docs); print(len(docs), index.get("updatedAt"))' "$tmp/search-index.json"
+          echo "base_url=${live}/" >> "$GITHUB_OUTPUT"
+      - name: Check out Linden Pages browser tests
+        uses: actions/checkout@v4
+        with:
+          ref: feature/rust-os-integration
+      - name: Set up Node for published Pages browser tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Install Playwright Firefox for published Pages
+        working-directory: firefox/tests/ui
+        run: |
+          set -euo pipefail
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps firefox
+      - name: Run Firefox tests against published Linden Pages
+        working-directory: firefox/tests/ui
+        env:
+          LINDEN_PAGES_BASE_URL: ${{ steps.verify.outputs.base_url }}
+        run: |
+          set -euo pipefail
+          npx playwright test --config=pages.config.mjs
+      - name: Save published Pages browser report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linden-pages-live-firefox-e2e
+          path: |
+            firefox/tests/ui/test-results-pages/
+            firefox/tests/ui/playwright-report-pages/
+          if-no-files-found: warn
+          retention-days: 14

@@ -5,6 +5,8 @@ script_directory="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repository_root="$(cd -- "${script_directory}/../.." && pwd)"
 source_directory="${1:-${HOME}/mozilla-source/firefox}"
 
+bash "${script_directory}/sync-source.sh" "${source_directory}"
+
 if [[ ! -f "${source_directory}/mach" ]]; then
   printf 'Firefox source was not found at %s\n' "${source_directory}" >&2
   printf 'Run Mozilla bootstrap.py first, then pass the resulting firefox source directory to this script.\n' >&2

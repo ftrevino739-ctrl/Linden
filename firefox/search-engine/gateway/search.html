@@ -1,159 +1,35 @@
 <!doctype html>
-<html lang="es-MX">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Buscar | Linden</title>
+<html lang="es-MX"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101113"><title>Linden Search</title>
 <style>
-:root{color-scheme:dark;font:16px/1.5 "Segoe UI",system-ui,sans-serif;background:#101113;color:#e8e8e8}
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:#101113}
-main{width:min(1040px,calc(100% - 36px));margin:0 auto;padding:42px 0 72px}
-.brand{margin:0 0 24px;color:#d6c18d;font-size:14px;letter-spacing:.08em}
-form{display:flex;gap:8px;padding:7px;border:1px solid #3a3b3f;border-radius:14px;background:#1b1c1f}
-input{min-width:0;flex:1;padding:11px 13px;border:0;outline:0;background:transparent;color:inherit;font:inherit}
-button{padding:9px 14px;border:1px solid #45464a;border-radius:9px;background:#292a2e;color:#ededed;font:inherit;cursor:pointer}
-button:hover{background:#34353a}
-nav{display:flex;gap:22px;overflow-x:auto;margin:21px 0 25px;border-bottom:1px solid #303136}
-nav button{flex:none;padding:0 1px 11px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:#a5a6ac}
-nav button[aria-pressed=true]{border-bottom-color:#b99a58;color:#f0e5c8}
-#status{min-height:24px;margin:12px 0;color:#a5a6ac;font-size:13px}
-#results{max-width:850px}
-.image-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;max-width:1040px}.image-card{min-width:0;color:inherit;text-decoration:none}.image-card img{display:block;width:100%;height:145px;object-fit:cover;border-radius:7px;background:#202125}.image-card span{display:block;margin-top:6px;color:#d7d8dc;font-size:13px;line-height:1.4}.image-card small{display:block;margin-top:3px;color:#92949c;font-size:11px}@media(max-width:700px){.image-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.result{padding:17px 0;border-bottom:1px solid #292a2e}
-.result a{color:#e3d2a8;text-decoration:none;font-size:18px}
-.result a:hover{text-decoration:underline}
-.url,.meta{margin-top:4px;color:#9b9da4;font-size:12px;overflow-wrap:anywhere}
-.result p{margin:8px 0 0;color:#c1c2c7}
-.product{display:grid;grid-template-columns:112px 1fr;gap:15px;align-items:start}
-.product img{width:112px;height:112px;object-fit:contain;border-radius:8px;background:#202125}
-.map-result{display:block;padding:14px 0;border-bottom:1px solid #292a2e;color:inherit;text-decoration:none}
-.map-result strong{display:block;color:#e3d2a8;font-size:16px;font-weight:500}
-.map-result p{margin:5px 0;color:#b6b7bd;font-size:13px}
-.map-result small{color:#9b9da4}
-.map-frame{width:100%;height:320px;margin:8px 0 18px;border:1px solid #393a3e;border-radius:10px;background:#1c1d20}
-.empty{padding:25px 0;color:#a5a6ac}
-@media(max-width:560px){main{padding-top:28px}.product{grid-template-columns:84px 1fr}.product img{width:84px;height:84px}nav{gap:17px}}
-</style>
-</head>
-<body><main>
-<div class="brand">Linden</div>
-<form id="form"><input id="q" name="q" type="search" placeholder="Buscar en la web" autocomplete="off" required><button type="submit">Buscar</button></form>
-<nav aria-label="Tipo de búsqueda">
-<button data-category="general" aria-pressed="true">Web</button>
-<button data-category="images" aria-pressed="false">Imágenes</button>
-<button data-category="videos" aria-pressed="false">Vídeos</button>
-<button data-category="news" aria-pressed="false">Noticias</button>
-<button data-category="shopping" aria-pressed="false">Compras</button>
-<button data-category="maps" aria-pressed="false">Mapas</button>
-</nav>
-<div id="status" role="status" aria-live="polite"></div>
-<section id="results" aria-label="Resultados"></section>
-</main>
-<script>
-const form=document.querySelector('#form');
-const input=document.querySelector('#q');
-const status=document.querySelector('#status');
-const results=document.querySelector('#results');
-const tabs=[...document.querySelectorAll('[data-category]')];
-let category='general',request=0;
-function safeExternalUrl(value){
- try{
-  const url=new URL(value);
-  if(!['http:','https:'].includes(url.protocol)||!url.hostname||url.username||url.password)return '';
-  return url.href;
- }catch{return ''}
-}
-function safeImageUrl(value){return safeExternalUrl(value)}
-function safeMapEmbed(value){
- const href=safeExternalUrl(value);
- if(!href)return '';
- const url=new URL(href);
- return url.protocol==='https:'&&url.hostname==='www.openstreetmap.org'&&url.pathname==='/export/embed.html'?url.href:'';
-}
-function node(tag,cls,text){const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el}
-function link(url,title){
- const href=safeExternalUrl(url);
- if(!href)return node('span','link-unavailable',title||'Enlace no disponible');
- const anchor=node('a','',title||href);anchor.href=href;anchor.target='_blank';anchor.rel='noopener noreferrer';return anchor;
-}
-function render(payload){
- results.replaceChildren();
- const items=Array.isArray(payload.results)?payload.results:[];
- if(category==='maps'){
-  const valid=items.filter(item=>safeExternalUrl(item.url));
-  if(!valid.length){results.append(node('p','empty','No se encontraron lugares.'));return}
-  const embed=safeMapEmbed(valid[0].embed);
-  if(embed){const frame=node('iframe','map-frame');frame.src=embed;frame.title='Mapa de resultados';frame.loading='lazy';frame.referrerPolicy='no-referrer';results.append(frame)}
-  for(const item of valid){
-   const row=node('a','map-result');row.href=safeExternalUrl(item.url);row.target='_blank';row.rel='noopener noreferrer';
-   row.append(node('strong','',item.title),node('p','',item.address||''),node('small','',item.type||'OpenStreetMap'));
-   results.append(row);
-  }
-  return;
- }
- if(!items.length){results.append(node('p','empty','No se encontraron resultados.'));return}
- if(category==='images'){
-  const grid=node('div','image-grid');
-  for(const item of items){
-   const href=safeExternalUrl(item.url);
-   const card=link(href,item.title||'Imagen');
-   card.className='image-card';
-   const source=safeImageUrl(item.img_src||item.thumbnail);
-   if(source){const image=node('img');image.src=source;image.alt=item.title||'';image.loading='lazy';card.prepend(image)}
-   const host=href?new URL(href).hostname:'';
-   card.append(node('span','',item.title||'Imagen'),node('small','',item.engine||host));
-   grid.append(card);
-  }
-  results.append(grid);
-  return;
- }
- for(const item of items){
-  const article=node('article','result');
-  if(category==='shopping'){
-   article.classList.add('product');
-   const imageUrl=safeImageUrl(item.image);
-   if(imageUrl){const image=node('img');image.src=imageUrl;image.alt='';image.loading='lazy';article.append(image)}
-   const detail=node('div');
-   detail.append(link(item.url,item.title||'Producto'));
-   const price=Number(item.price);
-   const currency=/^[A-Z]{3}$/.test(item.currency||'')?item.currency:'MXN';
-   let formattedPrice='Precio no disponible';
-   if(Number.isFinite(price)){
-    try{formattedPrice=new Intl.NumberFormat('es-MX',{style:'currency',currency}).format(price)}
-    catch{formattedPrice=new Intl.NumberFormat('es-MX',{maximumFractionDigits:2}).format(price)+' '+currency}
-   }
-   detail.append(node('p','',formattedPrice));
-   detail.append(node('div','meta',[item.condition,item.seller,item.freeShipping?'Envío gratis':''].filter(Boolean).join(' · ')));
-   article.append(detail);
-  }else{
-   article.append(link(item.url,item.title||'Resultado'));
-   article.append(node('div','url',safeExternalUrl(item.url)));
-   if(item.content||item.description)article.append(node('p','',item.content||item.description));
-  }
-  results.append(article);
- }
-}
-async function search(){
- const q=input.value.trim();if(!q)return;
- const id=++request;
- history.replaceState(null,'','?q='+encodeURIComponent(q)+'&category='+category);
- status.textContent='Buscando';results.replaceChildren();
- const endpoint=category==='shopping'?'/api/shopping':category==='maps'?'/api/maps':'/api/search?category='+encodeURIComponent(category);
- try{
-  const response=await fetch(endpoint+(endpoint.includes('?')?'&':'?')+'q='+encodeURIComponent(q));
-  const payload=await response.json();
-  if(!response.ok)throw new Error(payload.error||'No se pudo completar la búsqueda.');
-  if(id!==request)return;
-  status.textContent=(payload.total??payload.results?.length??0)+' resultados · '+(payload.source||'Linden');
-  render(payload);
- }catch(error){if(id===request)status.textContent=error.message}
-}
-form.addEventListener('submit',event=>{event.preventDefault();search()});
-tabs.forEach(tab=>tab.addEventListener('click',()=>{category=tab.dataset.category;tabs.forEach(item=>item.setAttribute('aria-pressed',String(item===tab)));search()}));
-const params=new URLSearchParams(location.search);input.value=params.get('q')||'';
-const requested=params.get('category')||'general';
-if(tabs.some(tab=>tab.dataset.category===requested))category=requested;
-tabs.forEach(tab=>tab.setAttribute('aria-pressed',String(tab.dataset.category===category)));
-if(input.value)search();
+:root{color-scheme:dark;font:15px/1.55 Inter,"Segoe UI",system-ui,sans-serif;background:#101113;color:#e9e7e1;--gold:#c8aa72;--line:rgba(255,255,255,.09)}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#101113}main{width:min(1060px,calc(100% - 48px));margin:0 auto;padding:28px 0 70px}
+header{display:flex;align-items:center;gap:10px;margin-bottom:28px;color:#f1eee7}.mark{width:27px;height:32px;flex:none}.wordmark{font-size:19px;font-weight:650;letter-spacing:-.055em}
+form{display:flex;align-items:center;gap:10px;width:min(760px,100%);min-height:58px;margin:0 auto;padding:6px 8px 6px 19px;border:1px solid rgba(255,255,255,.12);border-radius:999px;background:#1b1c1e;box-shadow:0 10px 34px #0004}
+input{min-width:0;flex:1;border:0;outline:0;background:transparent;color:#f1eee7;font:inherit}
+button{padding:10px 17px;border:1px solid #c8aa7233;border-radius:999px;background:#c8aa721f;color:#e2c991;font:inherit;cursor:pointer}button:hover{background:#c8aa7233}
+nav{display:flex;gap:24px;width:min(760px,100%);margin:25px auto 0;border-bottom:1px solid var(--line)}
+nav button{position:relative;padding:0 1px 12px;border:0;border-radius:0;background:transparent;color:#96969a}nav button[aria-pressed=true]{color:#ead8b4}
+nav button[aria-pressed=true]:after{position:absolute;right:0;bottom:-1px;left:0;height:2px;background:var(--gold);content:""}
+#status{width:min(760px,100%);min-height:22px;margin:12px auto;color:#898a8d;font-size:12px}#results{width:min(760px,100%);margin:0 auto}
+.result{padding:17px 0 18px;border-bottom:1px solid var(--line)}.result a{color:#e4d2ad;font-size:17px;text-decoration:none}.result a:hover{text-decoration:underline}
+.url{margin-bottom:5px;color:#a2a49c;font-size:12px;overflow-wrap:anywhere}.result p{margin:7px 0 0;color:#b3b3b0;font-size:13px;line-height:1.6}
+.image-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.image-card{color:inherit;text-decoration:none}
+.image-card img{width:100%;height:130px;object-fit:cover;border-radius:10px;background:#202124}.image-card span{display:block;margin-top:7px;color:#ded6c5;font-size:12px}
+.empty{padding:24px;border:1px solid var(--line);border-radius:14px;color:#a9a8a3;background:#18191b}
+@media(max-width:650px){main{width:calc(100% - 28px);padding-top:22px}.image-grid{grid-template-columns:repeat(2,minmax(0,1fr))}form{min-height:54px}}
+</style></head><body><main>
+<header><svg class="mark" viewBox="0 0 96 112" aria-hidden="true"><defs><linearGradient id="g" x1="18" y1="8" x2="78" y2="104"><stop stop-color="#E7D2A0"/><stop offset=".48" stop-color="#B88D48"/><stop offset="1" stop-color="#80602F"/></linearGradient></defs><path d="M48 5C39 21 13 49 13 73a35 35 0 0 0 70 0C83 49 57 21 48 5Z" fill="url(#g)"/></svg><span class="wordmark">Linden</span></header>
+<form id="form" role="search"><input id="q" type="search" name="q" placeholder="Buscar en el índice de Linden" autocomplete="off" required><button type="submit">Buscar</button></form>
+<nav aria-label="Tipo de resultados"><button type="button" data-category="general" aria-pressed="true">Web</button><button type="button" data-category="images" aria-pressed="false">Imágenes</button></nav>
+<div id="status" role="status" aria-live="polite"></div><section id="results" aria-label="Resultados"></section>
+</main><script>
+const form=document.querySelector("#form"),input=document.querySelector("#q"),status=document.querySelector("#status"),results=document.querySelector("#results"),tabs=[...document.querySelectorAll("[data-category]")];let category="general",request=0;
+function node(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
+function safeUrl(value){try{const u=new URL(value);return ["https:","http:"].includes(u.protocol)&&u.hostname&&!u.username&&!u.password?u.href:""}catch{return ""}}
+async function search(){const q=input.value.trim();if(!q)return;const id=++request;history.replaceState(null,"","?q="+encodeURIComponent(q)+(category==="general"?"":"&category="+category));status.textContent="Buscando en Linden…";results.replaceChildren();try{const response=await fetch("/api/search?category="+category+"&q="+encodeURIComponent(q));const payload=await response.json();if(!response.ok)throw Error(payload.error||"No se pudo consultar el índice.");if(id!==request)return;const items=payload.results||[];status.textContent=(payload.total||0)+" resultados · Índice propio de Linden · "+(payload.index?.documents||0)+" páginas indexadas";if(!items.length){results.append(node("p","empty","No hay coincidencias en el índice de Linden. El rastreador todavía está incorporando páginas."));return}
+if(category==="images"){const grid=node("div","image-grid");for(const item of items){const href=safeUrl(item.url),src=safeUrl(item.img_src||item.thumbnail);if(!href)continue;const a=node("a","image-card");a.href=href;a.rel="noopener noreferrer";if(src){const img=node("img");img.src=src;img.alt=item.title||"";img.loading="lazy";a.append(img)}a.append(node("span","",item.title||href));grid.append(a)}results.append(grid);return}
+for(const item of items){const href=safeUrl(item.url);if(!href)continue;const row=node("article","result"),url=node("div","url",new URL(href).hostname),a=node("a","",item.title||href);a.href=href;a.rel="noopener noreferrer";row.append(url,a,node("p","",item.content||""));results.append(row)}
+}catch(error){if(id===request)status.textContent=error.message}}
+form.addEventListener("submit",e=>{e.preventDefault();search()});tabs.forEach(tab=>tab.addEventListener("click",()=>{category=tab.dataset.category;tabs.forEach(t=>t.setAttribute("aria-pressed",String(t===tab)));search()}));
+const params=new URLSearchParams(location.search);input.value=params.get("q")||"";category=params.get("category")==="images"?"images":"general";tabs.forEach(t=>t.setAttribute("aria-pressed",String(t.dataset.category===category)));if(input.value)search();
 </script></body></html>

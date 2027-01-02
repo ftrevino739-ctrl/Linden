@@ -4,9 +4,10 @@ El punto de partida de Linden es el diseño que ya existe: grafito oscuro, el s�
 
 ## Composición
 
-- Diseña desde las tareas del navegador. La búsqueda, las pestañas, los marcadores, el historial y los permisos importan más que una portada promocional.
+- La página de inicio contiene únicamente la marca Linden y un campo de búsqueda. No añadas titulares, bienvenida, slogans, noticias, accesos rápidos, historial reciente, etiquetas de fuente, badges ni paneles promocionales.
+- Diseña desde las tareas del navegador. La búsqueda, las pestañas, los marcadores, el historial y los permisos importan más que una portada promocional. Mantén los controles de navegación en el marco nativo del navegador.
 - Da jerarquía con alineación, tipo y espacio. No encierres cada grupo dentro de otra tarjeta.
-- Usa paneles translúcidos cuando haya contenido real detrás y el desenfoque ayude a separarlo. En superficies planas, prefiere un fondo sólido.
+- Prefiere superficies sólidas de grafito. Evita brillos decorativos, gradientes, desenfoques y paneles de cristal en la página de inicio.
 - El dorado marca selección, foco o una acción importante. No lo uses como color de relleno en todos los controles.
 - Conserva la marca existente. Los iconos deben venir de los recursos del proyecto o de un sistema consistente; no sustituyas iconos por emoji.
 - Usa imágenes reales disponibles. Si no hay imagen, deja un espacio limpio en lugar de inventar una ilustración.
@@ -22,6 +23,6 @@ El punto de partida de Linden es el diseño que ya existe: grafito oscuro, el s�
 
 ## Revisión visual
 
-Prueba la página de inicio en Firefox a 1440 × 1000 y 390 × 844. Revisa también el estado de resultados, el historial, los estados vacíos y la interfaz cuando el servicio de búsqueda no responde. Guarda capturas de ambas anchuras en CI y compara el resultado después de cada cambio importante.
+Prueba la página de inicio en Firefox a 1440 × 1000 y 390 × 844. Comprueba que solo muestre la marca y el buscador; después revisa los resultados, enlaces inseguros y el estado cuando el servicio de búsqueda no responde. Guarda capturas de ambas anchuras en CI y compara el resultado después de cada cambio importante.
 
 No des por revisada una interfaz por mirar el CSS. La captura debe proceder de la página renderizada.

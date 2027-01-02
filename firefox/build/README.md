@@ -2,7 +2,9 @@
 
 Linden uses Mozilla Firefox as its browser application and Gecko as its page engine. The files in this directory prepare a Mozilla source checkout; they do not contain a forked Gecko engine or a compiled Linden browser.
 
-Use Mozilla's official bootstrap process to obtain the source and host-specific dependencies. The source-preparation scripts then create `browser/branding/linden` from Mozilla's unbranded branding directory, apply the Linden display name and bundle identifier, generate platform icons from the gold-drop SVG, and copy the Linden `mozconfig`.
+The build input is pinned in `source-lock.json`: official Firefox release source, version `162.0`, commit `cfabd7d1dce32dfd3e36eb09027f2d5d311e852f`. The exact commit matters because Artifact Mode downloads native components intended for the source revision being built. Update this lock deliberately when Linden moves to another Mozilla release; do not use an unpinned branch head for release builds.
+
+Use Mozilla's official bootstrap process to obtain the source and host-specific dependencies. The source-synchronization scripts verify that the checkout matches the pinned commit and version before preparation. They refuse to replace tracked local edits. The preparation scripts then create `browser/branding/linden` from Mozilla's unbranded branding directory, apply the Linden display name and bundle identifier, generate platform icons from the gold-drop SVG, and copy the Linden `mozconfig`.
 
 ## Build requirements
 
@@ -14,7 +16,7 @@ Mozilla currently documents these minimum host requirements:
 | 64-bit Linux | 30 GB | 8 GB recommended |
 | Recent macOS | 30 GB | 8 GB recommended |
 
-A full source build downloads and compiles a large codebase. The first build can take hours. Keep the source checkout and build output on a local disk with enough free space. Install ImageMagick 7 and ensure its `magick` command is on `PATH`; the branding step uses it to generate PNG, ICO and ICNS assets. On macOS, the script also uses Xcode's `actool` to compile a Linden `Assets.car` from the same drop artwork instead of retaining Mozilla's upstream app-icon catalog.
+The normal desktop pipeline uses Mozilla Artifact Mode: it compiles Linden's browser chrome, branding, JavaScript, CSS and application resources from the pinned source, while downloading the matching native Gecko components built by Mozilla. This keeps the build practical on supported CI runners. A full source build is still required when changing compiled Gecko C, C++ or Rust code; it downloads and compiles a much larger codebase and can take hours. Keep the source checkout and build output on a local disk with enough free space. Install ImageMagick 7 and ensure its `magick` command is on `PATH`; the branding step uses it to generate PNG, ICO and ICNS assets. On macOS, the script also uses Xcode's `actool` to compile a Linden `Assets.car` from the same drop artwork instead of retaining Mozilla's upstream app-icon catalog.
 
 Official guides:
 - [Windows build guide](https://firefox-source-docs.mozilla.org/setup/windows_build.html)
@@ -27,19 +29,18 @@ Official guides:
 1. Install MozillaBuild using the [Mozilla Windows guide](https://firefox-source-docs.mozilla.org/setup/windows_build.html).
 2. Install [ImageMagick 7 for Windows](https://imagemagick.org/script/download.php#windows) and ensure `magick.exe` is on `PATH`.
 3. Start the MozillaBuild shell with `C:\mozilla-build\start-shell.bat`.
-4. In the MozillaBuild shell, run the following command, replacing the repository path:
+4. In the MozillaBuild shell, run the following command, replacing the repository path. The preparation script synchronizes the checkout to the commit in `source-lock.json`; tracked local changes cause it to stop rather than overwrite them:
 
    ```sh
-   powershell -NoProfile -ExecutionPolicy Bypass -File "C:/path/to/Linden/firefox/build/prepare-source.ps1"
+   powershell -NoProfile -ExecutionPolicy Bypass -File "C:/path/to/Linden/firefox/build/build-gecko.ps1"
    ```
 
    The script downloads Mozilla's current `bootstrap.py` and runs it non-interactively with `browser_artifact_mode`. It clones the source into `$HOME\mozilla-source\firefox`, prepares `browser/branding/linden`, renders Linden's drop into the app icons, and copies `mozconfig.win` into the source tree.
-5. The source-preparation script copies a `mozconfig` that enables `--enable-artifact-builds`. Mozilla downloads prebuilt native C++ components, then builds Linden's local browser chrome, JavaScript, CSS and assets. Artifact mode does not support edits to native C, C++ or Rust code.
-6. Return to the MozillaBuild shell and build:
+5. The source-preparation script copies a `mozconfig` that enables `--enable-artifact-builds`, writes to the separate `obj-linden` directory and limits build parallelism to two jobs. The build wrapper exports `MOZ_SOURCE_GIT_REPO` and `MOZ_SOURCE_GIT_CHANGESET` from the exact pinned checkout before running `mach build`. This lets Mozilla's artifact resolver deepen the Git checkout and locate matching Taskcluster binaries for the 162.0 source revision; see [Mozilla Bug 2095225](https://bugzilla.mozilla.org/show_bug.cgi?id=2095225). Mozilla supplies the prebuilt native Gecko components while Linden's browser chrome, JavaScript, CSS and branding are built from the pinned source. Artifact mode does not support edits to native C, C++ or Rust code.
+6. The wrapper prepares the pinned source and runs `./mach build`. When it finishes, return to the MozillaBuild shell and start the browser:
 
    ```sh
    cd ~/mozilla-source/firefox
-   ./mach build
    ./mach run
    ```
 
@@ -61,9 +62,11 @@ Follow the bootstrap prompts and select `$HOME/mozilla-source/firefox` as the so
 
 ```sh
 LINDEN_REPO="$HOME/Linden"
-bash "$LINDEN_REPO/firefox/build/prepare-source.sh" "$HOME/mozilla-source/firefox"
+# Prepare only (syncs the pinned source, creates branding, writes mozconfig):
+bash "$LINDEN_REPO/firefox/build/build-gecko.sh" --prepare-only "$HOME/mozilla-source/firefox"
+# Build the local Linden-branded browser chrome:
+bash "$LINDEN_REPO/firefox/build/build-gecko.sh" "$HOME/mozilla-source/firefox"
 cd "$HOME/mozilla-source/firefox"
-./mach build
 ./mach run
 ```
 
@@ -92,8 +95,11 @@ After the bootstrap completes:
 ```sh
 LINDEN_REPO="$HOME/Linden"
 bash "$LINDEN_REPO/firefox/build/prepare-source.sh" "$HOME/mozilla-source/firefox"
+# Prepare only (syncs the pinned source, creates branding, writes mozconfig):
+bash "$LINDEN_REPO/firefox/build/build-gecko.sh" --prepare-only "$HOME/mozilla-source/firefox"
+# Build the local Linden-branded browser chrome:
+bash "$LINDEN_REPO/firefox/build/build-gecko.sh" "$HOME/mozilla-source/firefox"
 cd "$HOME/mozilla-source/firefox"
-./mach build
 ./mach run
 ```
 
@@ -106,12 +112,33 @@ The platform mozconfig files set:
 - `--enable-release` to use Mozilla's release build defaults.
 - `--enable-artifact-builds` to download prebuilt native C++ components and build Linden's local browser chrome and assets.
 - `--with-branding=browser/branding/linden` to select the generated Linden branding directory.
-- `--with-app-name=linden` for the executable name.
+- `--with-app-name=firefox` to match the executable name of Mozilla's prebuilt Artifact Mode runtime.
 - `--with-app-basename=Linden` for the application name used by system integration.
 
-They also export a Linden-specific `MOZ_APP_ID`, `MOZ_APP_VENDOR=Linden` and `MOZ_APP_PROFILE=linden`. These settings separate the Gecko distribution's identity and default profile root from Mozilla Firefox. The Rust launcher continues to use its own explicit profile directory. Do not point either profile at your everyday Firefox data.
+The branding preparation patch supplies Linden's `MOZ_APP_ID` and `MOZ_APP_VENDOR`. The unsupported `MOZ_APP_PROFILE` override is deliberately not set; the Rust launcher instead creates and selects an isolated per-user `GeckoProfile`. The runtime extractor renames the bundled platform launcher to `linden` / `linden.exe`, updates the Linux launcher target and macOS bundle metadata, and keeps the runtime inside the Linden installer. This is a bundled Gecko runtime, not a call to a separately installed Firefox application. Do not point the Linden profile at your everyday Firefox data.
 
 On macOS, the branding script uses the installed Xcode command-line tools to compile the icon asset catalog; the Windows and Linux branding files do not depend on Xcode. Artifact mode is the default because Linden currently changes browser chrome, JavaScript, CSS and packaged assets, not Gecko's compiled C, C++ or Rust code. Mozilla's artifact system downloads and caches compatible native components. If Linden later changes compiled Gecko code, remove `--enable-artifact-builds` from the local `mozconfig` and perform a full source build. For that build on a machine with 8 GB RAM, add `mk_add_options MOZ_PARALLEL_BUILD=2` to limit concurrent compilation.
+
+## Build the actual browser and create a package
+
+For a local development build of Linden's browser frontend and branding on Linux or macOS, use:
+
+```sh
+bash "$LINDEN_REPO/firefox/build/build-gecko.sh" "$HOME/mozilla-source/firefox"
+cd "$HOME/mozilla-source/firefox"
+./mach run
+```
+
+The script runs `./mach build` with the pinned source revision and Linden `mozconfig`. With `--prepare-only`, it performs source synchronization, branding and configuration without compiling. The object directory is always `obj-linden`.
+
+Release packaging is intentionally gated on a Mozilla-signed Linden Start extension. First create the unsigned XPI with `package-extension.py`, submit it to the Mozilla Add-ons Developer Hub for signing, and save the returned signed XPI. Then run:
+
+```sh
+LINDEN_SIGNED_XPI="$LINDEN_REPO/firefox/build/artifacts/linden-start-signed.xpi" \
+  bash "$LINDEN_REPO/firefox/build/build-gecko.sh" --package "$HOME/mozilla-source/firefox"
+```
+
+This stages the signed XPI and Linden defaults into the isolated build's `dist/bin` tree before `./mach package`. The resulting Mozilla package is still a build artifact, not a signed public release. Installer signing, macOS notarization, bundled-runtime launch QA and update testing are separate release gates.
 
 ## Building and staging Linden Start
 
@@ -146,7 +173,7 @@ The packer writes `firefox/build/artifacts/linden-start-unsigned.xpi`. It checks
 
 Upload the XPI through the [AMO Developer Hub](https://addons.mozilla.org/developers/) and choose **On your own** for self-distribution. Download Mozilla's signed XPI as `firefox/build/artifacts/linden-start-signed.xpi`. Do not edit or repackage the signed file.
 
-Replace `obj-<target>` with the object-directory name created by your Firefox build. Stage only into that build's `dist/bin` directory, never into your normal Firefox installation.
+The Linden mozconfig uses `obj-linden` as the object directory. Stage only into that build's `dist/bin` directory, never into your normal Firefox installation.
 
 Windows, from the same PowerShell session:
 
@@ -170,24 +197,40 @@ The staging scripts copy `distribution.ini`, place the signed XPI in `distributi
 
 After staging, run `./mach package` from the Firefox source root. Mozilla's packaging step uses the staged application and writes the platform package under `$OBJDIR/dist`. On a release configuration, macOS packaging also creates a DMG. The macOS `dist/bin` tree is a staging directory, not necessarily a runnable app by itself.
 
+On Windows, the equivalent release build and staging command is:
+
+```powershell
+$LINDEN_REPO = "C:\\path\\to\\Linden"
+powershell -NoProfile -ExecutionPolicy Bypass -File "$LINDEN_REPO\\firefox\\build\\build-gecko.ps1" -Package -SignedXpiPath "$LINDEN_REPO\\firefox\\build\\artifacts\\linden-start-signed.xpi"
+```
+
+
 The stager checks the add-on ID and the presence of Mozilla signature metadata. It does not perform cryptographic signature verification; Firefox performs the final signature checks when it installs the extension. The `userChrome.css` customization is not an officially supported Firefox interface and can need changes after a Firefox update.
 
-## What this does not install yet
+## Bundled Linden Gecko browser and packaging
 
-The repository now contains scripts for source bootstrap, Linden branding, XPI creation and distribution staging. Those scripts have passed fixture and packaging checks, but no complete Linden Gecko browser has been built and tested yet.
+The desktop workflow builds Linden's browser frontend and resources from the pinned Mozilla source revision in `source-lock.json` using Artifact Mode, then packages the matching native Gecko components from Mozilla's build system. The extractor normalizes the bundled platform launchers to `linden` / `linden.exe` and updates the macOS bundle identity. The resulting installer contains its own Gecko runtime; the Rust launcher never falls back to a system Firefox installation. This pipeline does not claim to compile Mozilla's native Gecko C/C++/Rust implementation from source.
 
-Before a browser release, the remaining work is to:
+Build locally without a signed Linden Start extension:
 
-- create the unsigned Linden Start XPI, submit it to Mozilla Add-ons for signing, then stage the returned signed XPI into the built Firefox `dist/bin` tree;
-- run `./mach build`, stage the signed extension and defaults, then run `./mach package` on each supported operating system;
-- inspect the real Firefox window, startup page, browser chrome, app icon, About screen, update identity and profile separation on Windows, macOS and Linux;
-- verify install, upgrade and uninstall behavior, preserving Linden data and never touching the user's regular Firefox profile;
-- sign the Windows installer, sign and notarize the macOS app, and publish Linux packages through a maintained repository or signed release process;
-- add a supported update path and complete interactive browser QA.
+Linux or macOS:
 
-The existing Rust desktop packages remain launcher packages. They require a separately installed Firefox and are not the completed Gecko-based Linden browser.
+```sh
+bash "$LINDEN_REPO/firefox/build/build-gecko.sh" --package "$HOME/mozilla-source/firefox"
+python3 "$LINDEN_REPO/firefox/build/extract-gecko-runtime.py" --source "$HOME/mozilla-source/firefox" --platform linux --output "$LINDEN_REPO/desktop-rust/dist/gecko"
+```
 
+Windows, from the MozillaBuild shell:
 
-## Gecko integration
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "$LINDEN_REPO/firefox/build/build-gecko.ps1" -SourceDirectory "C:\\mozilla-source\\firefox" -Package
+python "$LINDEN_REPO/firefox/build/extract-gecko-runtime.py" --source "C:\\mozilla-source\\firefox" --platform windows --output "$LINDEN_REPO\\desktop-rust\\dist\\gecko"
+```
 
-Linden does not use a current, supported desktop Gecko embedding SDK. Mozilla's old embedding examples depend on legacy XPCOM interfaces. The near-term route is to build Firefox from Mozilla source and customize its browser chrome, while Rust owns Linden's desktop services and system integration. Gecko remains Mozilla's C++/JavaScript codebase, and Firefox WebExtensions use JavaScript because that is Firefox's extension API.
+The signed Linden Start extension is optional. When supplied through `LINDEN_SIGNED_XPI`, it is staged before `mach package`; without it, the browser still builds and launches.
+
+The desktop frontend is Mozilla's browser frontend built from the pinned source with Linden's display name, branding, icon, application identity and isolated profile, paired with Mozilla's matching prebuilt native Gecko components. Rust owns Linden's launcher, Search gateway, local index and application services. Gecko remains Mozilla's engine and is not written exclusively in Rust.
+
+iOS is a separate platform restriction: Apple's alternative-engine entitlement is limited to apps distributed solely in the European Union. The Mexico-distributed iOS IPA therefore uses WebKit/WKWebView; Android uses GeckoView. Desktop Windows, macOS and Linux use the bundled Linden-branded Gecko runtime.
+
+Before a public release, complete signed Windows packaging, macOS signing/notarization, upgrade QA, security review and interactive physical-device tests.

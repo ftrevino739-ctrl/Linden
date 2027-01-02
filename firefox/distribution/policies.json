@@ -1,0 +1,22 @@
+{
+  "policies": {
+    "Homepage": {
+      "URL": "https://ftrevino739-ctrl.github.io/Linden/web-demo/",
+      "Locked": false,
+      "StartPage": "homepage"
+    },
+    "SearchEngines": {
+      "Default": "Linden",
+      "PreventInstalls": true,
+      "Add": [
+        {
+          "Name": "Linden",
+          "URLTemplate": "https://ftrevino739-ctrl.github.io/Linden/web-demo/search/?q={searchTerms}",
+          "Method": "GET",
+          "Alias": "linden",
+          "Description": "Linden Search"
+        }
+      ]
+    }
+  }
+}

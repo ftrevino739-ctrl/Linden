@@ -1,9 +1,102 @@
-# Linden Search initial crawl seeds. HTTPS only; every robots.txt policy is checked.
-# The first crawler is intentionally small and domain-scoped, not a whole-web crawler.
-https://developer.mozilla.org/en-US/docs/Web
-https://developer.mozilla.org/en-US/docs/Web/JavaScript
+# LindenBot crawl seeds. HTTPS only; robots.txt and public-IP checks are enforced.
+# Own content sources. No Wikipedia, no external search engines, no Fundéu.
+# Tech / docs (existing)
+https://developer.mozilla.org/es/docs/Web/JavaScript
+https://developer.mozilla.org/es/docs/Web/JavaScript/Guide/Introduction
+https://developer.mozilla.org/es/docs/Web
+https://developer.mozilla.org/es/docs/Learn_web_development
+https://developer.mozilla.org/es/docs/Web/HTML
 https://developer.mozilla.org/en-US/docs/Web/HTML
 https://developer.mozilla.org/en-US/docs/Web/CSS
-https://www.mozilla.org/en-US/firefox/
+https://www.rust-lang.org/
+https://doc.rust-lang.org/book/
+https://docs.github.com/es
+https://www.w3.org/
+https://www.python.org/doc/
+https://www.kernel.org/
+https://developer.mozilla.org/es/
+# Science, AI, cybersecurity, education, robotics and travel coverage
+https://www.scientificamerican.com/
+https://www.nature.com/news
+https://spectrum.ieee.org/
+https://www.ibm.com/think/topics/artificial-intelligence
+https://www.cisa.gov/news-events/cybersecurity-advisories
+https://www.khanacademy.org/
+https://www.unesco.org/en/education
+https://www.nationalgeographic.com/travel
+https://education.nationalgeographic.org/resource/geography-article/
+https://www.lonelyplanet.com/articles
+https://www.android.com/
+https://www.android.com/phones/
+https://www.apple.com/newsroom/
+https://www.kaggle.com/learn
+https://www.datacamp.com/blog
+https://www.britannica.com/
+# Mobile devices and smartphone coverage
+https://www.theverge.com/tech
+# News & current events
+https://www.bbc.com/news
+https://www.bbc.com/mundo
+https://elpais.com/
+https://www.theguardian.com/international
+https://www.reuters.com/
+https://www.nasa.gov/news/
+# General knowledge & public domain
+https://www.nasa.gov/
+https://www.nationalgeographic.com/
+https://archive.org/
+https://www.gutenberg.org/
+https://commons.wikimedia.org/wiki/Main_Page
+# Spanish / Mexico-oriented
+https://elpais.com/mexico/
+https://www.proceso.com.mx/
+https://www.debian.org/
+https://www.loc.gov/
+https://www.france24.com/es/
+https://www.dw.com/es/
+https://www.aljazeera.com/
+https://www.npr.org/
+https://www.gnu.org/philosophy/free-sw.html
+https://www.ietf.org/about/
+https://www.linuxfoundation.org/
+
+# General science and learning coverage
+https://www.khanacademy.org/math
+https://es.khanacademy.org/science/biology
+https://www.khanacademy.org/science/chemistry
+https://www.noaa.gov/education/resource-collections
+https://www.weather.gov/
+https://www.usgs.gov/vhp
+https://www.worldwildlife.org/species/
+# Software and browser documentation
+https://www.postgresql.org/docs/current/bookindex.html
 https://support.mozilla.org/en-US/products/firefox
-https://www.wikipedia.org/
+# Sports and transport technology
+https://www.fiba.basketball/es
+https://afdc.energy.gov/vehicles/electric-basics-ev
+
+# Economics, renewable energy and global affairs
+https://www.energy.gov/oe/renewable-energy-integration
+https://datatopics.worldbank.org/world-development-indicators/themes/economy.html
+https://www.cfr.org/global-conflict-tracker/dashboard
+# Physics learning resources
+https://www.khanacademy.org/science/physics
+
+# Expanded coverage: browser engines, operating systems, weather, energy, math, security and Canada
+https://www.mozilla.org/en-US/firefox/
+https://firefox-source-docs.mozilla.org/
+https://www.fedoraproject.org/
+https://docs.fedoraproject.org/en-US/
+https://learn.microsoft.com/en-us/windows/
+https://www.microsoft.com/en-us/windows/
+https://developer.apple.com/documentation/
+https://support.apple.com/guide/iphone/welcome/ios
+https://www.weather.gov/documentation/services-web-api
+https://www.nrel.gov/research/
+https://www.eia.gov/energyexplained/solar/
+https://www.cisa.gov/secure-our-world/recognize-and-report-phishing
+https://www.openstax.org/subjects/math
+https://www.canada.ca/en.html
+https://www150.statcan.gc.ca/n1/en/subjects-start/economy
+https://www.esa.int/Science_Exploration/Space_Science
+https://www.faa.gov/air_traffic/publications/atpubs/aim_html/

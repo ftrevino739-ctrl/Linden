@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linden</title>
+<script>
+  var target = new URL("../web-demo/search/", location.href);
+  target.search = location.search;
+  location.replace(target.href);
+</script>
+</head>
+<body>
+<p><a id="go" href="../web-demo/search/">Abrir búsqueda de Linden</a></p>
+<script>document.getElementById("go").search = location.search;</script>
+</body>
+</html>

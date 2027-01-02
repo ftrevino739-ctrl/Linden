@@ -38,6 +38,9 @@ jobs:
             brew install imagemagick
           fi
 
-      - name: Build Linden branding assets with ImageMagick and actool
+      - name: Run Linden browser and Search regression suite
+        run: node --test firefox/tests/newtab.test.mjs
+
+      - name: Build and inspect Linden branding assets with ImageMagick and actool
         run: |
           node --test --test-name-pattern="Gecko branding preparation copies Mozilla assets and applies Linden identity" firefox/tests/newtab.test.mjs

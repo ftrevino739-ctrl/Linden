@@ -1,23 +1,34 @@
 # Linden desktop packages
 
-Desktop release 0.2.0 contains the Rust launcher only and still requires Firefox to be installed separately. The upcoming 0.3.0 release is being prepared with Mozilla's official Firefox runtime inside the Windows, macOS and Linux installers.
+Linden desktop packages contain a Rust launcher, the Rust Search service, Linden branding and a Linden-branded Gecko browser built from Mozilla source. The browser executable is named `linden` or `linden.exe`; the installer does not install, search for or launch a separate Firefox application.
 
-The bundled engine is Mozilla Firefox/Gecko with a Linden profile and browser defaults. It is not yet a Gecko fork fully built from Linden's own Mozilla source checkout; the source preparation work is documented in firefox/build.
+The pinned source is prepared with Linden branding and the platform `mozconfig`, then built with Mozilla artifact mode for compatible native Gecko components. The build compiles the Linden product frontend and packages its own app identity, icon, profile and browser chrome.
 
-## Packages
+## Runtime locations
 
-- Windows: Linden-Setup-x64.exe
-- macOS: Linden-macos-universal.dmg and Linden-macos-universal.zip
-- Debian/Ubuntu: Linden-linux-x86_64.deb
-- Fedora/RHEL: Linden-linux-x86_64.rpm
-- Other Linux distributions: Linden-linux-x86_64.tar.gz
+- Windows: `{app}/gecko/linden.exe`
+- macOS: `Linden.app/Contents/Resources/Gecko/MacOS/linden`
+- Debian/Fedora: `/usr/lib/linden/gecko/linden`
+- Portable Linux after installation: `~/.local/share/linden/gecko/linden`
 
-## Local build
+## Runtime policy
 
-From desktop-rust, run cargo test --all-targets, cargo clippy --all-targets and cargo build --release.
+The Rust launcher recognizes only source-built Linden executable names. It does not fall back to `firefox.exe`, `firefox`, `firefox-bin`, system Firefox locations or PATH. Without the bundled Linden Gecko runtime, it reports an error instead of opening another browser.
 
-For Windows, pass the full staged Firefox directory to Inno Setup using the GeckoDirectory define. On macOS, build-app.sh copies the full Firefox.app bundle into Linden.app/Contents/Resources/Gecko. On Linux, build-packages.sh accepts the extracted Firefox directory as its fourth argument and installs it under /usr/lib/linden/gecko. The portable archive includes the runtime in gecko/.
+Run `linden --print-gecko` to show the executable selected from the package. The Rust Search companion starts on loopback and stores its index and settings in Linden's private user-data directory.
 
-The launcher checks explicit runtime overrides first, then the packaged app runtime, then the compatibility override and system Firefox. Uninstalling Linden removes application files but preserves the user's profile and settings.
+## Browser interface
 
-The desktop release workflow does not yet sign Windows installers or notarize the macOS app.
+Linden uses Mozilla's Gecko engine and a browser frontend compiled with Linden branding, application identity, icons and an isolated profile. Rust owns Linden's launcher, Search gateway, local index and application services. Gecko remains Mozilla's engine and contains C++ and JavaScript components; the browser engine itself is not written entirely in Rust.
+
+## Build and verification
+
+The desktop workflow checks out the exact Mozilla source revision, prepares Linden branding, runs `mach build` and `mach package`, extracts only the source-built `linden`/`linden.exe` runtime, and packages it inside Windows, macOS and Linux apps. CI verifies that no Firefox system fallback is accepted.
+
+Desktop installers are unsigned. Windows signing and macOS signing/notarization remain release tasks. The signed Linden Start extension is optional for packaging.
+
+## Operating-system integration
+
+Linden registers HTTP/HTTPS and HTML/XHTML handling without silently taking over defaults. Windows registers per-user file/protocol associations; macOS registers URL schemes and document types; Linux installs desktop entries and MIME handlers.
+
+Linden's profile and browsing data are separate from a user's regular Firefox profile. Uninstalling Linden removes application files but preserves Linden user data.

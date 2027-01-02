@@ -3,8 +3,8 @@ param(
   [Parameter(Mandatory = $true)]
   [string]$FirefoxInstallPath,
 
-  [Parameter(Mandatory = $true)]
-  [string]$SignedXpiPath
+  [Parameter(Mandatory = $false)]
+  [string]$SignedXpiPath = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -20,11 +20,6 @@ if ($applicationPath.EndsWith(".app", [StringComparison]::OrdinalIgnoreCase)) {
 
 if (-not (Test-Path (Join-Path $resourceDirectory "application.ini"))) {
   throw "Firefox application.ini was not found. Pass an unpacked Firefox install directory or a macOS app bundle."
-}
-
-$xpiPath = (Resolve-Path $SignedXpiPath).Path
-if ([IO.Path]::GetExtension($xpiPath) -cne ".xpi") {
-  throw "A signed .xpi file is required."
 }
 
 $pythonCommand = Get-Command python3 -ErrorAction SilentlyContinue
@@ -67,22 +62,33 @@ if addon_id != expected_id:
     raise SystemExit("XPI add-on ID does not match Linden Start: " + repr(addon_id))
 '@
 
-& $pythonExecutable @pythonPrefix -c $validationCode $xpiPath $addonId
-if ($LASTEXITCODE -ne 0) {
-  throw "The XPI validation failed. Stage a Mozilla-signed Linden Start XPI."
-}
-
 $distributionDirectory = Join-Path $resourceDirectory "distribution"
 $extensionDirectory = Join-Path $distributionDirectory "extensions"
 $profileChromeDirectory = Join-Path $resourceDirectory "browser\defaults\profile\chrome"
+$preferenceDirectory = Join-Path $resourceDirectory "defaults\pref"
 
 New-Item -ItemType Directory -Path $extensionDirectory -Force | Out-Null
 New-Item -ItemType Directory -Path $profileChromeDirectory -Force | Out-Null
+New-Item -ItemType Directory -Path $preferenceDirectory -Force | Out-Null
 
 Copy-Item -LiteralPath (Join-Path $repositoryRoot "firefox\distribution\distribution.ini") -Destination (Join-Path $distributionDirectory "distribution.ini") -Force
-Copy-Item -LiteralPath $xpiPath -Destination (Join-Path $extensionDirectory ($addonId + ".xpi")) -Force
+Copy-Item -LiteralPath (Join-Path $repositoryRoot "firefox\distribution\policies.json") -Destination (Join-Path $distributionDirectory "policies.json") -Force
+Copy-Item -LiteralPath (Join-Path $repositoryRoot "firefox\distribution\autoconfig.js") -Destination (Join-Path $preferenceDirectory "autoconfig.js") -Force
+Copy-Item -LiteralPath (Join-Path $repositoryRoot "firefox\distribution\linden.cfg") -Destination (Join-Path $resourceDirectory "linden.cfg") -Force
 Copy-Item -LiteralPath (Join-Path $repositoryRoot "firefox\theme\userChrome.css") -Destination (Join-Path $profileChromeDirectory "userChrome.css") -Force
 
+if ($SignedXpiPath) {
+  $xpiPath = (Resolve-Path $SignedXpiPath).Path
+  if ([IO.Path]::GetExtension($xpiPath) -cne ".xpi") {
+    throw "A signed .xpi file is required."
+  }
+  & $pythonExecutable @pythonPrefix -c $validationCode $xpiPath $addonId
+  if ($LASTEXITCODE -ne 0) {
+    throw "The XPI validation failed. Stage a Mozilla-signed Linden Start XPI."
+  }
+  Copy-Item -LiteralPath $xpiPath -Destination (Join-Path $extensionDirectory ($addonId + ".xpi")) -Force
+}
+
 Write-Host "Linden defaults staged in $resourceDirectory"
-Write-Host "Firefox installs the signed extension on first profile startup."
+Write-Host "New tabs open Linden Pages through linden.cfg."
 Write-Host "Staging writes only to the application directory. Use a dedicated Linden profile for first startup."

@@ -2,8 +2,10 @@
 Type=Application
 Name=Linden
 Comment=Browse with the Linden Gecko profile
-Exec=/usr/bin/linden %U
+Exec=/usr/bin/linden %u
 Icon=linden
 Terminal=false
 Categories=Network;WebBrowser;
+MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
+Keywords=browser;web;internet;
 StartupNotify=true
