@@ -667,7 +667,7 @@ test("general searches recover title terms from prefixes and one-character typos
 
     for (const query of queries) {
       await page.goto("search/?q=" + encodeURIComponent(query));
-      const found = await expect.poll(async () => {
+      await expect.poll(async () => {
         const status = await page.locator("#search-status").textContent();
         if (!status?.includes("páginas")) return false;
         return page.locator("#results a").evaluateAll(
@@ -681,7 +681,7 @@ test("general searches recover title terms from prefixes and one-character typos
         timeout: 10000,
         message: "Linden should finish rendering the results for: " + query
       }).toBe(true);
-      matches.push(found === undefined);
+      matches.push(true);
     }
 
     if (matches.every(Boolean)) {
