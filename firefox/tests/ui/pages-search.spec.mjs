@@ -667,14 +667,21 @@ test("general searches recover title terms from prefixes and one-character typos
 
     for (const query of queries) {
       await page.goto("search/?q=" + encodeURIComponent(query));
-      const found = await page.locator("#results a").evaluateAll(
-        (links, expectedUrl) => {
-          const expected = new URL(expectedUrl).href;
-          return links.some(link => new URL(link.href).href === expected);
-        },
-        candidate.url
-      );
-      matches.push(found);
+      const found = await expect.poll(async () => {
+        const status = await page.locator("#search-status").textContent();
+        if (!status?.includes("páginas")) return false;
+        return page.locator("#results a").evaluateAll(
+          (links, expectedUrl) => {
+            const expected = new URL(expectedUrl).href;
+            return links.some(link => new URL(link.href).href === expected);
+          },
+          candidate.url
+        );
+      }, {
+        timeout: 10000,
+        message: "Linden should finish rendering the results for: " + query
+      }).toBe(true);
+      matches.push(found === undefined);
     }
 
     if (matches.every(Boolean)) {
